@@ -768,7 +768,7 @@ describe("share text", () => {
         "🟨🟩🟩🟩🟩",
         "1 hint | 2:18 | 6 guesses",
         "",
-        "https://study-atlas.com/games/wordweb",
+        "https://www.study-atlas.com/games/wordweb?ref=share",
       ].join("\n"),
     );
   });

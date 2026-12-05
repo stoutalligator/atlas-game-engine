@@ -3,11 +3,11 @@ import { puzzleNumber } from "./daily.js";
 import type { GameId } from "./types.js";
 
 /** Public origin that share text links back to. */
-export const SHARE_ORIGIN = "https://study-atlas.com";
+export const SHARE_ORIGIN = "https://www.study-atlas.com";
 
-/** Link to today's game on Atlas (signed-out visitors can open it). */
+/** Link to today's game on Atlas (signed-out visitors can open it). `?ref=share` lets Atlas credit sign-ups to shared results. */
 export function shareLink(game: GameId): string {
-  return `${SHARE_ORIGIN}/games/${game}`;
+  return `${SHARE_ORIGIN}/games/${game}?ref=share`;
 }
 
 /** Appends the game link as the share text's last line. */
