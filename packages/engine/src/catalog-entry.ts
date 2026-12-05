@@ -1,7 +1,7 @@
 // @stoutalligator/engine/catalog — hook-free metadata and helpers, safe to
 // import from React Server Components (game lists, admin pages, routing).
 
-export { GAME_CATALOG, GAME_IDS, getGameInfo, isGameId } from "./catalog.js";
+export { GAME_CATALOG, GAME_IDS, SEAFARER_TILES, getGameInfo, isGameId } from "./catalog.js";
 export type { GameAccent, GameInfo } from "./catalog.js";
 export { GameIcon } from "./ui/GameIcon.js";
 export { EPOCH, formatDateLabel, localDateKey, puzzleNumber } from "./core/daily.js";
@@ -22,8 +22,10 @@ export {
   BLACK_SWAN_MAX_SCORE,
   BLACK_SWAN_PROMPTS,
   BLACK_SWAN_SECONDS,
+  BLACK_SWAN_TIER_KEYS,
   BLACK_SWAN_TIERS,
   BlackSwanPackError,
+  assignTiers,
   parseBlackSwanQuestions,
 } from "./games/black-swan/logic.js";
 export type {
@@ -41,3 +43,22 @@ export {
   wordWebForDate,
 } from "./games/wordweb/logic.js";
 export type { WordWebPuzzle, WordWebQueue, WordWebRecord } from "./games/wordweb/logic.js";
+export {
+  DOODLE_INVENTORY,
+  DOODLE_SCHEDULE_DAYS,
+  doodleDifficultyLabel,
+  doodleInventoryLevel,
+} from "./games/doodle/logic.js";
+export type {
+  DoodleDifficulty,
+  DoodleInventoryLevel,
+  DoodlePath,
+  DoodlePuzzle,
+  DoodleRect,
+  DoodleSource,
+  DoodleType,
+} from "./games/doodle/logic.js";
+
+// Seafarer pack metadata (titles, sizes, badge tiers) for game lists and profiles.
+export { SEAFARER_PACKS, seafarerPack } from "./games/seafarer/packs/index.js";
+export type { BadgeTierKey, SeafarerPack } from "./games/seafarer/types.js";

@@ -1,7 +1,7 @@
 import type { GameId } from "./core/types.js";
 
 /** Accent colours map to the ATLAS Tailwind palette. */
-export type GameAccent = "violet" | "amber" | "cyan" | "emerald" | "slate" | "rose";
+export type GameAccent = "violet" | "amber" | "cyan" | "emerald" | "slate" | "rose" | "sky" | "orange";
 
 export interface GameInfo {
   id: GameId;
@@ -86,18 +86,19 @@ export const GAME_CATALOG: readonly GameInfo[] = [
   },
   {
     id: "black-swan",
-    title: "Black Swan",
+    title: "Outlier",
     tagline: "Name the answer nobody else will.",
     description:
-      "Five prompts across actuarial, stats, SQL, Python, health and finance. Any accepted answer counts, but the rarer it is among everyone's guesses, the more it scores.",
+      "Seven prompts a day, the same for everyone. Any accepted answer counts, but the rarer it is, the farther it takes you, from the Moon out to Andromeda. Every prompt hides exactly one Outlier.",
     howToPlay: [
       "Each prompt has a list of accepted answers. Type one before the 25-second timer runs out.",
       "Not on the list? It shakes and clears — try another while time remains. Typos and short forms are offered as a correction to accept.",
-      "Answers are ranked by how often people give them. Tiers shrink toward the tail: the most common 35% are Mode (10 points), then Expected 27% (25), Within σ 20% (50), Tail 12% (100), and the rarest 6% are Black Swans (200).",
-      "Rarity blends simulated players with everyone's real answers (credibility weighting), and locks in at midnight.",
+      "Every accepted answer has a fixed tier, set by how well known it is: Mode (10 points), Expected (30), Within σ (60) and Tail (85).",
+      "Each prompt has exactly one Outlier (100 points). Find it and you get its story.",
+      "Your score is a distance: the rarer your answers, the farther from Earth you travel, past real planets, stars and galaxies.",
     ],
     accent: "slate",
-    minutes: "3 min",
+    minutes: "4 min",
     needsContent: true,
   },
   {
@@ -117,7 +118,55 @@ export const GAME_CATALOG: readonly GameInfo[] = [
     minutes: "3–6 min",
     needsContent: true,
   },
+  {
+    id: "doodle",
+    title: "Doodle",
+    tagline: "Draw what's missing.",
+    description:
+      "Part of a real shape, path or chart is hidden. Draw the missing part freehand and see how close you got. Everyone gets the same puzzle, and you get one try.",
+    howToPlay: [
+      "Read the prompt: it says what the whole picture is.",
+      "The shaded box is the hidden part. You can only draw inside it.",
+      "Use the pen to draw what's missing. Eraser, Undo and Clear fix mistakes; draw as many strokes as you like.",
+      "Submit when you're happy. You get one submission a day, and it's final.",
+      "The real answer traces itself over your drawing, then you see your % match: right place and the whole missing part both count. Speed doesn't.",
+      "Monday is easy; the weekend is hard. Harder days show less, they aren't marked more strictly.",
+      "New here? Press Practice for a quick round on a circle. It never counts.",
+    ],
+    accent: "orange",
+    minutes: "1–2 min",
+    needsContent: true,
+  },
+  {
+    id: "seafarer",
+    title: "Seafarer",
+    tagline: "Chart the best course through the isles.",
+    description:
+      "A monthly expedition of route-planning puzzles. Plot a course around islands, reefs, shallows and currents, and reach every port in as few days as you can. One new challenge a day.",
+    howToPlay: [
+      "Tap the glowing water next to your ship to sail there. Every move is final, so look before you sail.",
+      "Each hex costs a day of provisions. Shallows cost 2. Islands and reefs block your way.",
+      "Currents carry your ship along for free, but you can't sail straight against one.",
+      "Storms drift a hex a day: the forecast shows the next three. Drop anchor to wait one out.",
+      "Sailed into trouble? Return to harbor to start over, but the day in port counts.",
+      "Match par (the fewest days possible) for three stars. Every finished voyage earns at least one.",
+      "One new challenge unlocks each day. Missing a day only pauses your expedition.",
+    ],
+    accent: "cyan",
+    minutes: "2–5 min",
+    needsContent: false,
+  },
 ];
+
+/**
+ * How the Seafarer tile reads while a pack is running, by the pack's theme.
+ * Hosts pass the theme as GameIcon's `variant` and show this tagline.
+ */
+export const SEAFARER_TILES: Record<string, { tagline: string }> = {
+  "shattered-isles": { tagline: "Chart the best course through the isles." },
+  "frozen-passages": { tagline: "Chart the best course through the ice." },
+  "lantern-sea": { tagline: "Chart the best course by lantern light." },
+};
 
 export const GAME_IDS: readonly GameId[] = GAME_CATALOG.map((g) => g.id);
 

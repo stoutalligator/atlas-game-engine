@@ -11,7 +11,8 @@ component per game, and the games' code doesn't live in the main repo.
 | **Box Plot** | Picture logic puzzle (nonogram) that grows through the week, 5×5 Mon → 12×12 weekend; a Check button outlines mistakes, and the solved picture flips to colour. 364 pictures, all solvable without guessing. | Built-in coloured library (52 per weekday) |
 | **Cube Rush** | Slide cubicles until the analyst can reach the exit. Easy Mon → hard weekend; scored by time, with the optimal move count shown. | Built-in verified library (240 puzzles) |
 | **Word Web** | A crossword that unfolds: one category, no clues; solving a word reveals the words that cross it. Easy Mon → hardest Sun. | Validated puzzles supplied by the host (built-in canonical fallback) |
-| **Black Swan** | Five prompts ("Name a loss reserving method."). Any accepted answer counts; the rarer it is among everyone's guesses, the more it scores. | Question pool + guess counts supplied by the host's server |
+| **Seafarer** | Plot a ship's course across a hex sea chart around islands, reefs, shallows and currents. Monthly packs (November: The Shattered Isles, 30; December: The Frozen Passages, 31); one new challenge per player per day; stars against the solver's exact par. Design: [docs/seafarer.md](docs/seafarer.md). | Built-in packs, generated + reviewed (`scripts/build-seafarer-pack.ts`) |
+| **Outlier** (id `black-swan`) | Seven prompts ("Name a loss reserving method."). Any accepted answer counts; the rarer it is, the more it scores and the farther from Earth it takes you. Each prompt hides one Outlier. | Question pool + guess counts supplied by the host's server |
 
 Every player gets the same puzzle for a date. New puzzles unlock at the player's local midnight.
 Progress, streaks, and stats are saved in the browser through a swappable storage adapter.
@@ -38,6 +39,8 @@ apps/playground/            Vite page that mimics the ATLAS exam page
 ```bash
 pnpm install
 pnpm dev          # playground at http://localhost:5173 (?game=risk-pool&date=2026-10-14)
+                  # Doodle plays ATLAS's real bank day by day: ?game=doodle&date=2026-11-16
+pnpm --filter playground sync:doodle ../atlas   # refresh that bank from an ATLAS checkout
 pnpm test         # vitest: rules, generators, every Box Plot / Cube Rush puzzle verified
 pnpm typecheck
 pnpm lint
@@ -65,12 +68,34 @@ import { GAME_CATALOG, GameIcon, isGameId, parseAssumptionDriftPack } from "@sto
 
 | Prop | Default | |
 |---|---|---|
-| `game` | — | `"assumption-drift" \| "risk-pool" \| "box-plot" \| "cube-rush" \| "black-swan" \| "wordweb"` |
+| `game` | — | `"assumption-drift" \| "risk-pool" \| "box-plot" \| "cube-rush" \| "black-swan" \| "wordweb" \| "doodle"` |
 | `date` | player's local date | `"YYYY-MM-DD"` — pin a date for previews |
 | `storage` | `localStorageAdapter` | any `{ load, save, remove }` (e.g. API-backed, for cross-device sync) |
 | `onComplete` | — | fires with a `GameResult` (stats + share text) when today's puzzle is finished |
 | `packs` | `[]` | Assumption Drift: raw pack JSON in rotation order. Word Web: validated puzzles for the days around today |
 | `resultTags` | `[]` | Tags for today's finish from the host's records ("Personal best!", "No hints!", "🔥 5-day streak"), shown in the result panel |
+
+### Doodle
+
+Doodle's answer never reaches the browser before the player submits, so the host passes `doodleApi`
+(`load(date)` → today's `DoodlePuzzle` and any saved result; `submit(date, puzzleId, strokes)` → the
+server-scored `DoodleResult`). Everything the host needs on the server comes from
+`@stoutalligator/engine/server`:
+
+- `buildDoodlePuzzle(source, variant)` / `doodleReference(source, variant)`: what the player sees, and the hidden answer.
+- `parseStrokes` + `scoreDoodle(reference, strokes, region, width, height)`: the authoritative score.
+  Both drawings are rasterized on a 4-unit grid in the shared 1000-wide canvas; precision (ink near the
+  answer) and coverage (answer near the ink) use full credit within 20 units fading to 0 at 55, and the
+  score is their harmonic mean. Difficulty never changes the tolerance.
+- `validateDoodleSource`, `pickDoodleVariants`, `validateDoodleVariant`: the content pipeline (20–50%
+  visible, phone-sized region, anchored gaps, no slivers or fine detail, provenance, not too similar).
+- `planDoodleSchedule`, `doodleInventoryLevel`: weekday difficulty (Mon/Tue easy → Sun hard), no repeated
+  variant, 120-day source cooldown, category/type spread, reserve health.
+- `trendSource(...)`: builds a trend chart source from its numbers.
+
+The board is one SVG with Pointer Events (mouse, touch, stylus), `touch-action: none` on the board only,
+strokes clipped to the drawing region as they're drawn, and a built-in practice round (a circle, scored
+in the browser, never saved).
 
 The games inherit the host's font. Colours follow the ATLAS Tailwind palette (slate, violet, emerald, cyan,
 amber), and the components draw no outer panel, so the host wraps them in its own.
@@ -78,33 +103,48 @@ amber), and the components draw no outer panel, so the host wraps them in its ow
 `readDailyStatus(game, date)` and `readStreak(game, date)` from `/catalog` power "✓ Solved" and 🔥 badges on
 dashboards.
 
-### Black Swan
+### Outlier (id `black-swan`)
 
-Black Swan scores against everyone's answers, so the host keeps the answer lists and the
-guesses on its server and passes the component four calls:
+Plays as **Outlier**: a deep-space theme where the day's score is a distance travelled
+out from Earth (log scale: one Mode answer reaches the Moon, a perfect 700 reaches
+Andromeda). Each answer warps a live starfield (farther for rarer tiers), then a centred
+"jump" shows the tier, points, new distance and any real landmark reached
+(`games/black-swan/journey.ts`: Moon, planets, Voyager 1, nearby stars, nebulae,
+galaxies, each with a checked distance and one fact). The crowd chart is one tap away.
+The id, the exports (`BlackSwan`, `BlackSwanApi`, ...) and the server API keep their
+`black-swan` names, so hosts need no changes beyond upgrading. Styles are scoped to
+`.ag-root[data-game="black-swan"]`. Wrap the game in `.ag-bs-frameless` to drop the card and let the
+starfield fill the whole viewport (the host then themes the page itself).
+
+The host keeps the questions and the guesses on its server and passes the component four
+calls, plus an optional fifth for the day's score distribution:
 
 ```tsx
 import { BlackSwan, type BlackSwanApi } from "@stoutalligator/engine";
 
-const api: BlackSwanApi = { load, open, check, lock }; // e.g. server actions
+const api: BlackSwanApi = { load, open, check, lock, distribution }; // e.g. server actions
 <BlackSwan api={api} onComplete={…} />   // or <AtlasGame game="black-swan" blackSwanApi={api} />
 ```
+
+Every accepted answer carries a fixed tier, set from real-world familiarity when the
+question is built: Mode 10 · Expected 30 · Within σ 60 · Tail 85, and exactly one Outlier
+(tier key `swan`; 100, with an optional `fact`) per prompt. What players pick never changes the score; it
+only fills in "N players chose this". Seven prompts a day, 700 points max.
 
 The pure logic for the server is in `@stoutalligator/engine/server`:
 
 | Function | |
 |---|---|
-| `parseBlackSwanQuestions(raw)` | Validates a pool (rejects an alias that matches two answers) |
-| `questionsForDate(pool, schedule, date)` | The day's five prompts (planned, or a deterministic fallback) |
-| `planSchedule(pool, { start, days, cooldownDays, existing })` | Five categories a day, least-recently-used questions, cooldown |
-| `matchGuess(question, input)` | `exact` (lock in) / `suggest` (alias or typo: confirm first) / `null` |
-| `buildRarityTable(question, counts)` | Credibility blend `Z = n / (n + 200)` of priors and real counts → tiers |
-| `scoreGuess(table, label, input)` | Mode 10 · Expected 25 · Within σ 50 · Tail 100 · Black Swan 200 |
-| `summarizeDay(results)` | Day score, mean rarity (tie-break), Black Swan count |
+| `assignTiers(items, { cuts, swan })` | Familiarity scores → tiers: cumulative-familiarity cuts at 50 / 75 / 90%, one Black Swan |
+| `parseBlackSwanQuestions(raw)` | Validates a pool (tier on every answer, exactly one Black Swan, no alias matching two answers) |
+| `questionsForDate(pool, schedule, date)` | The day's seven prompts (planned, or a deterministic fallback) |
+| `planSchedule(pool, { start, days, cooldownDays, existing })` | One category per prompt while they last, least-recently-used questions, cooldown |
+| `matchGuess(question, input)` | `exact` (lock in) / `suggest` (alias or typo: confirm first) / `null`; indexed, fine for tens of thousands of answers |
+| `scoreGuess(question, label, input, counts)` | Points from the answer's tier; `counts` (picks per answer) only feeds "N players chose this" |
+| `summarizeDay(results)` | Day score, mean rarity position (tie-break), Black Swan count |
+| `dayDistribution(scores, mine)` | Histogram, μ, σ and players below, for the summary chart |
 
-The host should freeze one rarity table per question per day, so every player that day is
-scored against the same numbers. The playground uses an in-memory stand-in
-(`apps/playground/src/blackSwanMock.ts`).
+The playground uses an in-memory stand-in (`apps/playground/src/blackSwanMock.ts`).
 
 ### Box Plot
 
@@ -132,11 +172,11 @@ per module:
 | `normalize.ts` | One normalization for answers and guesses (A–Z only; accents fold; spaces and hyphens drop) |
 | `grid.ts`, `construct.ts` | Geometry, and the deterministic seeded builder that proposes layouts: crossword-style, ranking placements and layouts by crossings (a beam search finds interlocking loops), with legality always decided by the validator |
 | `validate.ts` | Every hard rule: matching crossings, one answer per direction per cell, every run of letters is an answer, connected, in bounds; unlock tree single-start, acyclic, reachable, parent crosses child, no hidden word showing early, always completable |
-| `graph.ts` | Unlock tree from a layout (wide or deep), its stats, and each word's unfurl letter (the extra letter shown when it appears; none for 3-letter words) |
+| `graph.ts` | Unlock tree from a layout (wide or deep), its stats, and the free letters by word length (`unfurlCount`: none up to 4 letters, 1 for 5, 2 for 6, 3 from 7): each word's unfurl letters when it appears, and the starting word's letters topped up to the same count |
 | `difficulty.ts` | 15 weighted components → 0–100, weekday bands (`DIFFICULTY_WEIGHTS`, `WEEKDAY_TARGETS`) |
 | `safety.ts`, `recurrence.ts` | Deny-lists, brand/proper-noun/abbreviation policy; repeat rules |
 | `generator.ts` | The `WordWebGenerator` contract and the local bank generator |
-| `pipeline.ts`, `queue.ts` | Generate one date; fill a queue idempotently; serve with fallbacks |
+| `pipeline.ts`, `queue.ts` | Generate one date (the starting word rotates longest → shortest → middle by date, across or down; `startStyle`); fill a queue idempotently; serve with fallbacks |
 | `schema.ts` | Runtime parsing at every ingestion point |
 | `play.ts`, `clock.ts`, `share.ts` | Player state (guesses, hints, cooldowns, restore, replay), active-play clock, share text |
 | `fixture.ts` | The canonical HOUSEHOLD PETS puzzle (coordinates adjusted to be legal; see the comment) |

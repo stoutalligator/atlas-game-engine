@@ -5,10 +5,19 @@ import {
   type GameId,
   type GameResult,
   getGameInfo,
+  isGameId,
   localDateKey,
 } from "@stoutalligator/engine";
 import { useEffect, useState } from "react";
+import { SeafarerPlayground } from "./SeafarerPlayground";
 import { blackSwanMock, resetBlackSwanMock } from "./blackSwanMock";
+import {
+  DOODLE_SANDBOX_START,
+  doodleMock,
+  doodleSandboxPick,
+  doodleSandboxStats,
+  resetDoodleMock,
+} from "./doodleMock";
 import pack1 from "./packs/sample_pack_1.json";
 import pack2 from "./packs/sample_pack_2.json";
 import pack3 from "./packs/sample_pack_3.json";
@@ -19,7 +28,11 @@ const PACKS = [pack1, pack2, pack3];
 /** Mimics the ATLAS exam page so games can be checked in context. */
 export function App() {
   const params = new URLSearchParams(window.location.search);
-  const [game, setGame] = useState<GameId>((params.get("game") as GameId) ?? "risk-pool");
+  // ?game=… locally; #doodle-style hashes too, for hosted copies where only a hash survives.
+  const hashGame = window.location.hash.slice(1);
+  const [game, setGame] = useState<GameId>(
+    (params.get("game") as GameId) ?? (isGameId(hashGame) ? hashGame : "risk-pool"),
+  );
   const [date, setDate] = useState(params.get("date") ?? localDateKey());
   const [nonce, setNonce] = useState(0);
   const [last, setLast] = useState<GameResult | null>(null);
@@ -48,10 +61,15 @@ export function App() {
   }, [game, date, wwSource]);
 
   const resetDay = () => {
-    for (const key of Object.keys(localStorage))
-      if (key.startsWith(`atlas-games:v2:${game}:`) && !key.endsWith(":help-seen"))
-        localStorage.removeItem(key);
+    try {
+      for (const key of Object.keys(localStorage))
+        if (key.startsWith(`atlas-games:v2:${game}:`) && !key.endsWith(":help-seen"))
+          localStorage.removeItem(key);
+    } catch {
+      // storage unavailable (e.g. a sandboxed frame)
+    }
     if (game === "black-swan") resetBlackSwanMock(date);
+    if (game === "doodle") resetDoodleMock(date);
     setLast(null);
     setNonce((n) => n + 1);
   };
@@ -107,7 +125,10 @@ export function App() {
       <section className="pg-panel" data-accent={info.accent}>
         <div className="pg-tab">{info.title.toUpperCase()}</div>
         <p className="pg-desc">{info.description}</p>
-        {game === "wordweb" && wwPuzzles === null ? (
+        {game === "doodle" && <DoodleSandboxNote date={date} />}
+        {game === "seafarer" ? (
+          <SeafarerPlayground />
+        ) : game === "wordweb" && wwPuzzles === null ? (
           <p className="pg-desc">Generating…</p>
         ) : (
           <AtlasGame
@@ -119,6 +140,7 @@ export function App() {
             resultTags={SAMPLE_TAGS}
             packs={game === "wordweb" ? (wwPuzzles ?? []) : PACKS}
             blackSwanApi={blackSwanMock}
+            doodleApi={doodleMock}
             onComplete={setLast}
           />
         )}
@@ -135,3 +157,21 @@ function shiftDate(date: string, days: number): string {
 
 /** Stand-ins for the tags ATLAS computes from a player's saved plays. */
 const SAMPLE_TAGS = ["Personal best!", "No hints!", "🔥 5-day streak"];
+
+/** What the Doodle sandbox is playing, without naming the subject (no spoilers). */
+function DoodleSandboxNote({ date }: { date: string }) {
+  const { variant, source, planned } = doodleSandboxPick(date);
+  const s = doodleSandboxStats;
+  return (
+    <p className="pg-desc">
+      <strong>Sandbox bank:</strong> {s.sources} ATLAS sources → {s.variants} variants, all treated
+      as approved. Scheduled with the real rules from {DOODLE_SANDBOX_START} through{" "}
+      {s.plannedThrough}
+      {planned
+        ? ""
+        : "; this date is outside the plan, so it's a stable pick of the weekday's difficulty"}
+      . Today: {variant.difficulty}, {source.type}, {Math.round(variant.metrics.visibility * 100)}%
+      shown.
+    </p>
+  );
+}

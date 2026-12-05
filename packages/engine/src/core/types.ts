@@ -4,7 +4,9 @@ export type GameId =
   | "box-plot"
   | "risk-pool"
   | "black-swan"
-  | "wordweb";
+  | "wordweb"
+  | "doodle"
+  | "seafarer";
 
 export interface GameStat {
   label: string;
@@ -41,6 +43,12 @@ export interface GameScore {
   /** Black Swan: points out of 1000, and mean rarity percentile (tie-break). */
   points?: number;
   rarity?: number;
+  /** Doodle: 0–100 match. */
+  match?: number;
+  /** Seafarer: stars (1–3), days sailed and cargo delivered. */
+  stars?: number;
+  days?: number;
+  cargo?: number;
 }
 
 /**
