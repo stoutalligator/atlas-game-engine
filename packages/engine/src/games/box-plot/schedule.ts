@@ -138,7 +138,8 @@ export function planBoxPlotSchedule(
     let candidates = eligible.filter((v) => fitsSlot(v, slot));
     const fallback = opts.fallback ?? true;
     if (!candidates.length && !fallback) {
-      if (eligible.length) warnings.push(`${date}: no ${slot.label} puzzle approved yet; left open.`);
+      if (eligible.length)
+        warnings.push(`${date}: no ${slot.label} puzzle approved yet; left open.`);
       else unfilled.push(date);
       continue;
     }
