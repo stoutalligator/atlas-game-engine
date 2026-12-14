@@ -1,4 +1,5 @@
 node_modules
 dist
+dist-putty
 *.local
 .DS_Store

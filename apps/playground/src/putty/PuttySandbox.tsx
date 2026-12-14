@@ -1,0 +1,101 @@
+import { useMemo, useState } from "react";
+import { formatDateLabel, localDateKey, weekday } from "../../../../packages/engine/src/core/daily";
+import { PuttyMini, safeStore } from "../../../../packages/engine/src/games/putty/PuttyMini";
+import {
+  levelForWeekday,
+  miniHoleForDate,
+} from "../../../../packages/engine/src/games/putty/course";
+import parsJson from "./pars.json";
+
+const PARS = parsJson as Record<string, { par: number; mean: number; variant?: number }>;
+const DATES = Object.keys(PARS).sort();
+const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/** A test page for Putty: today's hole, or any rated day, on a phone. Not the real site. */
+export function PuttySandbox() {
+  const today = localDateKey();
+  const [date, setDate] = useState(() => (PARS[today] ? today : DATES[DATES.length - 1]));
+  const [round, setRound] = useState(0);
+  const level = levelForWeekday(weekday(date));
+  const hole = useMemo(() => {
+    const h = miniHoleForDate(date, level, PARS[date]?.variant ?? 0);
+    h.par = PARS[date]?.par ?? 3;
+    return h;
+  }, [date, level]);
+  const i = DATES.indexOf(date);
+  const key = `putty:sandbox:${date}`;
+
+  return (
+    <div
+      style={{
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        maxWidth: 520,
+        margin: "0 auto",
+      }}
+    >
+      <div style={bar}>
+        <button
+          type="button"
+          style={btn}
+          disabled={i <= 0}
+          onClick={() => setDate(DATES[i - 1])}
+          aria-label="Previous day"
+        >
+          ‹
+        </button>
+        <div style={{ textAlign: "center", lineHeight: 1.15 }}>
+          <div style={{ fontWeight: 800, fontSize: 14 }}>
+            {formatDateLabel(date)}
+            {date === today ? " · today" : ""}
+          </div>
+          <div style={{ fontSize: 11, opacity: 0.7 }}>{DAY_NAMES[level]} difficulty · sandbox</div>
+        </div>
+        <button
+          type="button"
+          style={btn}
+          disabled={i >= DATES.length - 1}
+          onClick={() => setDate(DATES[i + 1])}
+          aria-label="Next day"
+        >
+          ›
+        </button>
+        <button
+          type="button"
+          style={{ ...btn, width: "auto", padding: "0 10px", fontSize: 12 }}
+          onClick={() => {
+            safeStore.remove(key);
+            setRound((r) => r + 1);
+          }}
+        >
+          Reset day
+        </button>
+      </div>
+      <div style={{ flex: 1, minHeight: 0 }}>
+        <PuttyMini key={`${date}:${round}`} hole={hole} date={date} storageKey={key} />
+      </div>
+    </div>
+  );
+}
+
+const bar: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: 8,
+  padding: "8px 10px",
+  background: "#0f172a",
+  color: "#fff",
+  fontFamily: "Geist, system-ui, sans-serif",
+};
+const btn: React.CSSProperties = {
+  width: 34,
+  height: 34,
+  borderRadius: 10,
+  border: "1px solid #334155",
+  background: "#1e293b",
+  color: "#fff",
+  fontSize: 20,
+  cursor: "pointer",
+};
