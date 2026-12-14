@@ -1,1202 +1,1202 @@
 {
- "2026-12-07": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 4,
-    "variant": 1
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 1,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-08": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-09": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 5,
-    "mean": 4.67,
-    "variant": 0
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   },
-   {
-    "par": 5,
-    "mean": 4.33,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-10": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-11": {
-  "sport": "bowling",
-  "courses": [
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 2
-   },
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 1.33,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-12": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 0
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 1
-   }
-  ]
- },
- "2026-12-13": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 5,
-    "mean": 4.67,
-    "variant": 1
-   },
-   {
-    "par": 4,
-    "mean": 3.67,
-    "variant": 4
-   },
-   {
-    "par": 5,
-    "mean": 4.33,
-    "variant": 1
-   }
-  ]
- },
- "2026-12-14": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 3
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-15": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-16": {
-  "sport": "bowling",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 1.67,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-17": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 5,
-    "mean": 5,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 0
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-18": {
-  "sport": "bowling",
-  "courses": [
-   {
-    "par": 2,
-    "mean": 1.67,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 1
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 2
-   }
-  ]
- },
- "2026-12-19": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 1
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 1
-   }
-  ]
- },
- "2026-12-20": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 4,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-21": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   },
-   {
-    "par": 5,
-    "mean": 4.67,
-    "variant": 1
-   },
-   {
-    "par": 4,
-    "mean": 4,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-22": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 5,
-    "mean": 4.33,
-    "variant": 0
-   },
-   {
-    "par": 5,
-    "mean": 4.33,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-23": {
-  "sport": "bowling",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 2
-   },
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 1
-   }
-  ]
- },
- "2026-12-24": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-25": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 3.67,
-    "variant": 3
-   },
-   {
-    "par": 5,
-    "mean": 4.33,
-    "variant": 1
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 2
-   }
-  ]
- },
- "2026-12-26": {
-  "sport": "bowling",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 1
-   }
-  ]
- },
- "2026-12-27": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 5,
-    "mean": 4.67,
-    "variant": 0
-   },
-   {
-    "par": 5,
-    "mean": 4.67,
-    "variant": 2
-   },
-   {
-    "par": 5,
-    "mean": 4.67,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-28": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 2
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 5,
-    "mean": 4.33,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-29": {
-  "sport": "bowling",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 1.67,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-30": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 3.67,
-    "variant": 0
-   },
-   {
-    "par": 5,
-    "mean": 4.33,
-    "variant": 0
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   }
-  ]
- },
- "2026-12-31": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 3.67,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-01": {
-  "sport": "bowling",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 1
-   }
-  ]
- },
- "2027-01-02": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 5,
-    "mean": 4.33,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-03": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 5,
-    "mean": 4.67,
-    "variant": 2
-   },
-   {
-    "par": 4,
-    "mean": 4,
-    "variant": 0
-   },
-   {
-    "par": 4,
-    "mean": 4,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-04": {
-  "sport": "bowling",
-  "courses": [
-   {
-    "par": 2,
-    "mean": 1.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-05": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   },
-   {
-    "par": 5,
-    "mean": 5,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-06": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-07": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 2
-   }
-  ]
- },
- "2027-01-08": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-09": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 4,
-    "variant": 1
-   },
-   {
-    "par": 4,
-    "mean": 4,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-10": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 5,
-    "mean": 4.33,
-    "variant": 1
-   },
-   {
-    "par": 4,
-    "mean": 3.67,
-    "variant": 4
-   },
-   {
-    "par": 4,
-    "mean": 3.67,
-    "variant": 6
-   }
-  ]
- },
- "2027-01-11": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-12": {
-  "sport": "bowling",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 1
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 1
-   }
-  ]
- },
- "2027-01-13": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 5,
-    "mean": 4.67,
-    "variant": 0
-   },
-   {
-    "par": 5,
-    "mean": 5,
-    "variant": 0
-   },
-   {
-    "par": 5,
-    "mean": 5,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-14": {
-  "sport": "bowling",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 2
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-15": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 2
-   },
-   {
-    "par": 4,
-    "mean": 3.67,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-16": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 1
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-17": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 5,
-    "mean": 5,
-    "variant": 3
-   },
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 3
-   },
-   {
-    "par": 5,
-    "mean": 5,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-18": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-19": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 1.67,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-20": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 3.67,
-    "variant": 0
-   },
-   {
-    "par": 4,
-    "mean": 4,
-    "variant": 0
-   },
-   {
-    "par": 5,
-    "mean": 5,
-    "variant": 1
-   }
-  ]
- },
- "2027-01-21": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 2
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 1
-   }
-  ]
- },
- "2027-01-22": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 3
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 3
-   },
-   {
-    "par": 4,
-    "mean": 3.67,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-23": {
-  "sport": "bowling",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 1
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-24": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 5,
-    "mean": 4.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-25": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-26": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-27": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 1.67,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-28": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 3,
-    "variant": 0
-   },
-   {
-    "par": 4,
-    "mean": 3.67,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-29": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   }
-  ]
- },
- "2027-01-30": {
-  "sport": "cornhole",
-  "courses": [
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 1
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 1
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 1
-   }
-  ]
- },
- "2027-01-31": {
-  "sport": "bowling",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 1
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   }
-  ]
- },
- "2027-02-01": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   }
-  ]
- },
- "2027-02-02": {
-  "sport": "bowling",
-  "courses": [
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 0
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 2
-   },
-   {
-    "par": 4,
-    "mean": 3.33,
-    "variant": 0
-   }
-  ]
- },
- "2027-02-03": {
-  "sport": "disc",
-  "courses": [
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.33,
-    "variant": 0
-   },
-   {
-    "par": 2,
-    "mean": 2,
-    "variant": 0
-   }
-  ]
- },
- "2027-02-04": {
-  "sport": "mini",
-  "courses": [
-   {
-    "par": 4,
-    "mean": 4,
-    "variant": 0
-   },
-   {
-    "par": 3,
-    "mean": 2.67,
-    "variant": 1
-   },
-   {
-    "par": 5,
-    "mean": 5,
-    "variant": 0
-   }
-  ]
- }
+  "2026-12-07": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 4,
+        "variant": 1
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 1,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-08": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-09": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 3.67,
+        "variant": 1
+      },
+      {
+        "par": 4,
+        "mean": 4,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-10": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-11": {
+    "sport": "bowling",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 2
+      },
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 1.33,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-12": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 4,
+        "variant": 2
+      },
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 0
+      },
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 1
+      }
+    ]
+  },
+  "2026-12-13": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 4.67,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 2
+      }
+    ]
+  },
+  "2026-12-14": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 3
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-15": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 4.33,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-16": {
+    "sport": "bowling",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 1.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-17": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 1
+      },
+      {
+        "par": 4,
+        "mean": 4,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-18": {
+    "sport": "bowling",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 1.67,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 1
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 2
+      }
+    ]
+  },
+  "2026-12-19": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 3
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 2
+      },
+      {
+        "par": 4,
+        "mean": 3.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-20": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 4,
+        "mean": 3.67,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-21": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 1.33,
+        "variant": 0
+      },
+      {
+        "par": 4,
+        "mean": 4,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-22": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 0
+      },
+      {
+        "par": 4,
+        "mean": 4,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-23": {
+    "sport": "bowling",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 2
+      },
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 1
+      }
+    ]
+  },
+  "2026-12-24": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-25": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 3.67,
+        "variant": 3
+      },
+      {
+        "par": 5,
+        "mean": 4.33,
+        "variant": 1
+      },
+      {
+        "par": 5,
+        "mean": 4.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-26": {
+    "sport": "bowling",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 1
+      }
+    ]
+  },
+  "2026-12-27": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 5,
+        "mean": 4.67,
+        "variant": 1
+      },
+      {
+        "par": 5,
+        "mean": 5,
+        "variant": 1
+      },
+      {
+        "par": 4,
+        "mean": 3.67,
+        "variant": 1
+      }
+    ]
+  },
+  "2026-12-28": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 2
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 4.33,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-29": {
+    "sport": "bowling",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      },
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 1.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-30": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 4,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 4.67,
+        "variant": 0
+      },
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 0
+      }
+    ]
+  },
+  "2026-12-31": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-01": {
+    "sport": "bowling",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 1
+      }
+    ]
+  },
+  "2027-01-02": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 4,
+        "variant": 2
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 4.33,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-03": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 5,
+        "mean": 5,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 4.67,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 5,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-04": {
+    "sport": "bowling",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 1.33,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-05": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 4.67,
+        "variant": 0
+      },
+      {
+        "par": 4,
+        "mean": 4,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-06": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 1.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-07": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 2
+      }
+    ]
+  },
+  "2027-01-08": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-09": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 2
+      },
+      {
+        "par": 4,
+        "mean": 4,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-10": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 5,
+        "mean": 5,
+        "variant": 2
+      },
+      {
+        "par": 5,
+        "mean": 4.33,
+        "variant": 1
+      },
+      {
+        "par": 4,
+        "mean": 3.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-11": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-12": {
+    "sport": "bowling",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 1
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 1
+      }
+    ]
+  },
+  "2027-01-13": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 5,
+        "variant": 1
+      },
+      {
+        "par": 5,
+        "mean": 5,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-14": {
+    "sport": "bowling",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 2
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-15": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 2
+      },
+      {
+        "par": 4,
+        "mean": 3.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-16": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 4.33,
+        "variant": 1
+      },
+      {
+        "par": 4,
+        "mean": 4,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-17": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 5,
+        "mean": 4.33,
+        "variant": 2
+      },
+      {
+        "par": 5,
+        "mean": 4.67,
+        "variant": 2
+      },
+      {
+        "par": 4,
+        "mean": 3.67,
+        "variant": 1
+      }
+    ]
+  },
+  "2027-01-18": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-19": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 1.67,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-20": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 4.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-21": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 2
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 1
+      }
+    ]
+  },
+  "2027-01-22": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 0
+      },
+      {
+        "par": 4,
+        "mean": 4,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 3,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-23": {
+    "sport": "bowling",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 1
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-24": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 4.33,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-25": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 3.67,
+        "variant": 0
+      },
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 0
+      },
+      {
+        "par": 4,
+        "mean": 3.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-26": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-27": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 1.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-28": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 5
+      },
+      {
+        "par": 4,
+        "mean": 4,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 4.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-29": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-01-30": {
+    "sport": "cornhole",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 1
+      },
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 1
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 1
+      }
+    ]
+  },
+  "2027-01-31": {
+    "sport": "bowling",
+    "courses": [
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 1
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-02-01": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-02-02": {
+    "sport": "bowling",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 0
+      },
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 2
+      },
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-02-03": {
+    "sport": "disc",
+    "courses": [
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      },
+      {
+        "par": 3,
+        "mean": 2.33,
+        "variant": 0
+      },
+      {
+        "par": 2,
+        "mean": 2,
+        "variant": 0
+      }
+    ]
+  },
+  "2027-02-04": {
+    "sport": "mini",
+    "courses": [
+      {
+        "par": 3,
+        "mean": 2.67,
+        "variant": 1
+      },
+      {
+        "par": 4,
+        "mean": 3.33,
+        "variant": 0
+      },
+      {
+        "par": 5,
+        "mean": 4.67,
+        "variant": 0
+      }
+    ]
+  }
 }
