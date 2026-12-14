@@ -80,6 +80,12 @@ export interface BoxPlotPlanOptions {
   /** Puzzle id → source id for history entries no longer in the pool. */
   sourceOf?: Record<string, string>;
   cooldownDays?: number;
+  /**
+   * Substitute another kind or difficulty when nothing fits a day (default
+   * true). With false such days stay open, so boards approved later can
+   * still take them; hosts relax it only for the last day they can plan.
+   */
+  fallback?: boolean;
 }
 
 export interface BoxPlotPlan {
@@ -130,6 +136,12 @@ export function planBoxPlotSchedule(
         (sourceDays.get(v.sourceId) ?? []).every((d) => Math.abs(d - today) >= cooldown),
     );
     let candidates = eligible.filter((v) => fitsSlot(v, slot));
+    const fallback = opts.fallback ?? true;
+    if (!candidates.length && !fallback) {
+      if (eligible.length) warnings.push(`${date}: no ${slot.label} puzzle approved yet; left open.`);
+      else unfilled.push(date);
+      continue;
+    }
     if (!candidates.length && eligible.length) {
       candidates = eligible.filter((v) => slot.difficulties.includes(v.difficulty));
       if (candidates.length)

@@ -152,6 +152,16 @@ describe("planBoxPlotSchedule", () => {
     expect(plan.warnings[1]).toMatch(/library fills in/);
   });
 
+  it("can leave a day open instead of substituting", () => {
+    const plan = planBoxPlotSchedule([item("only", { kind: "silhouette" })], {
+      start: "2026-12-14",
+      days: 1,
+      fallback: false,
+    });
+    expect(plan.added).toEqual([]);
+    expect(plan.warnings[0]).toMatch(/left open/);
+  });
+
   it("puts puzzles with a 0 corner after the others", () => {
     const plan = planBoxPlotSchedule(
       [

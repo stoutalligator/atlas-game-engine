@@ -298,6 +298,7 @@ export {
 } from "./games/box-plot/schedule.js";
 export type {
   BoxPlotPlan,
+  BoxPlotInventoryLevel,
   BoxPlotPlanOptions,
   BoxPlotPoolItem,
   BoxPlotScheduledDay,
