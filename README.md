@@ -93,6 +93,16 @@ rectangles overlap and each keeps its own rows and columns.
   plain words and metrics (cells, solver passes, choppiness, corners, 0-corners) for review and scheduling.
 - `verifyGameResult` takes `boxPlotPicture` too, so the server re-checks the picture it scheduled.
 - The playground's Board menu (`?game=box-plot&bp=Snowman`) previews the shaped samples.
+- **Scheduled days**: pass `packs` as `{ date, picture }` for the days around today (like Word Web);
+  the game plays the entry for the player's own date and falls back to the built-in library. Pass the
+  same `packs` to `verifyGameResult`.
+- **Content pipeline** (from `/server`, pure like Doodle's): `boxPlotCandidates(picture)` gives the
+  validated drafts one source makes (a square gives itself and, when its corners are empty enough, a
+  silhouette carved one empty cell clear of the picture; a drawn shape gives itself), each with
+  `kind`, `effort` and `difficulty`. `planBoxPlotSchedule(pool, { start, history })` fills 14 days to
+  `BOX_PLOT_WEEK`: Mon 5×5, Tue 7×7/8×8, Wed shaped (easier), Thu 10×10, Fri shaped (harder), Sat 12×12,
+  Sun the hardest of any kind; a picture rests 180 days; puzzles with a 0 corner go last.
+  `boxPlotReserveByWeekday` + `boxPlotInventoryLevel` rate the reserve by its thinnest weekday, in weeks.
 
 ### Doodle
 

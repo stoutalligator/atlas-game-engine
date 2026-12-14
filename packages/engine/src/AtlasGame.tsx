@@ -13,8 +13,9 @@ import { ResultTagsContext } from "./ui/Shell.js";
 export interface AtlasGameProps extends DailyGameProps {
   game: GameId;
   /**
-   * Host content (raw JSON): Assumption Drift packs in rotation order, or
-   * Word Web puzzles for today and nearby days. Ignored by other games.
+   * Host content (raw JSON): Assumption Drift packs in rotation order,
+   * Word Web puzzles for today and nearby days, or Box Plot's scheduled
+   * days (`{ date, picture }`). Ignored by other games.
    */
   packs?: readonly unknown[];
   /** Black Swan only: the host's server calls (answers and rarity stay server-side). */
@@ -61,7 +62,7 @@ function Game({
     case "assumption-drift":
       return <AssumptionDrift packs={packs} {...props} />;
     case "box-plot":
-      return <BoxPlot picture={boxPlotPicture} {...props} />;
+      return <BoxPlot picture={boxPlotPicture} scheduled={packs} {...props} />;
     case "cube-rush":
       return <CubeRush {...props} />;
     case "risk-pool":

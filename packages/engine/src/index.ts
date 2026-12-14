@@ -81,6 +81,7 @@ export type {
 export { boxPlotForDate, buildPuzzle as buildBoxPlotPuzzle } from "./games/box-plot/logic.js";
 export type { BoxPlotPanel, ColorPicture as BoxPlotPicture } from "./games/box-plot/library.js";
 export { SHAPED_SAMPLES as BOX_PLOT_SHAPED_SAMPLES } from "./games/box-plot/art/shapedSamples.js";
+export type { BoxPlotScheduledDay } from "./games/box-plot/schedule.js";
 export { generateRiskPool } from "./games/risk-pool/logic.js";
 
 // Daily calendar, storage and stats

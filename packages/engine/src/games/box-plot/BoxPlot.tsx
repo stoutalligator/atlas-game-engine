@@ -27,6 +27,7 @@ import {
   isSolved,
   lineDone,
 } from "./logic.js";
+import { boxPlotScheduledPicture } from "./schedule.js";
 
 interface BoxPlotState {
   /** Row-major cell states. */
@@ -47,10 +48,25 @@ export interface BoxPlotProps extends DailyGameProps {
    * one, the built-in library's picture for the date is played.
    */
   picture?: ColorPicture;
+  /**
+   * The host's schedule around today, as `{ date, picture }` (raw JSON). The
+   * game plays the entry for its own date; days without one use the library.
+   */
+  scheduled?: readonly unknown[];
 }
 
-export function BoxPlot({ date: dateProp, storage, onComplete, picture }: BoxPlotProps) {
+export function BoxPlot({
+  date: dateProp,
+  storage,
+  onComplete,
+  picture: fixed,
+  scheduled = [],
+}: BoxPlotProps) {
   const date = usePuzzleDate(dateProp);
+  const picture = useMemo(
+    () => fixed ?? (date ? (boxPlotScheduledPicture(scheduled, date) ?? undefined) : undefined),
+    [fixed, scheduled, date],
+  );
   if (!date) return <GameLoading />;
   return (
     <BoxPlotGame

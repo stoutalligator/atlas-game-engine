@@ -15,6 +15,7 @@ import {
   isSolved as boxPlotSolved,
   buildPuzzle as buildBoxPlotPuzzle,
 } from "./games/box-plot/logic.js";
+import { boxPlotScheduledPicture } from "./games/box-plot/schedule.js";
 import { type CubeStep, cubeRushForDate, replayCubeRush } from "./games/cube-rush/daily.js";
 import { generateRiskPool, isComplete } from "./games/risk-pool/logic.js";
 import { seafarerPuzzle } from "./games/seafarer/packs/index.js";
@@ -44,7 +45,10 @@ export interface VerifyInput {
   game: string;
   date: string;
   proof: unknown;
-  /** Assumption Drift packs in rotation order, or Word Web puzzles for the date. */
+  /**
+   * Assumption Drift packs in rotation order, Word Web puzzles for the date,
+   * or Box Plot's scheduled days (`{ date, picture }`).
+   */
   packs?: readonly unknown[];
   /**
    * Box Plot: the picture the host scheduled for the date. Without it the
@@ -94,7 +98,8 @@ export function verifyGameResult({
         return { solved: true, hints };
       }
       case "box-plot": {
-        const pz = boxPlotPicture ? buildBoxPlotPuzzle(boxPlotPicture) : boxPlotForDate(date);
+        const pic = boxPlotPicture ?? boxPlotScheduledPicture(packs, date);
+        const pz = pic ? buildBoxPlotPuzzle(pic) : boxPlotForDate(date);
         const cells = proof.cells;
         const w = pz.width;
         if (!Array.isArray(cells) || cells.length !== w * pz.height) return null;
@@ -262,3 +267,39 @@ export {
 export type { BoxPlotLine, BoxPlotPuzzle } from "./games/box-plot/logic.js";
 export type { BoxPlotPanel, ColorPicture as BoxPlotPicture } from "./games/box-plot/library.js";
 export { SHAPED_SAMPLES as BOX_PLOT_SHAPED_SAMPLES } from "./games/box-plot/art/shapedSamples.js";
+export { LIBRARY as BOX_PLOT_LIBRARY } from "./games/box-plot/library.js";
+export {
+  BOX_PLOT_CARVE,
+  BOX_PLOT_DIFFICULTIES,
+  BOX_PLOT_EFFORT_BANDS,
+  boxPlotCandidates,
+  boxPlotDifficulty,
+  boxPlotEffort,
+  boxPlotKind,
+  carveSilhouette as carveBoxPlotSilhouette,
+} from "./games/box-plot/variants.js";
+export type {
+  BoxPlotCandidate,
+  BoxPlotDifficulty,
+  BoxPlotKind,
+  BoxPlotVariantKey,
+} from "./games/box-plot/variants.js";
+export {
+  BOX_PLOT_INVENTORY,
+  BOX_PLOT_SCHEDULE_DAYS,
+  BOX_PLOT_SOURCE_COOLDOWN,
+  BOX_PLOT_WEEK,
+  boxPlotInventoryLevel,
+  boxPlotReserveByWeekday,
+  boxPlotScheduledPicture,
+  boxPlotSlotFor,
+  fitsSlot as boxPlotFitsSlot,
+  planBoxPlotSchedule,
+} from "./games/box-plot/schedule.js";
+export type {
+  BoxPlotPlan,
+  BoxPlotPlanOptions,
+  BoxPlotPoolItem,
+  BoxPlotScheduledDay,
+  BoxPlotSlot,
+} from "./games/box-plot/schedule.js";
