@@ -3,7 +3,7 @@
 // three courses of the day's sport; a course that fails the check
 // (unfinishable, or too hard) is replaced by the next candidate, as the real
 // pipeline will do:
-//   cd packages/engine && npx tsx ../../apps/playground/scripts/putty-pars.ts 2026-12-07 60
+//   cd packages/engine && npx tsx ../../apps/playground/scripts/putty-pars.ts 2026-12-07 60 [out.json]
 import { writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { addDays } from "../../../packages/engine/src/core/daily.js";
@@ -49,7 +49,6 @@ for (let k = 0; k < days; k++) {
   }
   out[date] = { sport: plan.sport, courses };
 }
-writeFileSync(
-  resolve(import.meta.dirname, "../src/putty/pars.json"),
-  `${JSON.stringify(out, null, 1)}\n`,
-);
+// An optional output path lets several ranges run side by side, to be merged after.
+const target = process.argv[4] ?? resolve(import.meta.dirname, "../src/putty/pars.json");
+writeFileSync(target, `${JSON.stringify(out, null, 1)}\n`);
