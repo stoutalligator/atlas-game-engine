@@ -6,6 +6,7 @@
 import { addDays, weekday } from "../../core/daily.js";
 import { hashString, mulberry32 } from "../../core/rng.js";
 import { levelForWeekday } from "./course.js";
+import { type DayLook, THEMES, type ThemeId, pickWeather } from "./themes.js";
 
 export type Sport = "mini" | "bowling" | "cornhole" | "disc";
 export const SPORTS: readonly Sport[] = ["mini", "bowling", "cornhole", "disc"];
@@ -68,16 +69,61 @@ export function weekFor(date: string): Sport[] {
   return order;
 }
 
+// ── looks ─────────────────────────────────────────────────────────────────
+
+/** One week's parks, Monday first: every park at least once, never the same two days running. */
+export function themeWeekOrder(monday: string, before: ThemeId | null): ThemeId[] {
+  const rng = mulberry32(hashString(`putty:parks:${monday}`));
+  for (let k = 0; k < 4; k++) rng();
+  const all = Object.keys(THEMES) as ThemeId[];
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const bag = [...all];
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+    // The seventh day repeats a park from early in the week.
+    while (bag.length < 7) bag.push(bag[Math.floor(rng() * (bag.length - 2))]);
+    if (bag[0] === before) continue;
+    if (bag.every((t, i) => i === 0 || t !== bag[i - 1])) return bag;
+  }
+  const fallback = [...all, all[1]];
+  return fallback[0] === before ? [...fallback.slice(1), all[2]] : fallback;
+}
+
+const parkWeeks = new Map<string, ThemeId[]>();
+
+function parksFor(date: string): ThemeId[] {
+  const monday = mondayOf(date);
+  const hit = parkWeeks.get(monday);
+  if (hit) return hit;
+  const order =
+    monday <= SCHEDULE_EPOCH
+      ? themeWeekOrder(monday, null)
+      : themeWeekOrder(monday, parksFor(addDays(monday, -7))[6]);
+  parkWeeks.set(monday, order);
+  return order;
+}
+
+/** The park and weather for a day: all three of its courses share them. */
+export function dayLook(date: string): DayLook {
+  const theme = parksFor(date)[levelForWeekday(weekday(date))];
+  const rng = mulberry32(hashString(`putty:weather:${date}`));
+  for (let k = 0; k < 4; k++) rng();
+  return { theme, weather: pickWeather(theme, rng()) };
+}
+
 export interface DayPlan {
   date: string;
   sport: Sport;
   /** 0 = Monday (easiest) … 6 = Sunday (hardest). */
   level: number;
+  look: DayLook;
 }
 
 export function dayPlan(date: string): DayPlan {
   const level = levelForWeekday(weekday(date));
-  return { date, sport: weekFor(date)[level], level };
+  return { date, sport: weekFor(date)[level], level, look: dayLook(date) };
 }
 
 /** Seed for one course of a day; `variant` moves to the next candidate when one is rejected. */

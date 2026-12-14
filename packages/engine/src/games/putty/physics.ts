@@ -2,9 +2,11 @@
 // same inputs, so the bot, the player and any replay agree.
 //
 // - Rolling: constant rolling resistance (felt ≈ a 9 on the stimpmeter, sand
-//   far slower) plus the downhill pull of any tilt.
-// - Rails, posts and windmill blades: bounce with restitution, scrubbing some
-//   speed along the surface.
+//   far slower) plus gravity down the slope of the felt (a rolling ball feels
+//   5/7 of it).
+// - Rails, posts, windmill blades, sweepers and sliders: bounce with
+//   restitution, scrubbing some speed along the surface; moving ones carry
+//   their own speed into the bounce.
 // - Ramps: the ball climbs (losing speed to gravity), leaves the lip in the air
 //   and lands with a small bounce.
 // - Cup: holed if it reaches the cup slowly enough for how centred it is
@@ -15,12 +17,22 @@ import {
   CUP_RADIUS,
   DIRS,
   type MiniHole,
+  SWEEPER_HALF,
+  SWEEPER_POST,
   type Seg,
   type Vec2,
   type Windmill,
+  feltAt,
+  groundHeight,
   inRect,
+  inZone,
+  sliderAt,
+  sliderHalf,
+  sweeperEnds,
   windmillBlocked,
 } from "./course.js";
+
+export { groundHeight };
 
 export const G = 9.81;
 /** Rolling deceleration on felt and in sand, m/s². */
@@ -82,47 +94,13 @@ export interface SimOptions {
 export const speedForPower = (p: number) =>
   MIN_SPEED + Math.max(0, Math.min(1, p)) * (MAX_SPEED - MIN_SPEED);
 
-/** Ground height under (x, y): only ramps rise. */
-export function groundHeight(hole: MiniHole, x: number, y: number): number {
-  for (const r of hole.ramps) {
-    if (!inRect(r.rect, x, y)) continue;
-    return r.height * rampProgress(r.rect, r.dir, x, y);
-  }
-  return 0;
-}
+/** Gravity's pull along the felt for a rolling ball. */
+const ROLL_G = (G * 5) / 7;
 
-function rampProgress(
-  rect: MiniHole["ramps"][number]["rect"],
-  dir: number,
-  x: number,
-  y: number,
-): number {
-  switch (dir) {
-    case 0:
-      return (y - rect.y0) / (rect.y1 - rect.y0);
-    case 2:
-      return (rect.y1 - y) / (rect.y1 - rect.y0);
-    case 1:
-      return (x - rect.x0) / (rect.x1 - rect.x0);
-    default:
-      return (rect.x1 - x) / (rect.x1 - rect.x0);
-  }
-}
-
-const inSand = (hole: MiniHole, x: number, y: number) => hole.sand.some((s) => inRect(s, x, y));
-const inWater = (hole: MiniHole, x: number, y: number) => hole.water.some((w) => inRect(w, x, y));
-
-/** Tilt pull at (x, y), m/s². */
-function slopeAt(hole: MiniHole, x: number, y: number): Vec2 {
-  let ax = 0;
-  let ay = 0;
-  for (const s of hole.slopes)
-    if (inRect(s.rect, x, y)) {
-      ax += s.ax;
-      ay += s.ay;
-    }
-  return { x: ax, y: ay };
-}
+export const inSand = (hole: MiniHole, x: number, y: number) =>
+  hole.sand.some((s) => inZone(s, x, y));
+export const inWater = (hole: MiniHole, x: number, y: number) =>
+  hole.water.some((w) => inZone(w, x, y)) && !hole.bridges.some((b) => inRect(b.rect, x, y));
 
 /** The blade line across a windmill's tunnel mouth, just in front of the building. */
 function bladeGate(w: Windmill): Seg {
@@ -201,6 +179,80 @@ function collidePost(b: Ball, p: { x: number; y: number; r: number }): number {
   return -vn;
 }
 
+/** Bounce off a surface moving at (ux, uy), along unit normal n, after pushing the ball out. */
+function bounceMoving(b: Ball, nx: number, ny: number, ux: number, uy: number, e: number): number {
+  const rx = b.vx - ux;
+  const ry = b.vy - uy;
+  const vn = rx * nx + ry * ny;
+  if (vn >= 0) return 0;
+  const tx = rx - vn * nx;
+  const ty = ry - vn * ny;
+  b.vx = ux + tx * 0.93 - vn * e * nx;
+  b.vy = uy + ty * 0.93 - vn * e * ny;
+  return -vn;
+}
+
+/** A turning bar: a thick segment whose points move with the spin. */
+function collideSweeper(b: Ball, s: MiniHole["sweepers"][number], t: number): number {
+  const [p, q] = sweeperEnds(s, t);
+  const dx = q.x - p.x;
+  const dy = q.y - p.y;
+  let u = ((b.x - p.x) * dx + (b.y - p.y) * dy) / (dx * dx + dy * dy);
+  u = u < 0 ? 0 : u > 1 ? 1 : u;
+  const cx = p.x + dx * u;
+  const cy = p.y + dy * u;
+  let nx = b.x - cx;
+  let ny = b.y - cy;
+  const d = Math.hypot(nx, ny);
+  const min = SWEEPER_HALF + BALL_RADIUS;
+  if (d >= min) return 0;
+  if (d < 1e-9) {
+    nx = -dy;
+    ny = dx;
+  }
+  const l = Math.hypot(nx, ny);
+  nx /= l;
+  ny /= l;
+  b.x = cx + nx * min;
+  b.y = cy + ny * min;
+  // Velocity of the bar where it touches: ω × r.
+  const ux = -s.speed * (cy - s.y);
+  const uy = s.speed * (cx - s.x);
+  return bounceMoving(b, nx, ny, ux, uy, 0.55);
+}
+
+/** A sliding block: an axis-aligned box moving across the lane. */
+function collideSlider(b: Ball, s: MiniHole["sliders"][number], t: number): number {
+  const at = sliderAt(s, t);
+  const { hx, hy } = sliderHalf(s);
+  const qx = Math.max(at.x - hx, Math.min(at.x + hx, b.x));
+  const qy = Math.max(at.y - hy, Math.min(at.y + hy, b.y));
+  let nx = b.x - qx;
+  let ny = b.y - qy;
+  const d = Math.hypot(nx, ny);
+  if (d >= BALL_RADIUS) return 0;
+  if (d < 1e-9) {
+    // Inside: out the nearest face.
+    const ex = hx - Math.abs(b.x - at.x);
+    const ey = hy - Math.abs(b.y - at.y);
+    if (ex < ey) {
+      nx = Math.sign(b.x - at.x) || 1;
+      ny = 0;
+      b.x = at.x + nx * (hx + BALL_RADIUS);
+    } else {
+      nx = 0;
+      ny = Math.sign(b.y - at.y) || 1;
+      b.y = at.y + ny * (hy + BALL_RADIUS);
+    }
+  } else {
+    nx /= d;
+    ny /= d;
+    b.x = qx + nx * BALL_RADIUS;
+    b.y = qy + ny * BALL_RADIUS;
+  }
+  return bounceMoving(b, nx, ny, at.vx, at.vy, 0.6);
+}
+
 /**
  * Hits the ball from `start` at `angle` (radians, world space) with `speed`,
  * `t0` seconds after the hole started (windmills turn on that clock).
@@ -241,7 +293,13 @@ export function simulateShot(
   rec();
 
   const finish = (outcome: ShotOutcome, end: Vec2 = { x: b.x, y: b.y }): ShotResult => {
-    if (opts.record) frames.push({ t, x: end.x, y: end.y, z: outcome === "holed" ? -0.06 : b.z });
+    if (opts.record)
+      frames.push({
+        t,
+        x: end.x,
+        y: end.y,
+        z: outcome === "holed" ? groundHeight(hole, end.x, end.y) - 0.06 : b.z,
+      });
     return { outcome, end, duration: t, frames, events };
   };
 
@@ -273,11 +331,12 @@ export function simulateShot(
         if (sand && !wasSand) events.push({ t, kind: "sand", speed: v });
         wasSand = sand;
         const decel = sand ? SAND_DECEL : FELT_DECEL;
-        const slope = slopeAt(hole, b.x, b.y);
+        // Climbing or rolling down a ramp, or the lie of the felt.
+        const ramp = hole.ramps.find((r) => inRect(r.rect, b.x, b.y));
+        const lie = ramp ? null : feltAt(hole, b.x, b.y);
+        const slope = lie ? { x: -ROLL_G * lie[1], y: -ROLL_G * lie[2] } : { x: 0, y: 0 };
         let ax = slope.x;
         let ay = slope.y;
-        // Climbing or rolling down a ramp.
-        const ramp = hole.ramps.find((r) => inRect(r.rect, b.x, b.y));
         if (ramp) {
           const d = DIRS[ramp.dir];
           const len =
@@ -323,7 +382,7 @@ export function simulateShot(
             const len =
               ramp.dir % 2 === 0 ? ramp.rect.y1 - ramp.rect.y0 : ramp.rect.x1 - ramp.rect.x0;
             b.air = true;
-            b.z = ramp.height;
+            b.z = ramp.base + ramp.height;
             b.vz = along * (ramp.height / len) * 1.15;
             events.push({ t, kind: "ramp", speed: along });
           }
@@ -377,6 +436,15 @@ export function simulateShot(
         if (!windmillBlocked(g.w, t0 + t)) continue;
         const hit = collideSeg(b, g.seg, 0.45);
         if (hit > 0.02) events.push({ t, kind: "blade", speed: hit });
+      }
+      for (const sw of hole.sweepers) {
+        const hit =
+          collidePost(b, { x: sw.x, y: sw.y, r: SWEEPER_POST }) || collideSweeper(b, sw, t0 + t);
+        if (hit > 0.05) events.push({ t, kind: "blade", speed: hit });
+      }
+      for (const sl of hole.sliders) {
+        const hit = collideSlider(b, sl, t0 + t);
+        if (hit > 0.05) events.push({ t, kind: "post", speed: hit });
       }
       t += h;
     }

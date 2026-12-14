@@ -4,8 +4,8 @@
 
 import type { Rng } from "../../core/rng.js";
 
-export type ThemeId = "meadow" | "seaside" | "canyon" | "autumn" | "alpine";
-export type WeatherId = "sunny" | "overcast" | "sunset" | "rain";
+export type ThemeId = "meadow" | "seaside" | "canyon" | "autumn" | "alpine" | "forest";
+export type WeatherId = "sunny" | "overcast" | "sunset" | "rain" | "snow";
 export type DecorKind = "tree" | "pine" | "palm" | "cactus" | "rock" | "bush" | "flowers";
 
 export interface Theme {
@@ -31,6 +31,8 @@ export interface Theme {
   /** Canopy colours for trees. */
   leaves: string[];
   flag: string;
+  /** The weather this park gets, by weight. */
+  weathers: [WeatherId, number][];
 }
 
 export const THEMES: Record<ThemeId, Theme> = {
@@ -56,6 +58,12 @@ export const THEMES: Record<ThemeId, Theme> = {
     ],
     leaves: ["#3e9a43", "#4fae4a", "#2f8a3e"],
     flag: "#ef4444",
+    weathers: [
+      ["sunny", 5],
+      ["overcast", 2],
+      ["sunset", 2],
+      ["rain", 1],
+    ],
   },
   seaside: {
     id: "seaside",
@@ -78,6 +86,11 @@ export const THEMES: Record<ThemeId, Theme> = {
     ],
     leaves: ["#2e9e57", "#3bb36a"],
     flag: "#f97316",
+    weathers: [
+      ["sunny", 6],
+      ["sunset", 3],
+      ["overcast", 1],
+    ],
   },
   canyon: {
     id: "canyon",
@@ -100,6 +113,10 @@ export const THEMES: Record<ThemeId, Theme> = {
     ],
     leaves: ["#6b8f3a"],
     flag: "#2563eb",
+    weathers: [
+      ["sunny", 6],
+      ["sunset", 4],
+    ],
   },
   autumn: {
     id: "autumn",
@@ -122,6 +139,12 @@ export const THEMES: Record<ThemeId, Theme> = {
     ],
     leaves: ["#e0742d", "#f2a23a", "#c8452c", "#e8c547"],
     flag: "#7c3aed",
+    weathers: [
+      ["overcast", 3],
+      ["sunny", 3],
+      ["sunset", 2],
+      ["rain", 2],
+    ],
   },
   alpine: {
     id: "alpine",
@@ -143,6 +166,39 @@ export const THEMES: Record<ThemeId, Theme> = {
     ],
     leaves: ["#2f6f52", "#3a7f5e"],
     flag: "#dc2626",
+    weathers: [
+      ["snow", 5],
+      ["sunny", 4],
+      ["overcast", 1],
+    ],
+  },
+  forest: {
+    id: "forest",
+    name: "Pine Forest",
+    ground: "#5f8f4e",
+    groundFar: "#76a067",
+    felt: "#2f8a55",
+    feltStripe: "#2a7d4d",
+    railTop: "#b07a4c",
+    railFace: "#7d5233",
+    sand: "#dcc79a",
+    water: "#3a84ad",
+    waterHi: "#93cde8",
+    hills: "#3d6b48",
+    hillsFar: "#86a593",
+    decor: [
+      ["pine", 7],
+      ["tree", 3],
+      ["bush", 3],
+      ["rock", 2],
+    ],
+    leaves: ["#2f6f3e", "#3d8048", "#28603a"],
+    flag: "#facc15",
+    weathers: [
+      ["rain", 5],
+      ["overcast", 3],
+      ["sunny", 2],
+    ],
   },
 };
 
@@ -199,6 +255,16 @@ export const WEATHER: Record<WeatherId, Weather> = {
     sun: false,
     clouds: 8,
   },
+  snow: {
+    id: "snow",
+    name: "Snowing",
+    skyTop: "#9fb2c6",
+    skyBottom: "#e4ebf2",
+    tint: "#8aa2bd",
+    tintAlpha: 0.1,
+    sun: false,
+    clouds: 8,
+  },
 };
 
 export interface Wind {
@@ -208,17 +274,39 @@ export interface Wind {
   speed: number;
 }
 
-/** A day's look. Snow never falls in the desert; rain is rarer than sun. */
+/** A theme and weather shared by a whole day. */
+export interface DayLook {
+  theme: ThemeId;
+  weather: WeatherId;
+}
+
+/** A weather for a theme, by its weights. */
+export function pickWeather(theme: ThemeId, r: number): WeatherId {
+  const list = THEMES[theme].weathers;
+  const total = list.reduce((s, [, w]) => s + w, 0);
+  let x = r * total;
+  for (const [id, w] of list) {
+    x -= w;
+    if (x < 0) return id;
+  }
+  return list[list.length - 1][0];
+}
+
+/**
+ * A course's look and wind. The theme and weather come from the day when it is
+ * given (every course of a day shares them); the draws are made either way, so
+ * the rest of a course doesn't depend on it.
+ */
 export function pickLook(
   rng: Rng,
   level: number,
+  day?: DayLook,
 ): { theme: ThemeId; weather: WeatherId; wind: Wind } {
   const themes = Object.keys(THEMES) as ThemeId[];
-  const theme = themes[Math.floor(rng() * themes.length)];
+  const theme = day?.theme ?? themes[Math.floor(rng() * themes.length)];
+  if (day) rng();
   const roll = rng();
-  let weather: WeatherId =
-    roll < 0.45 ? "sunny" : roll < 0.68 ? "overcast" : roll < 0.88 ? "sunset" : "rain";
-  if (theme === "canyon" && weather === "rain") weather = "sunny";
+  const weather = day?.weather ?? pickWeather(theme, roll);
   // Calm some days; stronger as the week goes on (level 0 = Monday … 6 = Sunday).
   const calm = rng() < 0.2 - level * 0.02;
   const speed = calm ? 0 : Math.round((1 + level * 0.9 + rng() * 3) * 10) / 10;

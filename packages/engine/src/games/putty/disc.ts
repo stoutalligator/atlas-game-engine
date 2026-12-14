@@ -7,6 +7,7 @@
 import { mulberry32 } from "../../core/rng.js";
 import type { Vec2 } from "./course.js";
 import { type FieldHole, airCollision, generateFieldHole, inSand, inWater } from "./field.js";
+import type { DayLook } from "./themes.js";
 
 const G = 9.81;
 export type DiscId = "driver" | "mid" | "putter";
@@ -71,8 +72,8 @@ const RELEASE_Z = 1.0;
 export const discSpeed = (d: DiscId, p: number) =>
   DISCS[d].vmax * (0.12 + 0.88 * Math.max(0, Math.min(1, p)) ** 0.6);
 
-export function generateDiscCourse(seed: number, level: number): FieldHole {
-  return generateFieldHole("disc", seed, { level });
+export function generateDiscCourse(seed: number, level: number, look?: DayLook): FieldHole {
+  return generateFieldHole("disc", seed, { level, look });
 }
 
 export interface Throw {

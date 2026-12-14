@@ -4,6 +4,7 @@
 
 import { type Rng, hashString, mulberry32 } from "../../core/rng.js";
 import {
+  type DayLook,
   type DecorKind,
   THEMES,
   type ThemeId,
@@ -44,11 +45,31 @@ export const DIRS: readonly Vec2[] = [
   { x: -1, y: 0 },
 ];
 
-export interface Slope {
-  rect: Rect;
-  /** Downhill acceleration the tilt gives a rolling ball, m/s². */
-  ax: number;
-  ay: number;
+/** A hazard patch: a rectangle with rounded corners (r = 0 square, half the short side a capsule). */
+export interface Zone extends Rect {
+  r: number;
+}
+
+/**
+ * The lie of the felt: heights at the corners of every grid cell, blended
+ * bilinearly across each cell, so tilts, tiers and banked turns join smoothly.
+ */
+export interface Terrain {
+  /** Grid cell of the first vertex, and how many cells the grid spans. */
+  i0: number;
+  j0: number;
+  nx: number;
+  ny: number;
+  /** (nx + 1) × (ny + 1) vertex heights, row by row (j), metres. */
+  h: number[];
+}
+
+/** A smooth hump (h > 0) or hollow (h < 0) in the felt. */
+export interface Mound {
+  x: number;
+  y: number;
+  r: number;
+  h: number;
 }
 
 export interface Ramp {
@@ -56,6 +77,14 @@ export interface Ramp {
   /** Direction the ramp rises towards (index into DIRS). */
   dir: number;
   height: number;
+  /** Felt height at its foot (the cell is level). */
+  base: number;
+}
+
+/** Planks over water, running in a lane direction: the ball is safe on them. */
+export interface Bridge {
+  rect: Rect;
+  dir: number;
 }
 
 export interface Windmill {
@@ -71,6 +100,46 @@ export interface Windmill {
   /** Tunnel width through the middle. */
   gap: number;
   /** Rad/s, and the blade angle at time 0. */
+  speed: number;
+  phase: number;
+}
+
+/** A castle wall across the lane with arched tunnels through it. */
+export interface Gate {
+  x: number;
+  y: number;
+  dir: number;
+  width: number;
+  depth: number;
+  height: number;
+  /** Tunnel centres (across the lane, metres from the middle, + = right of travel) and widths. */
+  arches: { at: number; w: number }[];
+}
+
+/** A bar turning on a post in the middle of the lane. */
+export interface Sweeper {
+  x: number;
+  y: number;
+  /** Half-length of the bar. */
+  arm: number;
+  /** Rad/s, and the bar angle at time 0. */
+  speed: number;
+  phase: number;
+}
+
+/** A block sliding across the lane and back. */
+export interface Slider {
+  /** Centre of its travel. */
+  x: number;
+  y: number;
+  /** Lane direction (index into DIRS); it slides across that. */
+  dir: number;
+  /** Half-size across and along the lane. */
+  across: number;
+  along: number;
+  /** Half the travel, metres. */
+  travel: number;
+  /** Rad/s of the back-and-forth, and its phase at time 0. */
   speed: number;
   phase: number;
 }
@@ -103,13 +172,19 @@ export interface MiniHole {
   cells: Cell[];
   tee: Vec2;
   cup: Vec2;
+  /** Static walls: rails, and the sides of buildings and tunnels. */
   walls: Seg[];
-  slopes: Slope[];
-  sand: Rect[];
-  water: Rect[];
+  terrain: Terrain;
+  mounds: Mound[];
+  sand: Zone[];
+  water: Zone[];
+  bridges: Bridge[];
   posts: Post[];
   ramps: Ramp[];
   windmills: Windmill[];
+  gates: Gate[];
+  sweepers: Sweeper[];
+  sliders: Slider[];
   decor: Decor[];
   theme: ThemeId;
   weather: WeatherId;
@@ -135,6 +210,110 @@ export const cellCenter = (c: Cell, size = CELL): Vec2 => ({
 });
 export const inRect = (r: Rect, x: number, y: number) =>
   x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+
+export const inZone = (z: Zone, x: number, y: number) => {
+  if (x < z.x0 || x > z.x1 || y < z.y0 || y > z.y1) return false;
+  const dx = Math.max(z.x0 + z.r - x, 0, x - (z.x1 - z.r));
+  const dy = Math.max(z.y0 + z.r - y, 0, y - (z.y1 - z.r));
+  return dx * dx + dy * dy <= z.r * z.r;
+};
+
+// ── the lie of the felt ───────────────────────────────────────────────────
+
+/** Terrain height and slope (dh/dx, dh/dy) at (x, y); level 0 off the grid. */
+export function terrainAt(t: Terrain, x: number, y: number, size = CELL): [number, number, number] {
+  const u = x / size - t.i0;
+  const v = y / size - t.j0;
+  const i = Math.max(0, Math.min(t.nx - 1, Math.floor(u)));
+  const j = Math.max(0, Math.min(t.ny - 1, Math.floor(v)));
+  const fu = Math.max(0, Math.min(1, u - i));
+  const fv = Math.max(0, Math.min(1, v - j));
+  const W = t.nx + 1;
+  const a = t.h[j * W + i];
+  const b = t.h[j * W + i + 1];
+  const c = t.h[(j + 1) * W + i];
+  const d = t.h[(j + 1) * W + i + 1];
+  const h = a * (1 - fu) * (1 - fv) + b * fu * (1 - fv) + c * (1 - fu) * fv + d * fu * fv;
+  const dx = ((b - a) * (1 - fv) + (d - c) * fv) / size;
+  const dy = ((c - a) * (1 - fu) + (d - b) * fu) / size;
+  return [h, dx, dy];
+}
+
+/** A mound's height and slope at (x, y): a smooth cosine bump. */
+export function moundAt(m: Mound, x: number, y: number): [number, number, number] {
+  const dx = x - m.x;
+  const dy = y - m.y;
+  const d = Math.hypot(dx, dy);
+  if (d >= m.r) return [0, 0, 0];
+  const k = Math.PI / m.r;
+  const h = (m.h * (1 + Math.cos(d * k))) / 2;
+  if (d < 1e-9) return [h, 0, 0];
+  const g = (-m.h * Math.sin(d * k) * k) / 2 / d;
+  return [h, g * dx, g * dy];
+}
+
+/** Height and slope of the felt itself (no ramps) at (x, y). */
+export function feltAt(hole: MiniHole, x: number, y: number): [number, number, number] {
+  const r = terrainAt(hole.terrain, x, y, hole.cell);
+  for (const m of hole.mounds) {
+    if (Math.abs(x - m.x) >= m.r || Math.abs(y - m.y) >= m.r) continue;
+    const q = moundAt(m, x, y);
+    r[0] += q[0];
+    r[1] += q[1];
+    r[2] += q[2];
+  }
+  return r;
+}
+
+/** How far up a ramp (0 at its foot, 1 at the lip) a point is. */
+export function rampProgress(r: Ramp, x: number, y: number): number {
+  const { rect } = r;
+  switch (r.dir) {
+    case 0:
+      return (y - rect.y0) / (rect.y1 - rect.y0);
+    case 2:
+      return (rect.y1 - y) / (rect.y1 - rect.y0);
+    case 1:
+      return (x - rect.x0) / (rect.x1 - rect.x0);
+    default:
+      return (rect.x1 - x) / (rect.x1 - rect.x0);
+  }
+}
+
+/** Ground height under (x, y): the felt, or a ramp's surface. */
+export function groundHeight(hole: MiniHole, x: number, y: number): number {
+  for (const r of hole.ramps)
+    if (inRect(r.rect, x, y)) return r.base + r.height * rampProgress(r, x, y);
+  return feltAt(hole, x, y)[0];
+}
+
+/** Where a sweeper's bar ends are at time t. */
+export function sweeperEnds(s: Sweeper, t: number): [Vec2, Vec2] {
+  const a = s.phase + s.speed * t;
+  const c = Math.cos(a) * s.arm;
+  const n = Math.sin(a) * s.arm;
+  return [
+    { x: s.x - c, y: s.y - n },
+    { x: s.x + c, y: s.y + n },
+  ];
+}
+export const SWEEPER_HALF = 0.03;
+export const SWEEPER_POST = 0.07;
+
+/** A slider's centre and velocity at time t. */
+export function sliderAt(s: Slider, t: number): { x: number; y: number; vx: number; vy: number } {
+  const f = DIRS[s.dir];
+  const ax = f.y;
+  const ay = -f.x;
+  const a = s.phase + s.speed * t;
+  const off = Math.sin(a) * s.travel;
+  const v = Math.cos(a) * s.travel * s.speed;
+  return { x: s.x + ax * off, y: s.y + ay * off, vx: ax * v, vy: ay * v };
+}
+/** A slider's half-size in world x and y. */
+export const sliderHalf = (s: Slider) =>
+  s.dir % 2 === 0 ? { hx: s.across, hy: s.along } : { hx: s.along, hy: s.across };
+export const SLIDER_HEIGHT = 0.2;
 
 /** Monday 0 … Sunday 6, from a JS weekday (0 = Sunday). */
 export const levelForWeekday = (wd: number) => (wd + 6) % 7;
@@ -271,22 +450,90 @@ export function windmillBlocked(w: Windmill, t: number): boolean {
   return false;
 }
 
+/** The walls of a castle gate: its faces between the arches, and each tunnel's sides. */
+export function gateWalls(g: Gate): Seg[] {
+  const f = DIRS[g.dir];
+  const s = { x: f.y, y: -f.x };
+  const hd = g.depth / 2;
+  const hw = g.width / 2;
+  const at = (along: number, across: number) => ({
+    x: g.x + f.x * along + s.x * across,
+    y: g.y + f.y * along + s.y * across,
+  });
+  const seg = (p: Vec2, q: Vec2, n: Vec2): Seg => ({
+    ax: p.x,
+    ay: p.y,
+    bx: q.x,
+    by: q.y,
+    nx: n.x,
+    ny: n.y,
+  });
+  const back = { x: -f.x, y: -f.y };
+  const out: Seg[] = [];
+  const arches = [...g.arches].sort((p, q) => p.at - q.at);
+  let from = -hw;
+  for (const a of arches) {
+    const l = a.at - a.w / 2;
+    const r = a.at + a.w / 2;
+    if (l > from + 1e-6) {
+      out.push(seg(at(-hd, from), at(-hd, l), back));
+      out.push(seg(at(hd, from), at(hd, l), f));
+    }
+    out.push(seg(at(-hd, l), at(hd, l), s));
+    out.push(seg(at(-hd, r), at(hd, r), { x: -s.x, y: -s.y }));
+    from = r;
+  }
+  if (hw > from + 1e-6) {
+    out.push(seg(at(-hd, from), at(-hd, hw), back));
+    out.push(seg(at(hd, from), at(hd, hw), f));
+  }
+  return out;
+}
+
 // ── generator ─────────────────────────────────────────────────────────────
 
 export interface MiniOptions {
   /** 0 = Monday … 6 = Sunday. */
   level: number;
+  /** The day's park and weather. */
+  look?: DayLook;
 }
+
+type Feature =
+  | "windmill"
+  | "gate"
+  | "ramp"
+  | "sweeper"
+  | "slider"
+  | "creek"
+  | "pond"
+  | "bunker"
+  | "posts"
+  | "hump";
+
+/** What can appear, from which weekday, how often, and whether it is a big structure. */
+const MENU: { f: Feature; from: number; w: number; big: boolean }[] = [
+  { f: "windmill", from: 1, w: 3, big: true },
+  { f: "gate", from: 0, w: 3, big: true },
+  { f: "ramp", from: 2, w: 2.5, big: true },
+  { f: "sweeper", from: 2, w: 2.2, big: true },
+  { f: "slider", from: 3, w: 2, big: true },
+  { f: "creek", from: 3, w: 1.6, big: true },
+  { f: "pond", from: 1, w: 2.4, big: false },
+  { f: "bunker", from: 0, w: 3, big: false },
+  { f: "posts", from: 0, w: 2, big: false },
+  { f: "hump", from: 1, w: 2.6, big: false },
+];
 
 /**
  * Builds one mini golf hole from a seed. Deterministic: the same seed and
  * level always give the same hole. Par is left at 0 for the bot to set.
  */
-export function generateMiniHole(seed: number, { level }: MiniOptions): MiniHole {
+export function generateMiniHole(seed: number, { level, look: day }: MiniOptions): MiniHole {
   const rng = mulberry32(seed);
   // Neighbouring seeds start alike: let the generator settle first.
   for (let k = 0; k < 4; k++) rng();
-  const look = pickLook(rng, level);
+  const look = pickLook(rng, level, day);
   const length = 6 + Math.floor(level * 0.8) + Math.floor(rng() * 3);
   const turns = Math.min(3, Math.floor(level / 2) + (rng() < 0.55 ? 1 : 0));
 
@@ -299,7 +546,9 @@ export function generateMiniHole(seed: number, { level }: MiniOptions): MiniHole
 
   // "Straight" cells: the lane enters and leaves in the same direction.
   const straight = (k: number) => k > 0 && k < n - 1 && dirs[k] === dirs[k + 1];
-  const reserved = new Set<number>([0, n - 1]);
+  /** Cells holding a feature, and cells kept level (buildings, water, the tee). */
+  const used = new Set<number>([0, n - 1]);
+  const flat = new Set<number>([0]);
 
   const hole: MiniHole = {
     kind: "mini",
@@ -311,12 +560,17 @@ export function generateMiniHole(seed: number, { level }: MiniOptions): MiniHole
     tee: { x: 0, y: 0 },
     cup: { x: 0, y: 0 },
     walls: [],
-    slopes: [],
+    terrain: { i0: 0, j0: 0, nx: 1, ny: 1, h: [0, 0, 0, 0] },
+    mounds: [],
     sand: [],
     water: [],
+    bridges: [],
     posts: [],
     ramps: [],
     windmills: [],
+    gates: [],
+    sweepers: [],
+    sliders: [],
     decor: [],
     theme: look.theme,
     weather: look.weather,
@@ -324,57 +578,218 @@ export function generateMiniHole(seed: number, { level }: MiniOptions): MiniHole
     par: 0,
   };
 
-  // Ramp over a water channel: ramp cell, then a cell whose first half is water.
-  if (level >= 2 && rng() < 0.35 + level * 0.06) {
+  /** A point in lane terms: `along` the travel direction and `across` it (+ = right) from cell k's centre. */
+  const lanePt = (k: number, along: number, across: number): Vec2 => {
+    const c = cellCenter(path[k]);
+    const f = DIRS[dirs[k + 1] ?? dirs[k]];
+    return { x: c.x + f.x * along + f.y * across, y: c.y + f.y * along - f.x * across };
+  };
+  /** A zone given in lane terms around cell k's centre. */
+  const laneZone = (k: number, a0: number, a1: number, c0: number, c1: number, r: number): Zone => {
+    const p = lanePt(k, a0, c0);
+    const q = lanePt(k, a1, c1);
+    const z = {
+      x0: Math.min(p.x, q.x),
+      y0: Math.min(p.y, q.y),
+      x1: Math.max(p.x, q.x),
+      y1: Math.max(p.y, q.y),
+      r: 0,
+    };
+    z.r = Math.min(r, (z.x1 - z.x0) / 2, (z.y1 - z.y0) / 2);
+    return z;
+  };
+  const H = CELL / 2;
+
+  // Features: a few more each day of the week, structures at most two.
+  const want = Math.min(
+    1 + Math.floor(level * 0.45) + (rng() < 0.5 ? 1 : 0),
+    Math.max(1, Math.floor((n - 2) / 1.6)),
+  );
+  let bigs = 0;
+  let count = 0;
+  const placed = new Set<Feature>();
+  for (let tries = 0; tries < 30 && count < want; tries++) {
+    const options = MENU.filter(
+      (m) =>
+        level >= m.from &&
+        !(m.big && (bigs >= 2 || placed.has(m.f))) &&
+        // Small features once each, except a second bunker.
+        !(!m.big && m.f !== "bunker" && placed.has(m.f)) &&
+        !(m.f === "bunker" && hole.sand.length >= 2),
+    );
+    if (!options.length) break;
+    const total = options.reduce((t, m) => t + m.w, 0);
+    let r = rng() * total;
+    let pick = options[options.length - 1];
+    for (const m of options) {
+      r -= m.w;
+      if (r < 0) {
+        pick = m;
+        break;
+      }
+    }
     const spots = [...Array(n).keys()].filter(
       (k) =>
         k >= 2 &&
-        k + 2 < n &&
+        k <= n - 2 &&
         straight(k) &&
-        straight(k + 1) &&
-        !reserved.has(k) &&
-        !reserved.has(k + 1),
+        !used.has(k) &&
+        (!pick.big || (!used.has(k - 1) && !used.has(k + 1))) &&
+        (pick.f !== "ramp" || (straight(k + 1) && k + 2 < n && !used.has(k + 2))),
     );
-    if (spots.length) {
-      const k = spots[Math.floor(rng() * spots.length)];
-      const d = dirs[k + 1];
-      const rr = cellRect(path[k]);
-      hole.ramps.push({ rect: rr, dir: d, height: 0.28 });
-      const g = cellRect(path[k + 1]);
-      const gap = 0.55 + level * 0.04;
-      hole.water.push(channel(g, d, gap));
-      for (const r of [k - 1, k, k + 1, k + 2]) reserved.add(r);
+    if (!spots.length) continue;
+    const k = spots[Math.floor(rng() * spots.length)];
+    const c = cellCenter(path[k]);
+    const d = dirs[k + 1];
+    switch (pick.f) {
+      case "windmill":
+        hole.windmills.push({
+          x: c.x,
+          y: c.y,
+          dir: d,
+          width: CELL,
+          depth: 0.55,
+          height: 1.15,
+          gap: 0.34 - level * 0.01,
+          speed: (0.9 + level * 0.12 + rng() * 0.4) * (rng() < 0.5 ? 1 : -1),
+          phase: rng() * Math.PI * 2,
+        });
+        break;
+      case "gate": {
+        const count = level <= 1 ? 3 : 1 + Math.floor(rng() * 3);
+        const w = 0.3 - level * 0.012;
+        const span = CELL - 0.34;
+        const arches = Array.from({ length: count }, (_, i) => ({
+          at:
+            count === 1
+              ? (rng() - 0.5) * 0.7
+              : -span / 2 + ((i + 0.5) * span) / count + (rng() - 0.5) * 0.08,
+          w,
+        }));
+        hole.gates.push({ x: c.x, y: c.y, dir: d, width: CELL, depth: 0.3, height: 0.42, arches });
+        break;
+      }
+      case "ramp": {
+        hole.ramps.push({ rect: cellRect(path[k]), dir: d, height: 0.28, base: 0 });
+        hole.water.push(channel(cellRect(path[k + 1]), d, 0.55 + level * 0.04));
+        used.add(k + 1);
+        flat.add(k + 1);
+        break;
+      }
+      case "sweeper":
+        hole.sweepers.push({
+          x: c.x,
+          y: c.y,
+          arm: 0.48,
+          speed: (0.9 + level * 0.08 + rng() * 0.4) * (rng() < 0.5 ? 1 : -1),
+          phase: rng() * Math.PI * 2,
+        });
+        break;
+      case "slider":
+        hole.sliders.push({
+          x: c.x,
+          y: c.y,
+          dir: d,
+          across: 0.2,
+          along: 0.11,
+          travel: H - 0.2 - 0.08,
+          speed: 1.2 + rng() * 0.8,
+          phase: rng() * Math.PI * 2,
+        });
+        break;
+      case "creek": {
+        const half = 0.24 + rng() * 0.1;
+        hole.water.push(laneZone(k, -half, half, -H, H, 0));
+        const at = (rng() - 0.5) * 0.6;
+        const bw = 0.23 - (level - 3) * 0.012;
+        const b = laneZone(k, -half - 0.06, half + 0.06, at - bw, at + bw, 0);
+        hole.bridges.push({ rect: { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 }, dir: d });
+        break;
+      }
+      case "pond": {
+        const len = 0.5 + rng() * 0.3;
+        if (rng() < 0.55) {
+          // In the middle: go round either side.
+          const gap = Math.max(0.3, 0.44 - level * 0.02);
+          hole.water.push(laneZone(k, -len / 2, len / 2, -H + gap, H - gap, 0.3));
+        } else {
+          // Against one rail: the open side is the way.
+          const open = 0.58 - level * 0.02;
+          const side = rng() < 0.5 ? 1 : -1;
+          const inner = H - open;
+          hole.water.push(
+            side > 0
+              ? laneZone(k, -len / 2, len / 2, -inner, H, 0.25)
+              : laneZone(k, -len / 2, len / 2, -H, inner, 0.25),
+          );
+        }
+        break;
+      }
+      case "bunker": {
+        const roll = rng();
+        const len = 0.45 + rng() * 0.35;
+        if (roll < 0.4) {
+          const side = rng() < 0.5 ? 1 : -1;
+          const inner = H - (0.55 + rng() * 0.15);
+          hole.sand.push(
+            side > 0
+              ? laneZone(k, -len / 2, len / 2, -inner, H, 0.22)
+              : laneZone(k, -len / 2, len / 2, -H, inner, 0.22),
+          );
+        } else if (roll < 0.75 || level < 2) {
+          hole.sand.push(laneZone(k, -len / 2, len / 2, -H + 0.36, H - 0.36, 0.25));
+        } else {
+          // Right across: there's no way round, only through.
+          const half = 0.16 + rng() * 0.06;
+          hole.sand.push(laneZone(k, -half, half, -H, H, 0.12));
+        }
+        break;
+      }
+      case "posts": {
+        const r = 0.085;
+        const pattern =
+          rng() < 0.5
+            ? [
+                [-0.25, 0],
+                [0.25, -0.38],
+                [0.25, 0.38],
+              ]
+            : [
+                [0, -0.22 - rng() * 0.1],
+                [0, 0.22 + rng() * 0.1],
+              ];
+        for (const [al, ac] of pattern) hole.posts.push({ ...lanePt(k, al, ac), r });
+        break;
+      }
+      case "hump": {
+        const at = (rng() - 0.5) * 0.4;
+        const h = 0.05 + level * 0.012 + rng() * 0.03;
+        hole.mounds.push({
+          ...lanePt(k, 0, at),
+          r: 0.5 + rng() * 0.12,
+          h: rng() < 0.2 ? -h * 0.7 : h,
+        });
+        break;
+      }
     }
+    used.add(k);
+    placed.add(pick.f);
+    count++;
+    if (pick.big) {
+      bigs++;
+      used.add(k - 1);
+      used.add(k + 1);
+      flat.add(k);
+    }
+    if (pick.f === "pond") flat.add(k);
   }
 
-  // Windmill on a straight cell.
-  if (level >= 1 && rng() < 0.45 + level * 0.05) {
-    const spots = [...Array(n).keys()].filter((k) => k >= 2 && straight(k) && !reserved.has(k));
-    if (spots.length) {
-      const k = spots[Math.floor(rng() * spots.length)];
-      const c = cellCenter(path[k]);
-      hole.windmills.push({
-        x: c.x,
-        y: c.y,
-        dir: dirs[k + 1],
-        width: CELL,
-        depth: 0.55,
-        height: 1.15,
-        gap: 0.34 - level * 0.01,
-        speed: (0.9 + level * 0.12 + rng() * 0.4) * (rng() < 0.5 ? 1 : -1),
-        phase: rng() * Math.PI * 2,
-      });
-      for (const r of [k - 1, k, k + 1]) reserved.add(r);
-    }
-  }
-
-  // Widen some cells into the open felt beside the lane, for posts, sand and ponds.
+  // Widen a few cells into open felt beside the lane, and often the green.
   const set = new Map(path.map((c, idx) => [key(c.i, c.j), idx]));
   const widened: { cell: Cell; from: number }[] = [];
-  const widenChance = 0.12 + level * 0.03;
   for (let k = 1; k < n; k++) {
-    if (reserved.has(k) && k !== n - 1) continue;
-    if (rng() > (k === n - 1 ? 0.6 : widenChance)) continue;
+    if (used.has(k) && k !== n - 1) continue;
+    if (rng() > (k === n - 1 ? 0.6 : 0.08 + level * 0.02)) continue;
     const side = rng() < 0.5 ? 1 : 3;
     const d = (dirs[k] + side) % 4;
     const c = { i: path[k].i + DIRS[d].x, j: path[k].j + DIRS[d].y };
@@ -391,45 +806,6 @@ export function generateMiniHole(seed: number, { level }: MiniOptions): MiniHole
     hole.cells.push(c);
   }
 
-  // Slopes ("break") on some open cells, stronger later in the week.
-  const slopeChance = 0.12 + level * 0.07;
-  for (const c of hole.cells) {
-    const idx = path.findIndex((p) => p.i === c.i && p.j === c.j);
-    if (idx === 0 || hole.ramps.some((r) => inRect(r.rect, cellCenter(c).x, cellCenter(c).y)))
-      continue;
-    if (hole.windmills.some((w) => inRect(cellRect(c), w.x, w.y))) continue;
-    if (rng() > slopeChance) continue;
-    const a = rng() * Math.PI * 2;
-    const g = 0.18 + rng() * (0.25 + level * 0.06);
-    hole.slopes.push({ rect: cellRect(c), ax: Math.cos(a) * g, ay: Math.sin(a) * g });
-  }
-
-  // Things to play around in the widened felt.
-  for (const { cell } of widened) {
-    const r = cellRect(cell);
-    const roll = rng();
-    if (roll < 0.3) {
-      hole.posts.push({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, r: 0.11 });
-    } else if (roll < 0.5 + level * 0.03) {
-      hole.water.push(inset(r, 0.18 + rng() * 0.12));
-    } else if (roll < 0.8) {
-      hole.sand.push(inset(r, 0.15 + rng() * 0.15));
-    }
-  }
-  // A sand trap or post on the lane itself now and then.
-  for (let k = 2; k < n - 1; k++) {
-    if (reserved.has(k)) continue;
-    const r = cellRect(path[k]);
-    const roll = rng();
-    if (roll < 0.06 + level * 0.025)
-      hole.posts.push({
-        x: lerp(r.x0, r.x1, 0.3 + rng() * 0.4),
-        y: lerp(r.y0, r.y1, 0.3 + rng() * 0.4),
-        r: 0.1,
-      });
-    else if (roll < 0.1 + level * 0.04) hole.sand.push(halfOf(r, dirs[k], rng));
-  }
-
   // Tee near the back of the first cell; cup somewhere on the last cell (or its widening).
   const first = cellRect(path[0]);
   hole.tee = { x: (first.x0 + first.x1) / 2, y: first.y0 + 0.35 };
@@ -437,18 +813,190 @@ export function generateMiniHole(seed: number, { level }: MiniOptions): MiniHole
   const g = greens[Math.floor(rng() * greens.length)];
   const gr = cellRect(g);
   hole.cup = { x: lerp(gr.x0 + 0.3, gr.x1 - 0.3, rng()), y: lerp(gr.y0 + 0.3, gr.y1 - 0.3, rng()) };
-  // Nothing sits on top of the cup.
-  hole.posts = hole.posts.filter((p) => Math.hypot(p.x - hole.cup.x, p.y - hole.cup.y) > 0.45);
-  hole.sand = hole.sand.filter((s) => !inRect(grow(s, 0.2), hole.cup.x, hole.cup.y));
+
+  // The green: maybe a bunker guarding the cup beside the line in, maybe a hollow or a crown.
+  const last = cellRect(path[n - 1]);
+  const fin = DIRS[dirs[n - 1]];
+  const entry = {
+    x: (last.x0 + last.x1) / 2 - fin.x * H,
+    y: (last.y0 + last.y1) / 2 - fin.y * H,
+  };
+  if (level >= 1 && rng() < 0.45) {
+    const lx = hole.cup.x - entry.x;
+    const ly = hole.cup.y - entry.y;
+    const ll = Math.hypot(lx, ly) || 1;
+    const side = rng() < 0.5 ? 1 : -1;
+    const px = (-ly / ll) * side;
+    const py = (lx / ll) * side;
+    const cx = hole.cup.x + px * 0.32 - (lx / ll) * 0.12;
+    const cy = hole.cup.y + py * 0.32 - (ly / ll) * 0.12;
+    const hw = Math.abs(px) > Math.abs(py) ? 0.15 : 0.24;
+    const hh = Math.abs(px) > Math.abs(py) ? 0.24 : 0.15;
+    const z: Zone = {
+      x0: Math.max(gr.x0 + 0.06, cx - hw),
+      y0: Math.max(gr.y0 + 0.06, cy - hh),
+      x1: Math.min(gr.x1 - 0.06, cx + hw),
+      y1: Math.min(gr.y1 - 0.06, cy + hh),
+      r: 0.14,
+    };
+    if (z.x1 - z.x0 > 0.15 && z.y1 - z.y0 > 0.15) hole.sand.push(z);
+  }
+  const contour = rng();
+  if (contour < 0.3 - level * 0.03) hole.mounds.push({ ...hole.cup, r: 0.75, h: -0.035 });
+  else if (level >= 4 && contour > 0.82) hole.mounds.push({ ...hole.cup, r: 0.85, h: 0.055 });
+
+  buildTerrain(hole, rng, dirs, straight, flat, widened, level);
+  for (const r of hole.ramps)
+    r.base = terrainAt(hole.terrain, r.rect.x0 + 0.01, r.rect.y0 + 0.01)[0];
+
+  // Nothing sits on top of the cup or the tee.
+  const clear = (x: number, y: number, m: number) =>
+    Math.hypot(x - hole.cup.x, y - hole.cup.y) > m &&
+    Math.hypot(x - hole.tee.x, y - hole.tee.y) > m;
+  hole.posts = hole.posts.filter((p) => clear(p.x, p.y, 0.45));
+  hole.sand = hole.sand.filter(
+    (s) =>
+      !inRect(grow(s, 0.12), hole.cup.x, hole.cup.y) &&
+      !inRect(grow(s, 0.2), hole.tee.x, hole.tee.y),
+  );
   hole.water = hole.water.filter(
     (w) =>
       !inRect(grow(w, 0.25), hole.cup.x, hole.cup.y) &&
       !inRect(grow(w, 0.25), hole.tee.x, hole.tee.y),
   );
+  hole.mounds = hole.mounds.filter(
+    (m) => (m.x === hole.cup.x && m.y === hole.cup.y) || clear(m.x, m.y, m.r + 0.15),
+  );
 
-  hole.walls = [...boundaryWalls(hole.cells), ...hole.windmills.flatMap(windmillWalls)];
+  hole.walls = [
+    ...boundaryWalls(hole.cells),
+    ...hole.windmills.flatMap(windmillWalls),
+    ...hole.gates.flatMap(gateWalls),
+  ];
   hole.decor = scatterDecor(rng, hole);
   return hole;
+}
+
+/**
+ * The lie of the felt. Each cell gets a plane (the tier it sits on, plus a
+ * tilt), every grid corner takes the average of the planes of the cells
+ * around it, and cells that must be level are levelled last.
+ */
+function buildTerrain(
+  hole: MiniHole,
+  rng: Rng,
+  dirs: number[],
+  straight: (k: number) => boolean,
+  flat: Set<number>,
+  widened: { cell: Cell; from: number }[],
+  level: number,
+): void {
+  const { path } = hole;
+  const n = path.length;
+  // A tier: the lane climbs (or drops) through one cell to a new level.
+  let rise = -1;
+  let T = 0;
+  if (level >= 1 && rng() < 0.3 + level * 0.05) {
+    const spots = [...Array(n).keys()].filter(
+      (k) => k >= 2 && k <= n - 2 && straight(k) && !flat.has(k),
+    );
+    if (spots.length) {
+      rise = spots[Math.floor(rng() * spots.length)];
+      T = (0.08 + rng() * 0.06) * (rng() < 0.65 ? 1 : -1);
+    }
+  }
+  const offset = (k: number) => (rise < 0 ? 0 : k > rise ? T : k === rise ? T / 2 : 0);
+  // Tilts: across straight runs, banked turns, and a gentle break on the green.
+  const tilt: Vec2[] = path.map(() => ({ x: 0, y: 0 }));
+  for (let k = 1; k < n - 1; ) {
+    if (!straight(k)) {
+      if (rng() < 0.35 + level * 0.05) {
+        // Banked: the outside of the turn is higher.
+        const a = DIRS[dirs[k]];
+        const b = DIRS[dirs[k + 1]];
+        const g = 0.045 + rng() * 0.03;
+        tilt[k] = { x: ((a.x - b.x) / Math.SQRT2) * g, y: ((a.y - b.y) / Math.SQRT2) * g };
+      }
+      k++;
+      continue;
+    }
+    let e = k;
+    while (e + 1 < n - 1 && straight(e + 1) && dirs[e + 1] === dirs[k + 1]) e++;
+    if (rng() < 0.25 + level * 0.07) {
+      const f = DIRS[dirs[k + 1]];
+      const g = (0.025 + rng() * (0.02 + level * 0.006)) * (rng() < 0.5 ? 1 : -1);
+      for (let q = k; q <= e; q++) tilt[q] = { x: f.y * g, y: -f.x * g };
+    }
+    k = e + 1;
+  }
+  if (rng() < 0.6) {
+    const a = rng() * Math.PI * 2;
+    const g = 0.012 + rng() * (0.015 + level * 0.004);
+    tilt[n - 1] = { x: Math.cos(a) * g, y: Math.sin(a) * g };
+  }
+  if (rise >= 0) {
+    const f = DIRS[dirs[rise + 1]];
+    tilt[rise] = { x: f.x * (T / CELL), y: f.y * (T / CELL) };
+  }
+
+  const planeOf = new Map<string, { k: number; c: Vec2 }>();
+  path.forEach((c, k) => planeOf.set(key(c.i, c.j), { k, c: cellCenter(c) }));
+  for (const w of widened)
+    planeOf.set(key(w.cell.i, w.cell.j), { k: w.from, c: cellCenter(path[w.from]) });
+  const plane = (k: number, c: Vec2, x: number, y: number) =>
+    offset(k) + tilt[k].x * (x - c.x) + tilt[k].y * (y - c.y);
+
+  let i0 = Number.POSITIVE_INFINITY;
+  let j0 = Number.POSITIVE_INFINITY;
+  let i1 = Number.NEGATIVE_INFINITY;
+  let j1 = Number.NEGATIVE_INFINITY;
+  for (const c of hole.cells) {
+    i0 = Math.min(i0, c.i);
+    j0 = Math.min(j0, c.j);
+    i1 = Math.max(i1, c.i);
+    j1 = Math.max(j1, c.j);
+  }
+  const nx = i1 - i0 + 1;
+  const ny = j1 - j0 + 1;
+  const W = nx + 1;
+  const h = new Array<number>(W * (ny + 1)).fill(0);
+  for (let J = 0; J <= ny; J++)
+    for (let I = 0; I <= nx; I++) {
+      const x = (i0 + I) * CELL;
+      const y = (j0 + J) * CELL;
+      let sum = 0;
+      let cnt = 0;
+      for (const [di, dj] of [
+        [-1, -1],
+        [0, -1],
+        [-1, 0],
+        [0, 0],
+      ]) {
+        const p = planeOf.get(key(i0 + I + di, j0 + J + dj));
+        if (!p) continue;
+        sum += plane(p.k, p.c, x, y);
+        cnt++;
+      }
+      h[J * W + I] = cnt ? sum / cnt : 0;
+    }
+  // Level cells: their four corners at the cell's tier.
+  const levelCell = (c: Cell, z: number) => {
+    const I = c.i - i0;
+    const J = c.j - j0;
+    for (const [a, b] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ])
+      h[(J + b) * W + I + a] = z;
+  };
+  for (const k of flat) levelCell(path[k], offset(k));
+  // Off the felt it doesn't matter; keep everything at or above the ground.
+  const lowest = Math.min(...h);
+  const dip = Math.min(0, ...hole.mounds.map((m) => m.h));
+  for (let q = 0; q < h.length; q++) h[q] = h[q] - lowest - dip + 0.02;
+  hole.terrain = { i0, j0, nx, ny, h };
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -461,34 +1009,17 @@ const inset = (r: Rect, m: number): Rect => ({
 const grow = (r: Rect, m: number): Rect => inset(r, -m);
 
 /** A water channel across the lane, `depth` deep, at the start of cell rect `r` in direction d. */
-function channel(r: Rect, d: number, depth: number): Rect {
+function channel(r: Rect, d: number, depth: number): Zone {
   switch (d) {
     case 0:
-      return { ...r, y1: r.y0 + depth };
+      return { ...r, y1: r.y0 + depth, r: 0 };
     case 2:
-      return { ...r, y0: r.y1 - depth };
+      return { ...r, y0: r.y1 - depth, r: 0 };
     case 1:
-      return { ...r, x1: r.x0 + depth };
+      return { ...r, x1: r.x0 + depth, r: 0 };
     default:
-      return { ...r, x0: r.x1 - depth };
+      return { ...r, x0: r.x1 - depth, r: 0 };
   }
-}
-
-/** A sand trap covering one side of a lane cell, leaving room to pass. */
-function halfOf(r: Rect, d: number, rng: Rng): Rect {
-  const left = rng() < 0.5;
-  const along = DIRS[d].x === 0; // lane runs along y
-  const m = 0.12;
-  if (along) {
-    const mid = (r.x0 + r.x1) / 2;
-    return left
-      ? { x0: r.x0, y0: r.y0 + m, x1: mid + 0.05, y1: r.y1 - m }
-      : { x0: mid - 0.05, y0: r.y0 + m, x1: r.x1, y1: r.y1 - m };
-  }
-  const mid = (r.y0 + r.y1) / 2;
-  return left
-    ? { x0: r.x0 + m, y0: r.y0, x1: r.x1 - m, y1: mid + 0.05 }
-    : { x0: r.x0 + m, y0: mid - 0.05, x1: r.x1 - m, y1: r.y1 };
 }
 
 /** Trees, rocks and the like around (never on) the course. */

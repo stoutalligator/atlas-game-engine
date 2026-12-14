@@ -8,7 +8,7 @@
 
 import { type Rng, mulberry32 } from "../../core/rng.js";
 import type { Decor, Rect, Vec2 } from "./course.js";
-import { type ThemeId, type WeatherId, type Wind, pickLook } from "./themes.js";
+import { type DayLook, type ThemeId, type WeatherId, type Wind, pickLook } from "./themes.js";
 
 export const LANE_WIDTH = 1.05;
 export const GUTTER = 0.24;
@@ -175,12 +175,17 @@ function sweeper(rng: Rng, y: number, level: number): Blocker {
 
 export interface BowlingOptions {
   level: number;
+  /** The day's park and weather. */
+  look?: DayLook;
 }
 
-export function generateBowlingLane(seed: number, { level }: BowlingOptions): BowlingLane {
+export function generateBowlingLane(
+  seed: number,
+  { level, look: day }: BowlingOptions,
+): BowlingLane {
   const rng = mulberry32(seed);
   for (let k = 0; k < 4; k++) rng();
-  const look = pickLook(rng, level);
+  const look = pickLook(rng, level, day);
   const length = Math.round((12.5 + level * 0.35 + rng() * 2.5) * 10) / 10;
   const layouts: PinLayout[] =
     level === 0

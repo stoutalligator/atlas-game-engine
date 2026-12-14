@@ -4,8 +4,16 @@
 // strength and timing. Par is what a decent player scores, rounded.
 
 import { mulberry32 } from "../../core/rng.js";
-import { DIRS, type MiniHole, type Vec2, cellRect, inRect } from "./course.js";
-import { type ShotResult, simulateShot, speedForPower } from "./physics.js";
+import {
+  DIRS,
+  type MiniHole,
+  SWEEPER_POST,
+  type Vec2,
+  cellRect,
+  inRect,
+  inZone,
+} from "./course.js";
+import { type ShotResult, inSand, inWater, simulateShot, speedForPower } from "./physics.js";
 
 const RES = 0.1;
 
@@ -43,10 +51,13 @@ export function distanceField(hole: MiniHole): DistanceField {
       // On the felt, and a ball's width off the rails.
       if (!rects.some((r) => inRect(r, x, y))) continue;
       if (hole.walls.some((s) => segDist(s, x, y) < 0.03)) continue;
-      if (hole.water.some((wr) => !channels.has(wr) && inRect(wr, x, y))) continue;
+      if (inWater(hole, x, y) && !hole.water.some((wr) => channels.has(wr) && inZone(wr, x, y)))
+        continue;
       if (hole.posts.some((p) => Math.hypot(p.x - x, p.y - y) < p.r + 0.03)) continue;
+      if (hole.sweepers.some((p) => Math.hypot(p.x - x, p.y - y) < SWEEPER_POST + 0.03)) continue;
       if (hole.windmills.some((m) => inBuilding(m, x, y))) continue;
-      cost[gy * w + gx] = hole.sand.some((s) => inRect(s, x, y)) ? 2.5 : 1;
+      if (hole.gates.some((g) => inGate(g, x, y))) continue;
+      cost[gy * w + gx] = inSand(hole, x, y) ? 2.5 : 1;
     }
   const d = new Float64Array(w * h).fill(Number.POSITIVE_INFINITY);
   const cx = Math.round((hole.cup.x - x0) / RES);
@@ -155,6 +166,14 @@ function inBuilding(m: MiniHole["windmills"][number], x: number, y: number): boo
   );
 }
 
+function inGate(g: MiniHole["gates"][number], x: number, y: number): boolean {
+  const f = DIRS[g.dir];
+  const along = (x - g.x) * f.x + (y - g.y) * f.y;
+  const across = (x - g.x) * f.y - (y - g.y) * f.x;
+  if (Math.abs(along) > g.depth / 2 + 0.03 || Math.abs(across) > g.width / 2) return false;
+  return !g.arches.some((a) => Math.abs(across - a.at) < a.w / 2 - 0.03);
+}
+
 export function fieldAt(f: DistanceField, x: number, y: number): number {
   const gx = Math.round((x - f.x0) / RES);
   const gy = Math.round((y - f.y0) / RES);
@@ -179,7 +198,7 @@ const strokesFrom = (d: number) =>
 export interface BotShot {
   angle: number;
   power: number;
-  /** Seconds to wait (for a windmill) before hitting. */
+  /** Seconds to wait (for a windmill, sweeper or slider) before hitting. */
   wait: number;
   /** Expected strokes after this one. */
   value: number;
@@ -209,7 +228,8 @@ export function chooseShot(hole: MiniHole, field: DistanceField, from: Vec2, t: 
     }
   ranked.sort((a, b) => a.value - b.value);
   // Refine the best few, and try waiting for windmill blades.
-  const waits = hole.windmills.length ? [0, 0.4, 0.8, 1.2, 1.6, 2.0, 2.4] : [0];
+  const moving = hole.windmills.length + hole.sweepers.length + hole.sliders.length;
+  const waits = moving ? [0, 0.4, 0.8, 1.2, 1.6, 2.0, 2.4] : [0];
   let best = ranked[0];
   for (const c of ranked.slice(0, 5))
     for (const da of [-0.02, -0.01, 0, 0.01, 0.02])

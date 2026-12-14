@@ -4,24 +4,25 @@ import { holeAccepted, ratePar } from "./bot.js";
 import { bowlingAccepted, generateBowlingLane, rateBowlingPar } from "./bowling.js";
 import { generateCornholeCourse, playTossRound } from "./cornhole.js";
 import { generateMiniHole } from "./course.js";
-import { type Sport, courseSeed } from "./day.js";
+import { type Sport, courseSeed, dayLook } from "./day.js";
 import { generateDiscCourse, playDiscRound, rateFieldPar } from "./disc.js";
 import type { AnyHole } from "./sports.js";
+import type { DayLook } from "./themes.js";
 
-export function generateCourse(sport: Sport, seed: number, level: number): AnyHole {
+export function generateCourse(sport: Sport, seed: number, level: number, look?: DayLook): AnyHole {
   switch (sport) {
     case "mini":
-      return generateMiniHole(seed, { level });
+      return generateMiniHole(seed, { level, look });
     case "bowling":
-      return generateBowlingLane(seed, { level });
+      return generateBowlingLane(seed, { level, look });
     case "cornhole":
-      return generateCornholeCourse(seed, level);
+      return generateCornholeCourse(seed, level, look);
     case "disc":
-      return generateDiscCourse(seed, level);
+      return generateDiscCourse(seed, level, look);
   }
 }
 
-/** Course `index` (0–2) of a day, or a later candidate when earlier ones were rejected. */
+/** Course `index` (0–2) of a day, or a later candidate when earlier ones were rejected. All share the day's look. */
 export function courseFor(
   sport: Sport,
   date: string,
@@ -29,7 +30,7 @@ export function courseFor(
   level: number,
   variant = 0,
 ): AnyHole {
-  return generateCourse(sport, courseSeed(sport, date, index, variant), level);
+  return generateCourse(sport, courseSeed(sport, date, index, variant), level, dayLook(date));
 }
 
 export interface Rating {

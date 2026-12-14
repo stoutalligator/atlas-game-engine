@@ -5,6 +5,7 @@
 import { mulberry32 } from "../../core/rng.js";
 import type { Vec2 } from "./course.js";
 import { type FieldHole, airCollision, generateFieldHole, inSand, inWater } from "./field.js";
+import type { DayLook } from "./themes.js";
 
 export const BOARD_L = 1.22;
 export const BOARD_W = 0.61;
@@ -31,8 +32,8 @@ export const ARCS: Record<Arc, { elevation: number; vmax: number; keep: number }
 export const tossSpeed = (arc: Arc, p: number) =>
   ARCS[arc].vmax * (0.1 + 0.9 * Math.max(0, Math.min(1, p)));
 
-export function generateCornholeCourse(seed: number, level: number): FieldHole {
-  return generateFieldHole("cornhole", seed, { level });
+export function generateCornholeCourse(seed: number, level: number, look?: DayLook): FieldHole {
+  return generateFieldHole("cornhole", seed, { level, look });
 }
 
 /** Board coordinates: u along (front −, back +), w across (+ = right of the thrower facing it). */

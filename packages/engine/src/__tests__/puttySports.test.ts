@@ -14,8 +14,9 @@ import {
   simulateToss,
 } from "../games/putty/cornhole.js";
 import { courseFor } from "../games/putty/courses.js";
-import { SPORTS, dayPlan, weekFor } from "../games/putty/day.js";
+import { SPORTS, dayLook, dayPlan, weekFor } from "../games/putty/day.js";
 import { generateDiscCourse, simulateThrow } from "../games/putty/disc.js";
+import { THEMES, type ThemeId } from "../games/putty/themes.js";
 
 describe("Putty day schedule", () => {
   it("gives every sport one or two days a week, never two days running", () => {
@@ -33,6 +34,34 @@ describe("Putty day schedule", () => {
         expect(s).not.toBe(prev);
         prev = s;
       }
+    }
+  });
+
+  it("dresses all three courses of a day in one park and weather", () => {
+    for (let d = 0; d < 21; d++) {
+      const date = addDays("2026-12-07", d);
+      const plan = dayPlan(date);
+      const looks = [0, 1, 2].map((k) => {
+        const h = courseFor(plan.sport, date, k, plan.level);
+        return `${h.theme}/${h.weather}`;
+      });
+      expect(new Set(looks).size, date).toBe(1);
+      expect(looks[0]).toBe(`${plan.look.theme}/${plan.look.weather}`);
+    }
+  });
+
+  it("visits every park each week and never the same park two days running", () => {
+    let prev: ThemeId | null = null;
+    for (let w = 0; w < 20; w++) {
+      const seen = new Set<ThemeId>();
+      for (let d = 0; d < 7; d++) {
+        const { theme, weather } = dayLook(addDays("2026-12-07", w * 7 + d));
+        expect(theme).not.toBe(prev);
+        expect(THEMES[theme].weathers.map(([id]) => id)).toContain(weather);
+        prev = theme;
+        seen.add(theme);
+      }
+      expect(seen.size).toBe(Object.keys(THEMES).length);
     }
   });
 

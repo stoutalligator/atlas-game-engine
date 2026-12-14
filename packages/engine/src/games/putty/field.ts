@@ -4,7 +4,14 @@
 
 import { type Rng, mulberry32 } from "../../core/rng.js";
 import type { Decor, Vec2 } from "./course.js";
-import { THEMES, type ThemeId, type WeatherId, type Wind, pickLook } from "./themes.js";
+import {
+  type DayLook,
+  THEMES,
+  type ThemeId,
+  type WeatherId,
+  type Wind,
+  pickLook,
+} from "./themes.js";
 
 export interface Tree {
   kind: "tree" | "pine" | "palm";
@@ -128,16 +135,18 @@ function scaleFor(sport: FieldHole["sport"], level: number, rng: Rng): Scale {
 
 export interface FieldOptions {
   level: number;
+  /** The day's park and weather. */
+  look?: DayLook;
 }
 
 export function generateFieldHole(
   sport: FieldHole["sport"],
   seed: number,
-  { level }: FieldOptions,
+  { level, look: day }: FieldOptions,
 ): FieldHole {
   const rng = mulberry32(seed);
   for (let k = 0; k < 4; k++) rng();
-  const look = pickLook(rng, level);
+  const look = pickLook(rng, level, day);
   const sc = scaleFor(sport, level, rng);
   const L = Math.round(sc.length * 10) / 10;
   const W = sc.width;

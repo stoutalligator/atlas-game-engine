@@ -13,7 +13,7 @@ import {
 } from "./bowling.js";
 import { drawBowling, drawBowlingPlan } from "./bowlingRender.js";
 import { type Arc, HOLE_U, boardWorld, fieldHeight, simulateToss } from "./cornhole.js";
-import { type MiniHole, type Vec2, cellCenter } from "./course.js";
+import { type MiniHole, type Vec2, cellCenter, groundHeight } from "./course.js";
 import type { Sport } from "./day.js";
 import { DISCS, type DiscId, simulateThrow } from "./disc.js";
 import type { FieldHole } from "./field.js";
@@ -24,8 +24,9 @@ import {
   drawField,
   drawFieldPlan,
 } from "./fieldRender.js";
+import { drawPlan, drawScene } from "./miniRender.js";
 import { FELT_DECEL, simulateShot, speedForPower } from "./physics.js";
-import { type Projector, type V3, drawPlan, drawScene } from "./render.js";
+import type { Projector, V3 } from "./render.js";
 
 export type AnyHole = MiniHole | BowlingLane | FieldHole;
 export type Outcome = "rest" | "holed" | "water";
@@ -164,7 +165,7 @@ const mini: Kit = {
     if (Math.hypot(t.x - p.x, t.y - p.y) < 0.3) return current;
     return Math.atan2(t.y - p.y, t.x - p.x);
   },
-  restPose: (_h, s) => ({ x: s.x, y: s.y, z: 0 }),
+  restPose: (h, s) => ({ x: s.x, y: s.y, z: groundHeight(h as MiniHole, s.x, s.y) }),
   focus: (_h, p) => p as BallPose,
   shoot(h, spot, _s, g, _o, t0) {
     const hole = h as MiniHole;
@@ -185,13 +186,16 @@ const mini: Kit = {
       at,
     };
   },
-  preview(_h, spot, _s, g) {
+  preview(h, spot, _s, g) {
+    const hole = h as MiniHole;
     const v = speedForPower(g.power);
     const len = ((v * v) / (2 * FELT_DECEL)) * 0.3;
     const n = Math.max(2, Math.floor(len / 0.12));
     return Array.from({ length: n }, (_, k) => {
       const d = ((k + 1) / n) * len;
-      return [spot.x + Math.cos(g.angle) * d, spot.y + Math.sin(g.angle) * d, 0.01] as V3;
+      const x = spot.x + Math.cos(g.angle) * d;
+      const y = spot.y + Math.sin(g.angle) * d;
+      return [x, y, groundHeight(hole, x, y) + 0.01] as V3;
     });
   },
   draw(ctx, h, P, f) {
@@ -200,7 +204,6 @@ const mini: Kit = {
       t: f.t,
       now: f.now,
       ball: { ...b, visible: true },
-      aim: null,
       sinking: f.sinking,
     });
   },
