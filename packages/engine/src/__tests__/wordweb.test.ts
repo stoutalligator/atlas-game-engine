@@ -312,6 +312,65 @@ describe("unlock progression", () => {
     expect(backspace(PETS, s).typed).not.toHaveProperty("3,3");
   });
 
+  describe("typing the whole word or only the blanks", () => {
+    // After HAMSTER and RABBIT, BIRD shows B??? and CAT shows ??T.
+    const ready = (grid: string) =>
+      selectAnswer(PETS, solve(solve(fresh(), "HAMSTER"), "RABBIT"), id(grid));
+
+    it("steps over given letters when the whole word is typed (not BBIR)", () => {
+      const r = type(ready("BIRD"), "BIRD");
+      expect(r.outcome).toBe("correct");
+      expect(r.state.solved).toContain(id("BIRD"));
+    });
+
+    it("still fills only the blanks when only they are typed", () => {
+      const r = type(ready("BIRD"), "IRD");
+      expect(r.outcome).toBe("correct");
+    });
+
+    it("keeps to the style the player started with", () => {
+      // Started with the blanks: a later B is a letter for a blank, not the given B.
+      const s = type(ready("BIRD"), "IB").state;
+      expect(currentLetters(PETS, s, id("BIRD"))).toEqual(["B", "I", "B", ""]);
+    });
+
+    it("reports the given letters still to come when the word solves early", () => {
+      const s = ready("CAT");
+      const c = typeLetter(PETS, s, "C");
+      const a = c && typeLetter(PETS, c.state, "A");
+      expect(a?.outcome).toBe("correct");
+      expect(a?.trailing).toBe("T");
+      // Someone typing only the blanks gets no trailing letters to swallow.
+      const onlyBlanks = typeLetter(PETS, s, "C");
+      expect(onlyBlanks?.trailing).toBeUndefined();
+    });
+
+    it("keeps its place when each letter goes through a save and reload", () => {
+      // The component runs every saved state through restoreState, one key at a time.
+      let s = ready("BIRD");
+      for (const ch of "BIRD") {
+        const r = typeLetter(PETS, restoreState(JSON.parse(JSON.stringify(s)), PETS, DATE), ch);
+        if (!r) throw new Error(`nothing typed for ${ch}`);
+        s = r.state;
+      }
+      expect(s.solved).toContain(id("BIRD"));
+    });
+
+    it("starts the word over after a wrong guess or backspacing it empty", () => {
+      let s = type(ready("BIRD"), "BXYZ").state;
+      expect(currentLetters(PETS, s, id("BIRD"))).toEqual(["B", "X", "Y", "Z"]);
+      s = submitGuess(PETS, s, id("BIRD"), undefined, () => "t").state;
+      expect(type(s, "BIRD").outcome).toBe("correct");
+
+      let t = type(ready("BIRD"), "B").state; // stepped over the B only
+      t = backspace(PETS, t);
+      expect(type(t, "BIRD").outcome).toBe("correct");
+      let u = type(ready("BIRD"), "BI").state;
+      u = backspace(PETS, u);
+      expect(type(u, "IRD").outcome).toBe("correct");
+    });
+  });
+
   it("rejects a cycle and an unreachable answer", () => {
     const base = PETS.answers.map((a) => ({ ...a }));
     const cyclic = base.map((a) => (a.grid === "RABBIT" ? { ...a, parent: id("DOG") } : a));

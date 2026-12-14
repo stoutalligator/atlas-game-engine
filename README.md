@@ -217,6 +217,12 @@ pipeline lives in `@stoutalligator/engine/server` (`generateForDate`, `planQueue
 guess/hint log. In the playground, pick Word Web and switch **Puzzle** to "Generated for
 the date" to run the real pipeline against the test bank.
 
+Typing works two ways, decided by the first letter typed into a word: type only the
+blanks, or type the whole word and the given letters are stepped over (`S_U__E` +
+`SQUARE` → SQUARE, not SSUQUE). If the word fills before the given letters at its end
+have been typed, those keystrokes are swallowed for a few seconds so they don't land
+in the next word. Keystrokes never enter the proof log, so verification is unchanged.
+
 ### Assumption Drift packs
 
 ```jsonc

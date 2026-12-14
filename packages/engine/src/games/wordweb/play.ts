@@ -47,6 +47,24 @@ export interface WordWebState {
   done: boolean;
   /** Set once, on completion; never rewritten. */
   result: WordWebResultSummary | null;
+  /**
+   * Where typing is in the active answer (see typeLetter). Not saved: a
+   * reloaded game works it out again from the letters in the cells.
+   */
+  entry?: WordEntry;
+}
+
+/**
+ * Typing position in one answer. `at` is the next index in the whole word.
+ * `mode` is settled the first time the player reaches a letter they don't
+ * need to type: "word" if they typed it anyway (they spell the whole word
+ * and the given letters are stepped over), "fill" if they typed something
+ * else (only the blanks get letters, as before).
+ */
+export interface WordEntry {
+  id: string;
+  at: number;
+  mode: "word" | "fill" | null;
 }
 
 export type SubmitOutcome =
@@ -149,23 +167,84 @@ export function selectAnswer(puzzle: WordWebPuzzle, state: WordWebState, id: str
   return { ...state, active: id };
 }
 
-/** Types into the active answer's next empty, unfixed cell. Grades automatically when it spells the answer. */
+/** The typing position for an answer: the saved one, or just after its last typed letter. */
+function entryFor(state: WordWebState, a: WordWebAnswer): WordEntry {
+  if (state.entry?.id === a.id) return state.entry;
+  // Coming back to a word (or after a reload): carry on after its last typed letter.
+  const last = cellsOf(a)
+    .map(([r, c]) => !!state.typed[cellKey(r, c)])
+    .lastIndexOf(true);
+  return { id: a.id, at: last + 1, mode: null };
+}
+
+/**
+ * Types one letter into the active answer. Grades automatically when the
+ * cells spell the answer.
+ *
+ * Players type two ways, and both work. With S_U__E showing:
+ * - **Only the blanks** (Q, A, R): each letter goes in the next blank.
+ * - **The whole word** (S, Q, U, A, R, E): a letter that matches the given
+ *   letter at the typing position steps over it instead of filling a blank.
+ *
+ * Which one the player is doing is settled the first time the typing
+ * position reaches a given letter, and holds for the word.
+ *
+ * `trailing` is set when a whole-word typist finishes the blanks before the
+ * word's last given letters: the letters they are still about to type, so
+ * the game can swallow them instead of typing them into the next answer.
+ */
 export function typeLetter(
   puzzle: WordWebPuzzle,
   state: WordWebState,
   ch: string,
-): (Omit<SubmitResult, "outcome"> & { outcome: SubmitOutcome | null }) | null {
+): (Omit<SubmitResult, "outcome"> & { outcome: SubmitOutcome | null; trailing?: string }) | null {
   const letter = normalizeLetter(ch);
-  const a = state.active && byId(puzzle, state.active);
+  const a = state.active ? byId(puzzle, state.active) : undefined;
   if (!letter || !a || state.done) return null;
   const fixed = fixedCells(puzzle, state);
-  const target = cellsOf(a).find(
-    ([r, c]) => !fixed.has(cellKey(r, c)) && !state.typed[cellKey(r, c)],
-  );
-  if (!target) return null;
-  const next = { ...state, typed: { ...state.typed, [cellKey(...target)]: letter } };
+  const cells = cellsOf(a);
+  const isFixed = (i: number) => fixed.has(cellKey(...cells[i]));
+  const isEmpty = (i: number) => !isFixed(i) && !state.typed[cellKey(...cells[i])];
+  const entry = { ...entryFor(state, a) };
+
+  if (entry.at < cells.length && isFixed(entry.at)) {
+    const matches = a.grid[entry.at] === letter;
+    if (entry.mode === null) entry.mode = matches ? "word" : "fill";
+    if (entry.mode === "word" && matches) {
+      // Typed over a given letter: just move along.
+      return {
+        state: { ...state, entry: { ...entry, at: entry.at + 1 } },
+        outcome: null,
+        revealed: [],
+      };
+    }
+  }
+  // The next blank at or after the typing position (or anywhere, if none is left after it).
+  let target = -1;
+  for (let i = entry.at; i < cells.length; i++)
+    if (isEmpty(i)) {
+      target = i;
+      break;
+    }
+  if (target < 0) target = cells.findIndex((_, i) => isEmpty(i));
+  if (target < 0) return null;
+  const next: WordWebState = {
+    ...state,
+    typed: { ...state.typed, [cellKey(...cells[target])]: letter },
+    entry: { ...entry, at: target + 1 },
+  };
   const word = currentLetters(puzzle, next, a.id).join("");
-  if (word === a.grid) return submitGuess(puzzle, next, a.id);
+  if (word === a.grid) {
+    const graded = submitGuess(puzzle, next, a.id);
+    const rest = a.grid.slice(target + 1);
+    const trailing =
+      entry.mode !== "fill" &&
+      rest &&
+      cells.slice(target + 1).every((_, i) => isFixed(target + 1 + i))
+        ? rest
+        : undefined;
+    return { ...graded, state: { ...graded.state, entry: undefined }, trailing };
+  }
   return { state: next, outcome: null, revealed: [] };
 }
 
@@ -177,10 +256,15 @@ export function backspace(puzzle: WordWebPuzzle, state: WordWebState): WordWebSt
   const last = [...cellsOf(a)]
     .reverse()
     .find(([r, c]) => !fixed.has(cellKey(r, c)) && state.typed[cellKey(r, c)]);
-  if (!last) return state;
+  // Nothing typed (at most given letters stepped over): start the word again.
+  if (!last) return state.entry?.id === a.id ? { ...state, entry: undefined } : state;
   const typed = { ...state.typed };
   delete typed[cellKey(...last)];
-  return { ...state, typed };
+  // Typing picks up again at the cell just cleared.
+  const at = cellsOf(a).findIndex(([r, c]) => r === last[0] && c === last[1]);
+  const mode = state.entry?.id === a.id ? state.entry.mode : null;
+  const any = cellsOf(a).some(([r, c]) => typed[cellKey(r, c)]);
+  return { ...state, typed, entry: any ? { id: a.id, at, mode } : undefined };
 }
 
 function clearTyped(
@@ -248,11 +332,13 @@ export function submitGuess(
 
   const fixed = fixedCells(puzzle, state);
   const typed = clearTyped(state, a, fixed);
-  if (outcome === "repeat") return { state: { ...state, typed }, outcome, revealed: [] };
+  if (outcome === "repeat")
+    return { state: { ...state, typed, entry: undefined }, outcome, revealed: [] };
 
   const graded: WordWebState = {
     ...state,
     typed,
+    entry: undefined,
     guesses: { ...state.guesses, [id]: [...(state.guesses[id] ?? []), guess] },
     guessCount: state.guessCount + 1,
     log: [...state.log, ["g", id, guess] as ProofStep].slice(-MAX_LOG),
@@ -413,9 +499,26 @@ export function restoreState(saved: unknown, puzzle: WordWebPuzzle, date: string
     typeof saved.active === "string" && open.some((a) => a.id === saved.active)
       ? saved.active
       : (open[0]?.id ?? null);
+  // The typing cursor for the active word (whole-word typing). The component
+  // runs every saved state through here, so it has to survive the trip.
+  const e = saved.entry;
+  const entryWord = active ? byId(puzzle, active) : undefined;
+  const entry: WordEntry | undefined =
+    !done &&
+    entryWord &&
+    isRec(e) &&
+    e.id === entryWord.id &&
+    typeof e.at === "number" &&
+    Number.isInteger(e.at) &&
+    e.at >= 0 &&
+    e.at <= entryWord.grid.length &&
+    (e.mode === "word" || e.mode === "fill" || e.mode === null)
+      ? { id: entryWord.id, at: e.at, mode: e.mode }
+      : undefined;
   return {
     ...state,
     active: done ? null : active,
+    entry,
     done,
     // The official result is whatever was recorded at completion.
     result: done
