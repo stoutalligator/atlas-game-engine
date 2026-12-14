@@ -8,7 +8,7 @@ component per game, and the games' code doesn't live in the main repo.
 |---|---|---|
 | **Assumption Drift** | One assumption in a pricing/reserving scenario changes. Call the impact. | Exam packs supplied by the host |
 | **Risk Pool** | Group neighbouring policyholders into pools whose claims hit the target premium exactly. 5×5 Mon → 7×7 weekend. | Generated daily |
-| **Box Plot** | Picture logic puzzle (nonogram) that grows through the week, 5×5 Mon → 12×12 weekend; a Check button outlines mistakes, and the solved picture flips to colour. 364 pictures, all solvable without guessing. | Built-in coloured library (52 per weekday) |
+| **Box Plot** | Picture logic puzzle (nonogram) that grows through the week, 5×5 Mon → 12×12 weekend; a Check button outlines mistakes, and the solved picture flips to colour. 364 pictures, all solvable without guessing. Boards can also be shaped (joined or overlapping rectangles, see [Box Plot boards](#box-plot-boards)). | Built-in coloured library (52 per weekday), or a picture scheduled by the host |
 | **Cube Rush** | Slide cubicles until the analyst can reach the exit. Easy Mon → hard weekend; scored by time, with the optimal move count shown. | Built-in verified library (240 puzzles) |
 | **Word Web** | A crossword that unfolds: one category, no clues; solving a word reveals the words that cross it. Easy Mon → hardest Sun. | Validated puzzles supplied by the host (built-in canonical fallback) |
 | **Seafarer** | Plot a ship's course across a hex sea chart around islands, reefs, shallows and currents. Monthly packs (November: The Shattered Isles, 30; December: The Frozen Passages, 31); one new challenge per player per day; stars against the solver's exact par. Design: [docs/seafarer.md](docs/seafarer.md). | Built-in packs, generated + reviewed (`scripts/build-seafarer-pack.ts`) |
@@ -74,6 +74,25 @@ import { GAME_CATALOG, GameIcon, isGameId, parseAssumptionDriftPack } from "@sto
 | `onComplete` | — | fires with a `GameResult` (stats + share text) when today's puzzle is finished |
 | `packs` | `[]` | Assumption Drift: raw pack JSON in rotation order. Word Web: validated puzzles for the days around today |
 | `resultTags` | `[]` | Tags for today's finish from the host's records ("Personal best!", "No hints!", "🔥 5-day streak"), shown in the result panel |
+| `boxPlotPicture` | — | Box Plot: the day's picture from the host's schedule, square or shaped. Without it, the built-in library's picture for the date plays |
+
+### Box Plot boards
+
+A picture is rows of characters: `.` empty, ` ` (space) outside the board, any other character a
+palette colour. Squares have no spaces, so the built-in library is unchanged. With spaces, the
+board is any union of rectangles (a stacked snowman, an L-shaped giraffe); with `panels`, the
+rectangles overlap and each keeps its own rows and columns.
+
+- A **line** is any unbroken straight run of board cells, so a row that crosses a gap is two lines,
+  each with its own clue. Clues sit against the outline where their line starts.
+- A **split corner** is an empty cell with the board to its right and below it. A diagonal from the
+  board's corner splits it: the row's number above, the column's below. Corner clues are always one number.
+- `validateBoxPlotSource(picture)` (from `/server`) is the content gate: at most 150 cells, one piece,
+  no holes (an open U is fine), solvable by line logic alone, single-number corner clues, room for every
+  clue, few one-cell lines, and an outline that doesn't trace the picture. It returns the problems in
+  plain words and metrics (cells, solver passes, choppiness, corners, 0-corners) for review and scheduling.
+- `verifyGameResult` takes `boxPlotPicture` too, so the server re-checks the picture it scheduled.
+- The playground's Board menu (`?game=box-plot&bp=Snowman`) previews the shaped samples.
 
 ### Doodle
 

@@ -12,8 +12,9 @@ import { useCompletion, useDailyProgress, usePuzzleDate, useTicker } from "../..
 import { shareText } from "../../core/share.js";
 import type { DailyGameProps, GameResult } from "../../core/types.js";
 import { Button, GameLoading, GameShell, ResultPanel } from "../../ui/Shell.js";
-import { pictureHeadline } from "./library.js";
+import { type ColorPicture, pictureHeadline } from "./library.js";
 import {
+  type BoxPlotLine,
   type BoxPlotPuzzle,
   CHECK_COOLDOWN_SEC,
   type CellState,
@@ -21,9 +22,10 @@ import {
   FILLED,
   MARKED,
   boxPlotForDate,
+  buildPuzzle,
   findMistakes,
   isSolved,
-  lineMatches,
+  lineDone,
 } from "./logic.js";
 
 interface BoxPlotState {
@@ -39,32 +41,53 @@ interface BoxPlotState {
 
 type Tool = "fill" | "mark";
 
-export function BoxPlot({ date: dateProp, storage, onComplete }: DailyGameProps) {
-  const date = usePuzzleDate(dateProp);
-  if (!date) return <GameLoading />;
-  return <BoxPlotGame key={date} date={date} storage={storage} onComplete={onComplete} />;
+export interface BoxPlotProps extends DailyGameProps {
+  /**
+   * The day's picture from the host's schedule (square or shaped). Without
+   * one, the built-in library's picture for the date is played.
+   */
+  picture?: ColorPicture;
 }
 
-function BoxPlotGame({ date, storage, onComplete }: DailyGameProps & { date: string }) {
-  const puzzle = useMemo(() => boxPlotForDate(date), [date]);
-  const n = puzzle.size;
+export function BoxPlot({ date: dateProp, storage, onComplete, picture }: BoxPlotProps) {
+  const date = usePuzzleDate(dateProp);
+  if (!date) return <GameLoading />;
+  return (
+    <BoxPlotGame
+      key={`${date}:${picture?.name ?? ""}`}
+      date={date}
+      storage={storage}
+      onComplete={onComplete}
+      picture={picture}
+    />
+  );
+}
+
+function BoxPlotGame({ date, storage, onComplete, picture }: BoxPlotProps & { date: string }) {
+  const puzzle = useMemo(
+    () => (picture ? buildPuzzle(picture) : boxPlotForDate(date)),
+    [date, picture],
+  );
+  const W = puzzle.width;
+  const H = puzzle.height;
+  const n = W * H;
   const { state, setState, stats, recordHistory } = useDailyProgress<BoxPlotState>(
     "box-plot",
     date,
     storage,
     () => ({
-      cells: new Array(n * n).fill(EMPTY),
+      cells: new Array(n).fill(EMPTY),
       elapsed: 0,
       done: false,
       checks: 0,
       checkCooldown: CHECK_COOLDOWN_SEC,
     }),
   );
-  // A save from a different picture size (the schedule changed) starts over.
+  // A save from a different board size (the schedule changed) starts over.
   useEffect(() => {
-    if (state && state.cells.length !== n * n)
+    if (state && state.cells.length !== n)
       setState({
-        cells: new Array(n * n).fill(EMPTY),
+        cells: new Array(n).fill(EMPTY),
         elapsed: 0,
         done: false,
         checks: 0,
@@ -124,24 +147,30 @@ function BoxPlotGame({ date, storage, onComplete }: DailyGameProps & { date: str
     (i: number) => {
       const s = stroke.current;
       if (!s) return;
-      const r0 = Math.floor(s.start / n);
-      const c0 = s.start % n;
-      const r = Math.floor(i / n);
-      const c = i % n;
+      const r0 = Math.floor(s.start / W);
+      const c0 = s.start % W;
+      const r = Math.floor(i / W);
+      const c = i % W;
       // Lock the stroke to the row or column it first moves along; once
       // locked, project the pointer onto that line.
       if (i !== s.start && !s.axis) s.axis = r === r0 ? "row" : c === c0 ? "col" : null;
       if (!s.axis && i !== s.start) return;
-      const target = s.axis === "row" ? r0 * n + c : s.axis === "col" ? r * n + c0 : i;
+      const target = s.axis === "row" ? r0 * W + c : s.axis === "col" ? r * W + c0 : i;
 
       // Fill every cell between the last one painted and the target, so a fast
-      // drag doesn't skip any.
-      const step = s.axis === "col" ? n : 1;
+      // drag doesn't skip any. A stroke stops where the board does.
+      const onBoard = (k: number) => puzzle.inside[Math.floor(k / W)]?.[k % W] === true;
+      const step = s.axis === "col" ? W : 1;
       const dir = Math.sign(target - s.last);
       const run: number[] = [];
-      for (let k = s.last; k !== target + dir * step && dir !== 0; k += dir * step) run.push(k);
       if (dir === 0) run.push(target);
-      s.last = target;
+      else
+        for (let k = s.last; k !== target + dir * step; k += dir * step) {
+          if (!onBoard(k)) break;
+          run.push(k);
+        }
+      if (!run.length) return;
+      s.last = run[run.length - 1];
 
       // A flagged cell stops being flagged once the player touches it.
       setFlagged((f) =>
@@ -161,7 +190,7 @@ function BoxPlotGame({ date, storage, onComplete }: DailyGameProps & { date: str
         return cells ? { ...prev, cells } : prev;
       });
     },
-    [n, setState],
+    [W, puzzle, setState],
   );
 
   const cellAt = (e: PointerEvent): number | null => {
@@ -203,12 +232,12 @@ function BoxPlotGame({ date, storage, onComplete }: DailyGameProps & { date: str
     stroke.current = null;
     setUndoStack((u) => [...u.slice(-49), s.before]);
     setState((prev) => {
-      if (prev.done || !isSolved(puzzle, toGrid(prev.cells, n))) return prev;
+      if (prev.done || !isSolved(puzzle, toGrid(prev.cells, W))) return prev;
       return { ...prev, done: true };
     });
   };
 
-  if (!state || state.cells.length !== n * n) return <GameLoading />;
+  if (!state || state.cells.length !== n) return <GameLoading />;
 
   const cooldown = state.checkCooldown ?? CHECK_COOLDOWN_SEC;
   const onCheck = () => {
@@ -224,16 +253,11 @@ function BoxPlotGame({ date, storage, onComplete }: DailyGameProps & { date: str
     setState((s) => ({ ...s, checks: (s.checks ?? 0) + 1, checkCooldown: CHECK_COOLDOWN_SEC }));
   };
 
-  const grid = toGrid(state.cells, n);
-  const rowDone = puzzle.rowClues.map((clue, r) => lineMatches(grid[r], clue));
-  const colDone = puzzle.colClues.map((clue, c) =>
-    lineMatches(
-      grid.map((row) => row[c]),
-      clue,
-    ),
-  );
-  const hr = hover === null ? -1 : Math.floor(hover / n);
-  const hc = hover === null ? -1 : hover % n;
+  const done = puzzle.lines.map((l) => lineDone(l, state.cells));
+  const hotLines = new Set<number>();
+  if (hover !== null) puzzle.lines.forEach((l, k) => l.cells.includes(hover) && hotLines.add(k));
+  const hotCells = new Set<number>();
+  for (const k of hotLines) for (const i of puzzle.lines[k].cells) hotCells.add(i);
   const filled = state.cells.filter((c) => c === FILLED).length;
 
   return (
@@ -272,7 +296,7 @@ function BoxPlotGame({ date, storage, onComplete }: DailyGameProps & { date: str
               onClick={() => {
                 if (!window.confirm("Clear the whole grid?")) return;
                 setUndoStack((u) => [...u, state.cells]);
-                setState((s) => ({ ...s, cells: new Array(n * n).fill(EMPTY) }));
+                setState((s) => ({ ...s, cells: new Array(n).fill(EMPTY) }));
               }}
             >
               Clear
@@ -306,7 +330,12 @@ function BoxPlotGame({ date, storage, onComplete }: DailyGameProps & { date: str
         <div
           className="ag-nono"
           data-done={state.done}
-          style={{ ["--n" as string]: n }}
+          data-shaped={puzzle.cellCount !== n || undefined}
+          style={{
+            ["--n" as string]: W + (puzzle.lines.some((l) => l.side === "end") ? 2 : 0),
+            gridTemplateColumns: `auto repeat(${W}, var(--cell)) auto`,
+            gridTemplateRows: `auto repeat(${H}, var(--cell)) auto`,
+          }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endStroke}
@@ -314,38 +343,14 @@ function BoxPlotGame({ date, storage, onComplete }: DailyGameProps & { date: str
           onPointerLeave={() => setHover(null)}
           onContextMenu={(e) => e.preventDefault()}
         >
-          <div className="ag-nono__corner" />
-          {puzzle.colClues.map((clue, c) => (
-            <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: fixed grid
-              key={`c${c}`}
-              className="ag-nono__clue ag-nono__clue--col"
-              data-done={colDone[c]}
-              data-hot={c === hc}
-            >
-              {(clue.length ? clue : [0]).map((v, k) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: clue digits
-                <span key={k}>{v}</span>
-              ))}
-            </div>
-          ))}
-          {grid.map((row, r) => (
-            <Row
-              // biome-ignore lint/suspicious/noArrayIndexKey: fixed grid
-              key={`r${r}`}
-              r={r}
-              n={n}
-              row={row}
-              clue={puzzle.rowClues[r]}
-              done={rowDone[r]}
-              hotRow={r === hr}
-              hotCol={hc}
-              solution={state.done ? puzzle.solution[r] : null}
-              colors={puzzle.colors[r]}
-              palette={puzzle.palette}
-              flagged={state.done ? null : flagged}
-            />
-          ))}
+          <BoardCells
+            puzzle={puzzle}
+            cells={state.cells}
+            done={state.done}
+            hotCells={hotCells}
+            flagged={state.done ? null : flagged}
+          />
+          <BoardClues puzzle={puzzle} done={done} hotLines={hotLines} solved={state.done} />
         </div>
       </div>
 
@@ -363,57 +368,162 @@ function BoxPlotGame({ date, storage, onComplete }: DailyGameProps & { date: str
   );
 }
 
-function Row({
-  r,
-  n,
-  row,
-  clue,
+const inBoard = (p: BoxPlotPuzzle, r: number, c: number) =>
+  r >= 0 && c >= 0 && r < p.height && c < p.width && p.inside[r][c];
+
+/** The board's cells, each placed on the grid; void cells aren't drawn. */
+function BoardCells({
+  puzzle,
+  cells,
   done,
-  hotRow,
-  hotCol,
-  solution,
+  hotCells,
   flagged,
-  colors,
-  palette,
 }: {
-  r: number;
-  n: number;
-  row: CellState[];
-  clue: number[];
+  puzzle: BoxPlotPuzzle;
+  cells: CellState[];
   done: boolean;
-  hotRow: boolean;
-  hotCol: number;
-  solution: boolean[] | null;
+  hotCells: Set<number>;
   flagged: Set<number> | null;
-  colors: (string | null)[];
-  palette: string[];
 }) {
-  return (
-    <>
-      <div className="ag-nono__clue ag-nono__clue--row" data-done={done} data-hot={hotRow}>
-        {(clue.length ? clue : [0]).map((v, k) => (
+  const W = puzzle.width;
+  const overlap = useMemo(() => {
+    const count = new Map<number, number>();
+    if (puzzle.panels)
+      for (const l of puzzle.lines)
+        if (l.dir === "row") for (const i of l.cells) count.set(i, (count.get(i) ?? 0) + 1);
+    return new Set([...count].filter(([, k]) => k > 1).map(([i]) => i));
+  }, [puzzle]);
+  const out: React.ReactNode[] = [];
+  for (let r = 0; r < puzzle.height; r++)
+    for (let c = 0; c < W; c++) {
+      if (!puzzle.inside[r][c]) continue;
+      const i = r * W + c;
+      const edge = (dr: number, dc: number, guide: boolean) =>
+        !inBoard(puzzle, r + dr, c + dc) ? "end" : guide;
+      out.push(
+        <div
+          key={i}
+          data-cell={i}
+          className="ag-nono__cell"
+          style={{
+            gridRow: r + 2,
+            gridColumn: c + 2,
+            ...(done ? flapStyle(r, c, puzzle.colors[r][c], puzzle.palette) : {}),
+          }}
+          data-state={done ? (puzzle.solution[r][c] ? "filled" : "empty") : STATE_NAMES[cells[i]]}
+          data-hot={hotCells.has(i)}
+          data-overlap={overlap.has(i) || undefined}
+          data-wrong={flagged?.has(i) || undefined}
+          data-edge-t={edge(-1, 0, false)}
+          data-edge-l={edge(0, -1, false)}
+          data-edge-r={edge(0, 1, c % 5 === 4)}
+          data-edge-b={edge(1, 0, r % 5 === 4)}
+        />,
+      );
+    }
+  if (puzzle.panels)
+    puzzle.panels.forEach((p, k) =>
+      out.push(
+        <div
+          // biome-ignore lint/suspicious/noArrayIndexKey: fixed panels
+          key={`panel${k}`}
+          className="ag-nono__panel"
+          data-panel={k}
+          style={{ gridRow: `${p.r + 2} / span ${p.h}`, gridColumn: `${p.c + 2} / span ${p.w}` }}
+        />,
+      ),
+    );
+  return <>{out}</>;
+}
+
+/**
+ * Each line's clue, against the line's first (or, for "end" clues, last)
+ * cell. A clue spans the void before its line, plus the margin when the void
+ * reaches the edge, so it sits on the board's outline wherever it steps in.
+ * A split corner holds two single-number clues either side of a diagonal.
+ */
+function BoardClues({
+  puzzle,
+  done,
+  hotLines,
+  solved,
+}: {
+  puzzle: BoxPlotPuzzle;
+  done: boolean[];
+  hotLines: Set<number>;
+  solved: boolean;
+}) {
+  const W = puzzle.width;
+  const out: React.ReactNode[] = [];
+  const corners = new Map<number, { row?: number; col?: number }>();
+  puzzle.lines.forEach((l, k) => {
+    if (l.corner !== undefined) {
+      const entry = corners.get(l.corner) ?? {};
+      entry[l.dir] = k;
+      corners.set(l.corner, entry);
+      return;
+    }
+    out.push(
+      <div
+        // biome-ignore lint/suspicious/noArrayIndexKey: fixed lines
+        key={`l${k}`}
+        className={`ag-nono__clue ag-nono__clue--${l.dir}`}
+        data-side={l.side}
+        data-done={done[k] || solved}
+        data-hot={hotLines.has(k)}
+        style={clueArea(puzzle, l)}
+      >
+        {(l.clue.length ? l.clue : [0]).map((v, j) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: clue digits
-          <span key={k}>{v}</span>
+          <span key={j}>{v}</span>
         ))}
-      </div>
-      {row.map((cell, c) => {
-        const i = r * n + c;
-        return (
-          <div
-            key={i}
-            data-cell={i}
-            className="ag-nono__cell"
-            data-state={solution ? (solution[c] ? "filled" : "empty") : STATE_NAMES[cell]}
-            data-hot={hotRow || c === hotCol}
-            data-wrong={flagged?.has(i) || undefined}
-            data-edge-r={c === n - 1 ? "end" : c % 5 === 4}
-            data-edge-b={r === n - 1 ? "end" : r % 5 === 4}
-            style={solution ? flapStyle(r, c, colors[c], palette) : undefined}
-          />
-        );
-      })}
-    </>
-  );
+      </div>,
+    );
+  });
+  for (const [cell, { row, col }] of corners) {
+    const half = (k: number | undefined, dir: "row" | "col") =>
+      k === undefined ? null : (
+        <span
+          className={`ag-nono__split--${dir}`}
+          data-done={done[k] || solved}
+          data-hot={hotLines.has(k)}
+        >
+          {puzzle.lines[k].clue[0] ?? 0}
+        </span>
+      );
+    out.push(
+      <div
+        key={`corner${cell}`}
+        className="ag-nono__split"
+        style={{ gridRow: Math.floor(cell / W) + 2, gridColumn: (cell % W) + 2 }}
+      >
+        {half(row, "row")}
+        {half(col, "col")}
+      </div>,
+    );
+  }
+  return <>{out}</>;
+}
+
+/** The grid area a clue spans: the void between its line and the next board cell or the margin. */
+function clueArea(p: BoxPlotPuzzle, l: BoxPlotLine): CSSProperties {
+  const W = p.width;
+  const end = l.side === "end";
+  const cell = end ? l.cells[l.cells.length - 1] : l.cells[0];
+  const r = Math.floor(cell / W);
+  const c = cell % W;
+  const row = l.dir === "row";
+  const fixed = row ? r : c;
+  // Walk away from the line through the void.
+  let k = (row ? c : r) + (end ? 1 : -1);
+  const limit = row ? W : p.height;
+  while (k >= 0 && k < limit && !(row ? p.inside[r][k] : p.inside[k][c])) k += end ? 1 : -1;
+  // Grid lines: board index i is track i + 2; track 1 and track limit + 2 are the margins.
+  const from = end ? (row ? c : r) + 3 : k < 0 ? 1 : k + 3;
+  const to = end ? (k >= limit ? limit + 3 : k + 2) : (row ? c : r) + 2;
+  return row
+    ? { gridRow: fixed + 2, gridColumn: `${from} / ${to}` }
+    : { gridColumn: fixed + 2, gridRow: `${from} / ${to}` };
 }
 
 const STATE_NAMES = ["empty", "filled", "marked"] as const;
@@ -452,8 +562,10 @@ function ToolButton({
   );
 }
 
-function toGrid(cells: CellState[], n: number): CellState[][] {
-  return Array.from({ length: n }, (_, r) => cells.slice(r * n, r * n + n));
+function toGrid(cells: CellState[], width: number): CellState[][] {
+  return Array.from({ length: cells.length / width }, (_, r) =>
+    cells.slice(r * width, r * width + width),
+  );
 }
 
 export type { BoxPlotPuzzle };

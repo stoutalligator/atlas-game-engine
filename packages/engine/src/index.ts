@@ -44,7 +44,7 @@ export type {
   DoodleResult,
   DoodleType,
 } from "./games/doodle/types.js";
-export { BoxPlot } from "./games/box-plot/BoxPlot.js";
+export { BoxPlot, type BoxPlotProps } from "./games/box-plot/BoxPlot.js";
 export { CubeRush } from "./games/cube-rush/CubeRush.js";
 export { cubeRushForDate } from "./games/cube-rush/daily.js";
 export { RiskPool } from "./games/risk-pool/RiskPool.js";
@@ -78,7 +78,9 @@ export type {
   DriftChoice,
   DriftQuestion,
 } from "./games/assumption-drift/pack.js";
-export { boxPlotForDate } from "./games/box-plot/logic.js";
+export { boxPlotForDate, buildPuzzle as buildBoxPlotPuzzle } from "./games/box-plot/logic.js";
+export type { BoxPlotPanel, ColorPicture as BoxPlotPicture } from "./games/box-plot/library.js";
+export { SHAPED_SAMPLES as BOX_PLOT_SHAPED_SAMPLES } from "./games/box-plot/art/shapedSamples.js";
 export { generateRiskPool } from "./games/risk-pool/logic.js";
 
 // Daily calendar, storage and stats

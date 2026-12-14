@@ -6,20 +6,44 @@ import { SIZE_8 } from "./art/size8.js";
 import { SIZE_10 } from "./art/size10.js";
 import { SIZE_12 } from "./art/size12.js";
 
-// The Box Plot library: square pictures whose rows also carry their colours.
-// "." is an empty cell; every other character is a palette key, so one
-// string gives both the shape (what the player solves) and the colours the
-// picture flips to once it's solved.
+// The Box Plot library: pictures whose rows also carry their colours.
+// "." is an empty cell, " " is outside the board (void), and every other
+// character is a palette key, so one string gives the board's shape, the
+// picture the player solves, and the colours it flips to once it's solved.
 //
 //   { name: "Flame", palette: { R: "#dc2626", O: "#f97316", Y: "#facc15" },
 //     rows: ["...R....", "..RR....", …] }
+//
+// The built-in daily library is all squares. Shaped boards (a union of
+// rectangles, with void around them) come from the host's schedule:
+//
+//   rows: ["   .KK.   ",      a 4-wide top on
+//          "  .WWWW.  ",      a 6-wide middle on
+//          "BB.WRWW.BB", …]   a 10-wide base
+//
+// With `panels`, the rectangles overlap instead and each keeps its own rows
+// and columns, so a cell where two panels overlap answers to both.
+
+/** One rectangle of a linked-panels board, in cells of the bounding box. */
+export interface BoxPlotPanel {
+  r: number;
+  c: number;
+  h: number;
+  w: number;
+  /** Which side its row clues sit on (default "start" = left). */
+  rowSide?: "start" | "end";
+  /** Which side its column clues sit on (default "start" = top). */
+  colSide?: "start" | "end";
+}
 
 export interface ColorPicture {
   name: string;
-  /** Palette key → CSS colour. Keys are single characters other than ".". */
+  /** Palette key → CSS colour. Keys are single characters other than "." and " ". */
   palette: Record<string, string>;
-  /** One string per row, each as long as there are rows. */
+  /** One string per row of the bounding box ("." empty, " " void). */
   rows: string[];
+  /** Linked panels: the board's rectangles, each with its own clues. */
+  panels?: BoxPlotPanel[];
 }
 
 /** Grid sizes the player view supports. */
@@ -64,15 +88,21 @@ export function pictureHeadline(name: string): string {
 }
 
 /** Whether a picture cell is filled. */
-export const isFilledChar = (ch: string) => ch !== ".";
+export const isFilledChar = (ch: string) => ch !== "." && ch !== " ";
+
+/** Whether a picture cell is part of the board (not void). */
+export const isBoardChar = (ch: string) => ch !== " ";
 
 /**
- * How broken up a picture's clues are: the average number of runs per row
- * and column. A solid block scores 1; a checkerboard scores about size / 2.
+ * How broken up a picture's clues are: the average number of runs per line
+ * (each unbroken stretch of board in a row or column). A solid block scores
+ * 1; a checkerboard scores about size / 2.
  */
 export function choppiness(rows: readonly string[]): number {
-  const n = rows.length;
-  const lines = [...rows, ...Array.from({ length: n }, (_, c) => rows.map((r) => r[c]).join(""))];
+  const width = Math.max(...rows.map((r) => r.length));
+  const padded = rows.map((r) => r.padEnd(width, " "));
+  const cols = Array.from({ length: width }, (_, c) => padded.map((r) => r[c]).join(""));
+  const lines = [...padded, ...cols].flatMap((l) => l.split(" ").filter(Boolean));
   const runs = lines.reduce((t, line) => t + (line.match(/[^.]+/g)?.length ?? 0), 0);
   return runs / lines.length;
 }
