@@ -1,7 +1,15 @@
 import type { GameId } from "./core/types.js";
 
 /** Accent colours map to the ATLAS Tailwind palette. */
-export type GameAccent = "violet" | "amber" | "cyan" | "emerald" | "slate" | "rose" | "sky" | "orange";
+export type GameAccent =
+  | "violet"
+  | "amber"
+  | "cyan"
+  | "emerald"
+  | "slate"
+  | "rose"
+  | "sky"
+  | "orange";
 
 export interface GameInfo {
   id: GameId;
