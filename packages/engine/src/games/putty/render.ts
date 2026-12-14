@@ -19,7 +19,14 @@ import {
   boundaryWalls,
   cellRect,
 } from "./course.js";
-import { THEMES, type Theme, WEATHER, type Weather } from "./themes.js";
+import {
+  THEMES,
+  type Theme,
+  type ThemeId,
+  WEATHER,
+  type Weather,
+  type WeatherId,
+} from "./themes.js";
 
 export interface Camera {
   x: number;
@@ -116,7 +123,7 @@ function clipNear(poly: V3[]): V3[] {
 }
 
 /** Trace a world-space polygon as a canvas path (clipped). Returns false if nothing is visible. */
-function tracePoly(ctx: CanvasRenderingContext2D, P: Projector, pts: V3[]): boolean {
+export function tracePoly(ctx: CanvasRenderingContext2D, P: Projector, pts: V3[]): boolean {
   const c = clipNear(pts.map(P.toCam));
   if (c.length < 3) return false;
   ctx.beginPath();
@@ -129,7 +136,7 @@ function tracePoly(ctx: CanvasRenderingContext2D, P: Projector, pts: V3[]): bool
   return true;
 }
 
-function fillPoly(
+export function fillPoly(
   ctx: CanvasRenderingContext2D,
   P: Projector,
   pts: V3[],
@@ -147,7 +154,7 @@ function fillPoly(
   }
 }
 
-const rectPts = (x0: number, y0: number, x1: number, y1: number, z = 0): V3[] => [
+export const rectPts = (x0: number, y0: number, x1: number, y1: number, z = 0): V3[] => [
   [x0, y0, z],
   [x1, y0, z],
   [x1, y1, z],
@@ -155,7 +162,7 @@ const rectPts = (x0: number, y0: number, x1: number, y1: number, z = 0): V3[] =>
 ];
 
 /** A world-space circle on the ground as a polygon. */
-const circlePts = (x: number, y: number, r: number, z = 0, n = 20): V3[] =>
+export const circlePts = (x: number, y: number, r: number, z = 0, n = 20): V3[] =>
   Array.from(
     { length: n },
     (_, k) =>
@@ -178,21 +185,21 @@ export function shade(hex: string, amt: number): string {
   const f = (c: number) => Math.round(amt >= 0 ? c + (255 - c) * amt : c * (1 + amt));
   return `rgb(${f(r)},${f(g)},${f(b)})`;
 }
-function mix(a: string, b: string, t: number): string {
+export function mix(a: string, b: string, t: number): string {
   const A = hexToRgb(a);
   const B = hexToRgb(b);
   return `rgb(${Math.round(A[0] + (B[0] - A[0]) * t)},${Math.round(A[1] + (B[1] - A[1]) * t)},${Math.round(A[2] + (B[2] - A[2]) * t)})`;
 }
 
 /** Sun from the upper left of the course; lighting for a face normal. */
-const LIGHT: V3 = (() => {
+export const LIGHT: V3 = (() => {
   const v: V3 = [-0.45, -0.35, 0.82];
   const l = Math.hypot(...v);
   return [v[0] / l, v[1] / l, v[2] / l];
 })();
-const lit = (n: V3) => n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2];
+export const lit = (n: V3) => n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2];
 /** Face colour for a normal: shade around a base. */
-const faceColor = (base: string, n: V3) => shade(base, (lit(n) - 0.45) * 0.5);
+export const faceColor = (base: string, n: V3) => shade(base, (lit(n) - 0.45) * 0.5);
 
 // ── scene ─────────────────────────────────────────────────────────────────
 
@@ -208,13 +215,51 @@ export interface SceneState {
   sinking: number;
 }
 
+/** What every Putty scene shares: the park, the sky and the seed for its scenery. */
+export interface Look {
+  seed: number;
+  theme: ThemeId;
+  weather: WeatherId;
+}
+
+interface Scenery {
+  seed: number;
+  hills: number[][];
+  clouds: { az: number; el: number; s: number }[];
+  drops: { x: number; y: number; l: number; s: number }[];
+}
+let scenery: Scenery | null = null;
+
+function sceneryFor(seed: number): Scenery {
+  if (scenery && scenery.seed === seed) return scenery;
+  // Seeded scenery around the horizon.
+  let s = seed >>> 0;
+  const rnd = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+  const hills = [0, 1].map((layer) =>
+    Array.from({ length: 48 }, () => (0.4 + rnd() * 0.6) * (layer ? 1 : 0.7)),
+  );
+  const clouds = Array.from({ length: 10 }, () => ({
+    az: rnd() * Math.PI * 2,
+    el: 0.05 + rnd() * 0.22,
+    s: 0.6 + rnd() * 0.9,
+  }));
+  const drops = Array.from({ length: 140 }, () => ({
+    x: rnd(),
+    y: rnd(),
+    l: 0.6 + rnd() * 0.8,
+    s: 0.8 + rnd() * 0.6,
+  }));
+  scenery = { seed, hills, clouds, drops };
+  return scenery;
+}
+
 interface Cache {
   hole: MiniHole;
   rails: Seg[];
   railPieces: { a: Vec2; b: Vec2; n: Vec2; mid: Vec2 }[];
-  hills: number[][];
-  clouds: { az: number; el: number; s: number }[];
-  drops: { x: number; y: number; l: number; s: number }[];
 }
 let cache: Cache | null = null;
 
@@ -239,32 +284,40 @@ function prepare(hole: MiniHole): Cache {
       });
     }
   }
-  // Seeded scenery around the horizon.
-  let s = hole.seed >>> 0;
-  const rnd = () => {
-    s = (s * 1664525 + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-  const hills = [0, 1].map((layer) =>
-    Array.from({ length: 48 }, () => (0.4 + rnd() * 0.6) * (layer ? 1 : 0.7)),
-  );
-  const clouds = Array.from({ length: 10 }, () => ({
-    az: rnd() * Math.PI * 2,
-    el: 0.05 + rnd() * 0.22,
-    s: 0.6 + rnd() * 0.9,
-  }));
-  const drops = Array.from({ length: 140 }, () => ({
-    x: rnd(),
-    y: rnd(),
-    l: 0.6 + rnd() * 0.8,
-    s: 0.8 + rnd() * 0.6,
-  }));
-  cache = { hole, rails, railPieces, hills, clouds, drops };
+  cache = { hole, rails, railPieces };
   return cache;
 }
 
+/** Sky, sun, clouds, hills and the ground to the horizon. */
+export function drawBackdrop(ctx: CanvasRenderingContext2D, P: Projector, look: Look): void {
+  const S = sceneryFor(look.seed);
+  const theme = THEMES[look.theme];
+  const weather = WEATHER[look.weather];
+  const { w, h } = P.view;
+  const horizon = P.view.cy - P.view.focal * Math.tan(P.cam.pitch);
+  drawSky(ctx, P, weather, S, horizon);
+  drawHills(ctx, P, theme, S, horizon);
+  // Ground below the horizon, hazier towards it.
+  const g = ctx.createLinearGradient(0, horizon, 0, h);
+  g.addColorStop(0, mix(theme.groundFar, weather.skyBottom, 0.35));
+  g.addColorStop(0.25, theme.groundFar);
+  g.addColorStop(1, theme.ground);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, horizon, w, h - horizon);
+}
+
+/** The weather's light over everything, and rain. */
+export function drawWeatherOverlay(
+  ctx: CanvasRenderingContext2D,
+  P: Projector,
+  look: Look,
+  now: number,
+): void {
+  drawWeather(ctx, P, WEATHER[look.weather], sceneryFor(look.seed), now);
+}
+
 /** Everything drawn after the ground, sorted far to near. */
-interface Item {
+export interface Item {
   depth: number;
   draw: () => void;
 }
@@ -277,20 +330,7 @@ export function drawScene(
 ): void {
   const C = prepare(hole);
   const theme = THEMES[hole.theme];
-  const weather = WEATHER[hole.weather];
-  const { w, h } = P.view;
-  const horizon = P.view.cy - P.view.focal * Math.tan(P.cam.pitch);
-
-  drawSky(ctx, P, weather, C, horizon);
-  drawHills(ctx, P, theme, C, horizon);
-  // Ground below the horizon, hazier towards it.
-  const g = ctx.createLinearGradient(0, horizon, 0, h);
-  g.addColorStop(0, mix(theme.groundFar, weather.skyBottom, 0.35));
-  g.addColorStop(0.25, theme.groundFar);
-  g.addColorStop(1, theme.ground);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, horizon, w, h - horizon);
-
+  drawBackdrop(ctx, P, hole);
   drawGroundShadows(ctx, P, hole);
   drawFelt(ctx, P, hole, theme, st);
 
@@ -309,7 +349,7 @@ export function drawScene(
   for (const it of items) it.draw();
 
   if (st.aim) drawAim(ctx, P, st);
-  drawWeather(ctx, P, weather, C, st.now);
+  drawWeatherOverlay(ctx, P, hole, st.now);
 }
 
 // ── sky and horizon ───────────────────────────────────────────────────────
@@ -318,7 +358,7 @@ function drawSky(
   ctx: CanvasRenderingContext2D,
   P: Projector,
   weather: Weather,
-  C: Cache,
+  C: Scenery,
   horizon: number,
 ) {
   const { w } = P.view;
@@ -377,7 +417,7 @@ function drawHills(
   ctx: CanvasRenderingContext2D,
   P: Projector,
   theme: Theme,
-  C: Cache,
+  C: Scenery,
   horizon: number,
 ) {
   const { w } = P.view;
@@ -514,7 +554,7 @@ function drawFelt(
   fillPoly(ctx, P, circlePts(hole.cup.x, hole.cup.y, CUP_RADIUS, 0.002, 24), "#14211a");
 }
 
-function roundRectPts(x0: number, y0: number, x1: number, y1: number, r: number): V3[] {
+export function roundRectPts(x0: number, y0: number, x1: number, y1: number, r: number): V3[] {
   const pts: V3[] = [];
   const rr = Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2);
   const corners: [number, number, number][] = [
@@ -531,7 +571,7 @@ function roundRectPts(x0: number, y0: number, x1: number, y1: number, r: number)
   return pts;
 }
 
-function tracePolyline(ctx: CanvasRenderingContext2D, P: Projector, pts: V3[]) {
+export function tracePolyline(ctx: CanvasRenderingContext2D, P: Projector, pts: V3[]) {
   ctx.beginPath();
   let pen = false;
   for (let i = 0; i < pts.length; i++) {
@@ -549,7 +589,7 @@ function tracePolyline(ctx: CanvasRenderingContext2D, P: Projector, pts: V3[]) {
 
 // ── objects ───────────────────────────────────────────────────────────────
 
-const depthOf = (P: Projector, x: number, y: number, z = 0) => P.toCam([x, y, z])[2];
+export const depthOf = (P: Projector, x: number, y: number, z = 0) => P.toCam([x, y, z])[2];
 
 function railItem(
   ctx: CanvasRenderingContext2D,
@@ -911,7 +951,7 @@ function windmillItems(
   return items;
 }
 
-function decorItem(
+export function decorItem(
   ctx: CanvasRenderingContext2D,
   P: Projector,
   d: Decor,
@@ -1188,7 +1228,7 @@ function drawWeather(
   ctx: CanvasRenderingContext2D,
   P: Projector,
   weather: Weather,
-  C: Cache,
+  C: Scenery,
   now: number,
 ) {
   const { w, h } = P.view;

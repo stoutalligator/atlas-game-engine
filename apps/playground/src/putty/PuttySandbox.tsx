@@ -1,13 +1,18 @@
 import { useMemo, useState } from "react";
-import { formatDateLabel, localDateKey, weekday } from "../../../../packages/engine/src/core/daily";
-import { PuttyMini, safeStore } from "../../../../packages/engine/src/games/putty/PuttyMini";
+import { formatDateLabel, localDateKey } from "../../../../packages/engine/src/core/daily";
+import { PuttyDay } from "../../../../packages/engine/src/games/putty/PuttyDay";
+import { safeStore } from "../../../../packages/engine/src/games/putty/PuttyPlay";
+import { courseFor } from "../../../../packages/engine/src/games/putty/courses";
 import {
-  levelForWeekday,
-  miniHoleForDate,
-} from "../../../../packages/engine/src/games/putty/course";
+  HOLES_PER_DAY,
+  SPORT_EMOJI,
+  SPORT_NAMES,
+  dayPlan,
+} from "../../../../packages/engine/src/games/putty/day";
 import parsJson from "./pars.json";
 
-const PARS = parsJson as Record<string, { par: number; mean: number; variant?: number }>;
+type Rated = { sport: string; courses: { par: number; mean: number; variant: number }[] };
+const PARS = parsJson as unknown as Record<string, Rated>;
 const DATES = Object.keys(PARS).sort();
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -16,14 +21,19 @@ export function PuttySandbox() {
   const today = localDateKey();
   const [date, setDate] = useState(() => (PARS[today] ? today : DATES[DATES.length - 1]));
   const [round, setRound] = useState(0);
-  const level = levelForWeekday(weekday(date));
-  const hole = useMemo(() => {
-    const h = miniHoleForDate(date, level, PARS[date]?.variant ?? 0);
-    h.par = PARS[date]?.par ?? 3;
-    return h;
-  }, [date, level]);
+  const plan = dayPlan(date);
+  const level = plan.level;
+  const courses = useMemo(() => {
+    const rated = PARS[date]?.sport === plan.sport ? PARS[date].courses : [];
+    return Array.from({ length: HOLES_PER_DAY }, (_, k) => {
+      const r = rated[k] ?? { par: 3, variant: 0 };
+      const hole = courseFor(plan.sport, date, k, level, r.variant);
+      hole.par = r.par;
+      return { hole, par: r.par };
+    });
+  }, [date, plan.sport, level]);
   const i = DATES.indexOf(date);
-  const key = `putty:sandbox:${date}`;
+  const key = `putty:sandbox2:${date}`;
 
   return (
     <div
@@ -50,7 +60,10 @@ export function PuttySandbox() {
             {formatDateLabel(date)}
             {date === today ? " · today" : ""}
           </div>
-          <div style={{ fontSize: 11, opacity: 0.7 }}>{DAY_NAMES[level]} difficulty · sandbox</div>
+          <div style={{ fontSize: 11, opacity: 0.75 }}>
+            {SPORT_EMOJI[plan.sport]} {SPORT_NAMES[plan.sport]} · {DAY_NAMES[level]} difficulty ·
+            sandbox
+          </div>
         </div>
         <button
           type="button"
@@ -73,7 +86,13 @@ export function PuttySandbox() {
         </button>
       </div>
       <div style={{ flex: 1, minHeight: 0 }}>
-        <PuttyMini key={`${date}:${round}`} hole={hole} date={date} storageKey={key} />
+        <PuttyDay
+          key={`${date}:${round}`}
+          date={date}
+          sport={plan.sport}
+          courses={courses}
+          storageKey={key}
+        />
       </div>
     </div>
   );

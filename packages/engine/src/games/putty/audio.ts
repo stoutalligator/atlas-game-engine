@@ -14,7 +14,13 @@ export type Sfx =
   | "land"
   | "sand"
   | "cheer"
-  | "ace";
+  | "ace"
+  | "rumble"
+  | "pins"
+  | "thunk"
+  | "chains"
+  | "whoosh"
+  | "leaves";
 
 export class PuttyAudio {
   private ctx: AudioContext | null = null;
@@ -180,6 +186,43 @@ export class PuttyAudio {
         notes.forEach((f, i) => this.click(f, 0.35, 0.22, "triangle", i * 0.09));
         break;
       }
+      case "rumble":
+        // A bowling ball's roll down the wood.
+        this.burst(160, 0.7, 1.6, 0.35 * (0.5 + k), 0, 90);
+        this.click(70, 1.2, 0.25 * (0.5 + k), "sine");
+        break;
+      case "pins":
+        for (let i = 0; i < 3 + Math.round(k * 4); i++) {
+          this.click(
+            700 + Math.random() * 900,
+            0.07,
+            0.3 * k,
+            "triangle",
+            i * 0.025 + Math.random() * 0.02,
+          );
+          this.burst(2200 + Math.random() * 1500, 2, 0.05, 0.25 * k, i * 0.03);
+        }
+        break;
+      case "thunk":
+        this.click(150, 0.12, 0.5 * (0.4 + k), "sine");
+        this.burst(400, 1.5, 0.08, 0.3 * (0.4 + k));
+        break;
+      case "chains":
+        for (let i = 0; i < 9; i++)
+          this.click(
+            2200 + Math.random() * 2600,
+            0.12,
+            0.12 * (0.4 + k),
+            "triangle",
+            i * 0.035 + Math.random() * 0.03,
+          );
+        break;
+      case "whoosh":
+        this.burst(700, 0.8, 0.3, 0.3 * (0.4 + k), 0, 2400);
+        break;
+      case "leaves":
+        this.burst(3500, 0.5, 0.35, 0.25);
+        break;
       case "ace": {
         const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
         notes.forEach((f, i) => this.click(f, 0.5, 0.25, "triangle", i * 0.08));
