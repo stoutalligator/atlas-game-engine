@@ -6,13 +6,16 @@ import { isGameId } from "./catalog.js";
 import { isDateKey } from "./core/daily.js";
 import type { GameId } from "./core/types.js";
 import { packForDate, parseAssumptionDriftPack } from "./games/assumption-drift/pack.js";
+import type { ColorPicture } from "./games/box-plot/library.js";
 import {
   type CellState,
   EMPTY,
   FILLED,
   boxPlotForDate,
   isSolved as boxPlotSolved,
+  buildPuzzle as buildBoxPlotPuzzle,
 } from "./games/box-plot/logic.js";
+import { boxPlotScheduledPicture } from "./games/box-plot/schedule.js";
 import { type CubeStep, cubeRushForDate, replayCubeRush } from "./games/cube-rush/daily.js";
 import { generateRiskPool, isComplete } from "./games/risk-pool/logic.js";
 import { seafarerPuzzle } from "./games/seafarer/packs/index.js";
@@ -27,8 +30,10 @@ export interface VerifiedScore {
   total?: number;
   /** Cube Rush par, for display. */
   par?: number;
-  /** Box Plot grid size (5–12), which bounds the fastest plausible time. */
+  /** Box Plot: the board's longest side (5–12 on squares). */
   size?: number;
+  /** Box Plot: board cells, which bound the fastest plausible time. */
+  cells?: number;
   /** Seafarer: stars (1–3), days at sea (restarts included), cargo, returns to harbor. */
   stars?: number;
   days?: number;
@@ -40,8 +45,16 @@ export interface VerifyInput {
   game: string;
   date: string;
   proof: unknown;
-  /** Assumption Drift packs in rotation order, or Word Web puzzles for the date. */
+  /**
+   * Assumption Drift packs in rotation order, Word Web puzzles for the date,
+   * or Box Plot's scheduled days (`{ date, picture }`).
+   */
   packs?: readonly unknown[];
+  /**
+   * Box Plot: the picture the host scheduled for the date. Without it the
+   * built-in library's picture for the date is used.
+   */
+  boxPlotPicture?: ColorPicture;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object";
@@ -57,6 +70,7 @@ export function verifyGameResult({
   date,
   proof,
   packs = [],
+  boxPlotPicture,
 }: VerifyInput): VerifiedScore | null {
   if (!isGameId(game) || !isDateKey(date) || !isObj(proof)) return null;
   try {
@@ -84,17 +98,19 @@ export function verifyGameResult({
         return { solved: true, hints };
       }
       case "box-plot": {
-        const pz = boxPlotForDate(date);
+        const pic = boxPlotPicture ?? boxPlotScheduledPicture(packs, date);
+        const pz = pic ? buildBoxPlotPuzzle(pic) : boxPlotForDate(date);
         const cells = proof.cells;
-        if (!Array.isArray(cells) || cells.length !== pz.size * pz.size) return null;
-        const grid = Array.from({ length: pz.size }, (_, r) =>
-          cells
-            .slice(r * pz.size, r * pz.size + pz.size)
-            .map((c): CellState => (c === FILLED ? FILLED : EMPTY)),
+        const w = pz.width;
+        if (!Array.isArray(cells) || cells.length !== w * pz.height) return null;
+        const grid = Array.from({ length: pz.height }, (_, r) =>
+          cells.slice(r * w, r * w + w).map((c): CellState => (c === FILLED ? FILLED : EMPTY)),
         );
         // Checks are the board's hints; like Risk Pool's, the count is the client's.
         const hints = isInt(proof.hints) && proof.hints >= 0 ? proof.hints : 0;
-        return boxPlotSolved(pz, grid) ? { solved: true, hints, size: pz.size } : null;
+        return boxPlotSolved(pz, grid)
+          ? { solved: true, hints, size: pz.size, cells: pz.cellCount }
+          : null;
       }
       case "assumption-drift": {
         const raw = packForDate(packs, date);
@@ -148,7 +164,7 @@ export function minPlausibleSeconds(game: GameId, score: VerifiedScore): number 
       return 10;
     case "box-plot":
       // About an eighth of a second per cell: 3 s for 5×5, 18 s for 12×12.
-      return Math.max(3, Math.round((score.size ?? 10) ** 2 / 8));
+      return Math.max(3, Math.round((score.cells ?? (score.size ?? 10) ** 2) / 8));
     case "wordweb":
       // A few seconds per answer, at the very least.
       return 8;
@@ -234,3 +250,57 @@ export * from "./games/doodle/logic.js";
 // Seafarer: packs, rules (route replay and scoring), the exact solver and the
 // content pipeline. Hosts verify submissions and track pack progress with these.
 export * from "./games/seafarer/logic.js";
+
+// Box Plot: puzzles from pictures (square or shaped), the line solver and the
+// content validator. Hosts check candidate pictures with these before review.
+export {
+  BOX_PLOT_LIMITS,
+  clueCells,
+  validateBoxPlotSource,
+} from "./games/box-plot/validate.js";
+export type { BoxPlotMetrics, BoxPlotValidation } from "./games/box-plot/validate.js";
+export {
+  boxPlotForDate,
+  buildPuzzle as buildBoxPlotPuzzle,
+  solvePuzzle as solveBoxPlotPuzzle,
+} from "./games/box-plot/logic.js";
+export type { BoxPlotLine, BoxPlotPuzzle } from "./games/box-plot/logic.js";
+export type { BoxPlotPanel, ColorPicture as BoxPlotPicture } from "./games/box-plot/library.js";
+export { SHAPED_SAMPLES as BOX_PLOT_SHAPED_SAMPLES } from "./games/box-plot/art/shapedSamples.js";
+export { LIBRARY as BOX_PLOT_LIBRARY } from "./games/box-plot/library.js";
+export {
+  BOX_PLOT_CARVE,
+  BOX_PLOT_DIFFICULTIES,
+  BOX_PLOT_EFFORT_BANDS,
+  boxPlotCandidates,
+  boxPlotDifficulty,
+  boxPlotEffort,
+  boxPlotKind,
+  carveSilhouette as carveBoxPlotSilhouette,
+} from "./games/box-plot/variants.js";
+export type {
+  BoxPlotCandidate,
+  BoxPlotDifficulty,
+  BoxPlotKind,
+  BoxPlotVariantKey,
+} from "./games/box-plot/variants.js";
+export {
+  BOX_PLOT_INVENTORY,
+  BOX_PLOT_SCHEDULE_DAYS,
+  BOX_PLOT_SOURCE_COOLDOWN,
+  BOX_PLOT_WEEK,
+  boxPlotInventoryLevel,
+  boxPlotReserveByWeekday,
+  boxPlotScheduledPicture,
+  boxPlotSlotFor,
+  fitsSlot as boxPlotFitsSlot,
+  planBoxPlotSchedule,
+} from "./games/box-plot/schedule.js";
+export type {
+  BoxPlotPlan,
+  BoxPlotInventoryLevel,
+  BoxPlotPlanOptions,
+  BoxPlotPoolItem,
+  BoxPlotScheduledDay,
+  BoxPlotSlot,
+} from "./games/box-plot/schedule.js";

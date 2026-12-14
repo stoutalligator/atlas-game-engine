@@ -2,6 +2,7 @@ import type { DailyGameProps, GameId } from "./core/types.js";
 import { AssumptionDrift } from "./games/assumption-drift/AssumptionDrift.js";
 import { BlackSwan, type BlackSwanApi } from "./games/black-swan/BlackSwan.js";
 import { BoxPlot } from "./games/box-plot/BoxPlot.js";
+import type { ColorPicture } from "./games/box-plot/library.js";
 import { CubeRush } from "./games/cube-rush/CubeRush.js";
 import { Doodle, type DoodleApi } from "./games/doodle/Doodle.js";
 import { RiskPool } from "./games/risk-pool/RiskPool.js";
@@ -12,12 +13,18 @@ import { ResultTagsContext } from "./ui/Shell.js";
 export interface AtlasGameProps extends DailyGameProps {
   game: GameId;
   /**
-   * Host content (raw JSON): Assumption Drift packs in rotation order, or
-   * Word Web puzzles for today and nearby days. Ignored by other games.
+   * Host content (raw JSON): Assumption Drift packs in rotation order,
+   * Word Web puzzles for today and nearby days, or Box Plot's scheduled
+   * days (`{ date, picture }`). Ignored by other games.
    */
   packs?: readonly unknown[];
   /** Black Swan only: the host's server calls (answers and rarity stay server-side). */
   blackSwanApi?: BlackSwanApi;
+  /**
+   * Box Plot only: the day's picture from the host's schedule (square or
+   * shaped). Without it, the built-in library's picture for the date plays.
+   */
+  boxPlotPicture?: ColorPicture;
   /** Doodle only: the host's server calls (the answer stays server-side until submitting). */
   doodleApi?: DoodleApi;
   /**
@@ -48,13 +55,14 @@ function Game({
   blackSwanApi,
   doodleApi,
   seafarer,
+  boxPlotPicture,
   ...props
 }: Omit<AtlasGameProps, "resultTags">) {
   switch (game) {
     case "assumption-drift":
       return <AssumptionDrift packs={packs} {...props} />;
     case "box-plot":
-      return <BoxPlot {...props} />;
+      return <BoxPlot picture={boxPlotPicture} scheduled={packs} {...props} />;
     case "cube-rush":
       return <CubeRush {...props} />;
     case "risk-pool":

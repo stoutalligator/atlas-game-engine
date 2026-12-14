@@ -18,8 +18,8 @@ import {
   buildPuzzle,
   findMistakes,
   isSolved,
-  lineSolve,
   runsOf,
+  solvePuzzle,
 } from "../games/box-plot/logic.js";
 
 describe("box plot", () => {
@@ -45,8 +45,7 @@ describe("box plot", () => {
 
   it("every picture is solvable by line logic alone", () => {
     const unsolvable = LIBRARY.filter((pic) => {
-      const p = buildPuzzle(pic);
-      return !lineSolve(p.rowClues, p.colClues);
+      return !solvePuzzle(buildPuzzle(pic)).cells;
     }).map((p) => p.name);
     expect(unsolvable).toEqual([]);
   });

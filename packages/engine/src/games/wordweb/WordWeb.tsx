@@ -13,6 +13,7 @@ import type { DailyGameProps, GameResult } from "../../core/types.js";
 import { Button, GameLoading, GameShell, ResultPanel } from "../../ui/Shell.js";
 import { useActivePlayClock } from "./clock.js";
 import { boundsOf, cellKey, cellsOf } from "./grid.js";
+import { normalizeLetter } from "./normalize.js";
 import {
   type SubmitOutcome,
   type WordWebState,
@@ -60,6 +61,9 @@ const FLASH_MS = 900;
 const UNFOLD_STEP_MS = 55;
 
 type FlashKind = "bad" | "close" | "repeat" | "incomplete" | "good";
+
+/** How long a whole-word typist's leftover given letters are swallowed after a word solves. */
+const TRAILING_MS = 3000;
 
 export function WordWeb({ date: dateProp, storage, onComplete, puzzles = [] }: WordWebProps) {
   const date = usePuzzleDate(dateProp);
@@ -126,6 +130,12 @@ function WordWebGame({
   /** Cells that just appeared → stagger delay, for the unfold animation. */
   const [unfolding, setUnfolding] = useState<Map<string, number>>(new Map());
   const inputRef = useRef<HTMLInputElement>(null);
+  /**
+   * Given letters a whole-word typist is still about to type after the word
+   * solved early (S_U__E solves at the R; the E is still coming), so they
+   * don't land in the next answer. Kept for a few seconds.
+   */
+  const trailing = useRef<{ letters: string; at: number } | null>(null);
   const flashTimer = useRef<number | undefined>(undefined);
 
   const announce = useCallback((text: string) => {
@@ -263,11 +273,19 @@ function WordWebGame({
     let next = cur;
     let graded: ReturnType<typeof typeLetter> = null;
     for (const ch of text) {
+      const t = trailing.current;
+      if (t && Date.now() - t.at < TRAILING_MS && normalizeLetter(ch) === t.letters[0]) {
+        trailing.current =
+          t.letters.length > 1 ? { letters: t.letters.slice(1), at: Date.now() } : null;
+        continue;
+      }
+      trailing.current = null;
       const res = typeLetter(puzzle, next, ch);
       if (!res) continue;
       next = res.state;
       if (res.outcome) {
         graded = res;
+        if (res.trailing) trailing.current = { letters: res.trailing, at: Date.now() };
         break;
       }
     }
@@ -311,6 +329,7 @@ function WordWebGame({
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (!/^[a-zA-Z]$/.test(e.key)) trailing.current = null;
     if (e.key === "Enter") {
       e.preventDefault();
       submit();

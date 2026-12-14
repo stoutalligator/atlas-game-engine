@@ -68,6 +68,7 @@ describe("verifyGameResult", () => {
       solved: true,
       hints: 0,
       size: pz.size,
+      cells: pz.cellCount,
     });
     // Checks are reported as the board's hints.
     expect(
