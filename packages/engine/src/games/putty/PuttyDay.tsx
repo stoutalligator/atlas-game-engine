@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { addDays, formatClock, msUntilLocalMidnight } from "../../core/daily.js";
+import { ItemIcon } from "./ItemIcon.js";
 import { PuttyPlay, type RoundSave, freshRound, safeStore, scoreName } from "./PuttyPlay.js";
 import { MAX_STROKES } from "./bot.js";
 import { dayPlan } from "./day.js";
@@ -12,6 +14,42 @@ export interface PuttyDayProps {
   hole: GolfHole;
   /** Where the official round is kept. Practice rounds are never saved. */
   storageKey?: string;
+  /** Where finished days are kept, for the streak and averages. */
+  historyKey?: string;
+}
+
+/** A finished day: strokes (the cap if not holed). */
+export type PuttyHistory = Record<string, { strokes: number; holed: boolean; par: number }>;
+
+export interface PuttyStats {
+  played: number;
+  /** Days in a row finished, up to and including `date`. */
+  streak: number;
+  /** Fewest strokes on any day, and the average against par. */
+  best: number | null;
+  avgToPar: number | null;
+}
+
+export function puttyStats(history: PuttyHistory, date: string): PuttyStats {
+  const days = Object.values(history);
+  let streak = 0;
+  for (let d = date; history[d]; d = addDays(d, -1)) streak++;
+  return {
+    played: days.length,
+    streak,
+    best: days.length ? Math.min(...days.map((x) => x.strokes)) : null,
+    avgToPar: days.length ? days.reduce((s, x) => s + x.strokes - x.par, 0) / days.length : null,
+  };
+}
+
+/** Time to the next hole, ticking. */
+function useCountdown(): string {
+  const [ms, setMs] = useState(() => msUntilLocalMidnight());
+  useEffect(() => {
+    const id = window.setInterval(() => setMs(msUntilLocalMidnight()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return formatClock(Math.ceil(ms / 1000));
 }
 
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -32,7 +70,7 @@ export function shareText(number: number, par: number, save: RoundSave): string 
   return `Putty #${number} · ${name} (${save.holed ? save.strokes : MAX_STROKES}) ${itemTrail(save)}`;
 }
 
-export function PuttyDay({ date, hole, storageKey }: PuttyDayProps) {
+export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) {
   const plan = dayPlan(date);
   const [round, setRound] = useState<RoundSave>(() => {
     if (storageKey) {
@@ -56,6 +94,14 @@ export function PuttyDay({ date, hole, storageKey }: PuttyDayProps) {
     finished: boolean;
   } | null>(null);
   const [copied, setCopied] = useState(false);
+  const [history, setHistory] = useState<PuttyHistory>(() => {
+    try {
+      return historyKey ? (JSON.parse(safeStore.get(historyKey) ?? "{}") as PuttyHistory) : {};
+    } catch {
+      return {};
+    }
+  });
+  const countdown = useCountdown();
 
   const save = practice ? practice.save : round;
   const theme = THEMES[hole.theme];
@@ -67,6 +113,14 @@ export function PuttyDay({ date, hole, storageKey }: PuttyDayProps) {
     else {
       setRound(s);
       if (storageKey) safeStore.set(storageKey, JSON.stringify(s));
+      if (s.done && historyKey) {
+        const next = {
+          ...history,
+          [date]: { strokes: s.holed ? s.strokes : MAX_STROKES, holed: s.holed, par: hole.par },
+        };
+        setHistory(next);
+        safeStore.set(historyKey, JSON.stringify(next));
+      }
     }
   };
   const onFinished = () => {
@@ -105,6 +159,7 @@ export function PuttyDay({ date, hole, storageKey }: PuttyDayProps) {
           onSave={onSave}
           onFinished={onFinished}
           intro={!practice}
+          title={`Putty #${plan.number}`}
         />
         {!practice && finished && round.done && (
           <div className="pt-result">
@@ -121,7 +176,7 @@ export function PuttyDay({ date, hole, storageKey }: PuttyDayProps) {
                 {round.log.map((l, i) => (
                   <div key={`${l.item}${i}`}>
                     <span>
-                      {SPECS[l.item].emoji} {SPECS[l.item].name}
+                      <ItemIcon item={l.item} size={20} /> {SPECS[l.item].name}
                     </span>
                     <span>
                       {l.outcome === "water"
@@ -136,6 +191,7 @@ export function PuttyDay({ date, hole, storageKey }: PuttyDayProps) {
                 ))}
               </div>
               {share && <pre className="pt-share">{share}</pre>}
+              {historyKey && <StatsRow stats={puttyStats(history, date)} />}
               <div className="pt-result-actions">
                 {share && (
                   <button
@@ -155,7 +211,9 @@ export function PuttyDay({ date, hole, storageKey }: PuttyDayProps) {
                   Practice this hole
                 </button>
               </div>
-              <p className="pt-note">Practice rounds don't count; your score stays.</p>
+              <p className="pt-note">
+                Next hole in <b className="pt-clock">{countdown}</b> · practice rounds don't count
+              </p>
             </div>
           </div>
         )}
@@ -181,6 +239,33 @@ export function PuttyDay({ date, hole, storageKey }: PuttyDayProps) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function StatsRow({ stats }: { stats: PuttyStats }) {
+  const toPar = stats.avgToPar;
+  const cells: [string, string][] = [
+    ["Played", String(stats.played)],
+    ["Streak", String(stats.streak)],
+    ["Best", stats.best === null ? "–" : String(stats.best)],
+    [
+      "Average",
+      toPar === null
+        ? "–"
+        : toPar === 0
+          ? "E"
+          : `${toPar > 0 ? "+" : "−"}${Math.abs(toPar).toFixed(1)}`,
+    ],
+  ];
+  return (
+    <div className="pt-stats">
+      {cells.map(([label, value]) => (
+        <div key={label} className="pt-stat">
+          <b>{value}</b>
+          <span>{label}</span>
+        </div>
+      ))}
     </div>
   );
 }

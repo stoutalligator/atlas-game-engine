@@ -396,3 +396,161 @@ export function drawArrow(ctx: Ctx, tx: number, ty: number, hx: number, hy: numb
   }
   ctx.restore();
 }
+
+/**
+ * A javelin from its tail (tx, ty) to its point (hx, hy): a long metal shaft,
+ * a corded grip near the middle and a steel tip.
+ */
+export function drawJavelin(ctx: Ctx, tx: number, ty: number, hx: number, hy: number, w: number) {
+  const L = Math.hypot(hx - tx, hy - ty) || 1;
+  const ux = (hx - tx) / L;
+  const uy = (hy - ty) / L;
+  ctx.save();
+  ctx.lineCap = "round";
+  // Shaft: light alloy with a darker underside.
+  ctx.strokeStyle = "#64748b";
+  ctx.lineWidth = w + 0.8;
+  ctx.beginPath();
+  ctx.moveTo(tx, ty);
+  ctx.lineTo(hx, hy);
+  ctx.stroke();
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = Math.max(0.8, w * 0.55);
+  ctx.beginPath();
+  ctx.moveTo(tx, ty);
+  ctx.lineTo(hx, hy);
+  ctx.stroke();
+  // Grip: a band of cord a little behind the middle.
+  const g0 = 0.4;
+  const g1 = 0.55;
+  ctx.strokeStyle = "#b45309";
+  ctx.lineWidth = w + 1.6;
+  ctx.lineCap = "butt";
+  ctx.beginPath();
+  ctx.moveTo(tx + ux * L * g0, ty + uy * L * g0);
+  ctx.lineTo(tx + ux * L * g1, ty + uy * L * g1);
+  ctx.stroke();
+  // Tip.
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = w + 0.6;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(hx - ux * Math.min(8, L * 0.12), hy - uy * Math.min(8, L * 0.12));
+  ctx.lineTo(hx, hy);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ── bag icons ─────────────────────────────────────────────────────────────
+
+/** A driver: a dark, rounded club head on a steel shaft. */
+function drawDriverIcon(ctx: Ctx, s: number) {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#e2e8f0";
+  ctx.lineWidth = s * 0.07;
+  ctx.beginPath();
+  ctx.moveTo(s * 0.78, s * 0.1);
+  ctx.lineTo(s * 0.42, s * 0.7);
+  ctx.stroke();
+  ctx.strokeStyle = "#111827";
+  ctx.lineWidth = s * 0.09;
+  ctx.beginPath();
+  ctx.moveTo(s * 0.78, s * 0.1);
+  ctx.lineTo(s * 0.7, s * 0.24);
+  ctx.stroke();
+  const g = ctx.createLinearGradient(0, s * 0.62, 0, s * 0.9);
+  g.addColorStop(0, "#f1f5f9");
+  g.addColorStop(0.55, "#94a3b8");
+  g.addColorStop(1, "#334155");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(s * 0.33, s * 0.76, s * 0.22, s * 0.12, -0.25, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = s * 0.035;
+  ctx.beginPath();
+  ctx.ellipse(s * 0.33, s * 0.76, s * 0.22, s * 0.12, -0.25, 0.3, 1.5);
+  ctx.stroke();
+  ctx.restore();
+  drawGolfBall(ctx, s * 0.72, s * 0.8, s * 0.1);
+}
+
+/** A recurve bow with its string and a nocked arrow. */
+function drawBowIcon(ctx: Ctx, s: number) {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#d97706";
+  ctx.lineWidth = s * 0.11;
+  ctx.beginPath();
+  ctx.moveTo(s * 0.3, s * 0.1);
+  ctx.quadraticCurveTo(s * 0.95, s * 0.5, s * 0.3, s * 0.9);
+  ctx.stroke();
+  ctx.strokeStyle = "#f8fafc";
+  ctx.lineWidth = s * 0.035;
+  ctx.beginPath();
+  ctx.moveTo(s * 0.3, s * 0.1);
+  ctx.lineTo(s * 0.3, s * 0.9);
+  ctx.stroke();
+  ctx.restore();
+  drawArrow(ctx, s * 0.2, s * 0.5, s * 0.82, s * 0.5, s * 0.06);
+}
+
+/** A croquet mallet, head down, and its ball. */
+function drawMalletIcon(ctx: Ctx, s: number) {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#d6a36d";
+  ctx.lineWidth = s * 0.09;
+  ctx.beginPath();
+  ctx.moveTo(s * 0.62, s * 0.08);
+  ctx.lineTo(s * 0.42, s * 0.62);
+  ctx.stroke();
+  ctx.translate(s * 0.4, s * 0.68);
+  ctx.rotate(0.36);
+  const g = ctx.createLinearGradient(0, -s * 0.1, 0, s * 0.1);
+  g.addColorStop(0, "#d4a06a");
+  g.addColorStop(1, "#6b3f17");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.roundRect(-s * 0.26, -s * 0.1, s * 0.52, s * 0.2, s * 0.05);
+  ctx.fill();
+  ctx.fillStyle = "#d9b44a";
+  ctx.fillRect(-s * 0.22, -s * 0.1, s * 0.04, s * 0.2);
+  ctx.fillRect(s * 0.18, -s * 0.1, s * 0.04, s * 0.2);
+  ctx.restore();
+  drawCroquetBall(ctx, s * 0.8, s * 0.82, s * 0.11, "#2563eb");
+}
+
+/** The bag's picture of an item, drawn in an s × s square. */
+export function drawItemIcon(ctx: Ctx, item: string, s: number) {
+  switch (item) {
+    case "driver":
+      drawDriverIcon(ctx, s);
+      break;
+    case "softball":
+      drawSoftball(ctx, s / 2, s / 2, s * 0.36, 0.5);
+      break;
+    case "frisbee":
+      drawDisc(ctx, s / 2, s / 2, s * 0.42, -0.2, 0.42);
+      break;
+    case "football":
+      drawFootball(ctx, s / 2, s / 2, s * 0.3, 1, -0.6, 0);
+      break;
+    case "soccer":
+      drawSoccerBall(ctx, s / 2, s / 2, s * 0.38, 0.3);
+      break;
+    case "bow":
+      drawBowIcon(ctx, s);
+      break;
+    case "javelin":
+      drawJavelin(ctx, s * 0.1, s * 0.9, s * 0.9, s * 0.1, s * 0.08);
+      break;
+    case "cornhole":
+      drawBag(ctx, s / 2, s / 2, s * 0.3, -0.25, 0.85);
+      break;
+    case "croquet":
+      drawMalletIcon(ctx, s);
+      break;
+  }
+}

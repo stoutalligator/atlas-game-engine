@@ -1,4 +1,4 @@
-// The bag: eight things to get from the tee to the pin, each used once. Every
+// The bag: nine things to get from the tee to the pin, each used once. Every
 // item flies (or rolls) its own way: a carry, a height, a hang time, how much
 // it rolls out, how much the wind takes it and how the lie it's played from
 // changes it. A shot is simulated in fixed steps through the air (trees knock
@@ -26,22 +26,36 @@ export type ItemId =
   | "football"
   | "soccer"
   | "bow"
+  | "javelin"
   | "cornhole"
   | "croquet";
 
 /** The bag, longest first. */
 export const ITEMS: readonly ItemId[] = [
   "driver",
-  "softball",
   "frisbee",
+  "bow",
+  "javelin",
+  "softball",
   "football",
   "soccer",
-  "bow",
   "cornhole",
   "croquet",
 ];
 
-export type Control = "golf" | "toss" | "disc" | "throw" | "kick" | "bow" | "swipe" | "pendulum";
+/** Things that stick in the ground where they land (and in trees). */
+export const sticks = (item: ItemId) => item === "bow" || item === "javelin";
+
+export type Control =
+  | "golf"
+  | "toss"
+  | "disc"
+  | "throw"
+  | "kick"
+  | "bow"
+  | "run"
+  | "swipe"
+  | "pendulum";
 
 export interface ItemSpec {
   id: ItemId;
@@ -107,16 +121,16 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     name: "Frisbee",
     emoji: "🥏",
     control: "disc",
-    carry: 110,
-    apex: 9,
-    time: 4.8,
+    carry: 165,
+    apex: 12,
+    time: 5.6,
     roll: 3.4,
     bounce: 0,
     wind: 0.55,
     bend: 0.22,
     radius: 0.12,
     lie: {},
-    blurb: "Bends round trees. Wind takes it",
+    blurb: "Long, and bends round trees. Wind takes it",
   },
   football: {
     id: "football",
@@ -155,16 +169,32 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     name: "Bow",
     emoji: "🏹",
     control: "bow",
-    carry: 70,
-    apex: 7,
-    time: 1.9,
+    carry: 150,
+    apex: 9,
+    time: 2.7,
     roll: 0,
     bounce: 0,
     wind: 0.12,
     bend: 0,
     radius: 0.02,
     lie: {},
-    blurb: "Sticks where it lands",
+    blurb: "Long and flat. Sticks where it lands",
+  },
+  javelin: {
+    id: "javelin",
+    name: "Javelin",
+    emoji: "🔱",
+    control: "run",
+    carry: 120,
+    apex: 26,
+    time: 4.8,
+    roll: 0,
+    bounce: 0,
+    wind: 0.3,
+    bend: 0,
+    radius: 0.03,
+    lie: { rough: 0.8, sand: 0.55 },
+    blurb: "Arcs high over trees. Sticks where it lands",
   },
   cornhole: {
     id: "cornhole",
@@ -447,7 +477,10 @@ export function simulate(
     v.x = fx * vh;
     v.y = fy * vh;
     v.z = (4 * H) / T;
-    p.z += item === "cornhole" || item === "football" || item === "frisbee" ? 1.1 : 0.03;
+    p.z +=
+      item === "cornhole" || item === "football" || item === "frisbee" || item === "javelin"
+        ? 1.1
+        : 0.03;
     ev("launch", vh);
     push(true);
     let g = gEff;
@@ -468,7 +501,7 @@ export function simulate(
       const hit = treeAt(h, p.x, p.y, p.z, S.radius);
       if (hit) {
         const sp = Math.hypot(v.x, v.y);
-        if (item === "bow") {
+        if (sticks(item)) {
           // An arrow stays in the wood (or the branches) and drops at the trunk.
           ev("stick", sp);
           pose.stuck = true;
@@ -479,9 +512,10 @@ export function simulate(
             push(true);
             // A moment stuck in the trunk, then it drops.
             const z0 = p.z;
+            const zg = groundZ(h, stop.x, stop.y);
             for (let k = 0; k < 40; k++) {
               t += 1 / 60;
-              p.z = Math.max(groundZ(h, stop.x, stop.y), z0 - (k / 40) ** 2 * z0);
+              p.z = Math.max(zg, z0 - (k / 40) ** 2 * (z0 - zg));
               p.x = stop.x;
               p.y = stop.y;
               push(true);
@@ -531,7 +565,7 @@ export function simulate(
       ev("oob", 0);
       return done("oob", { x: p.x, y: p.y });
     }
-    if (item === "bow") {
+    if (sticks(item)) {
       pose.stuck = true;
       return done(outcomeAt(h, p), { x: p.x, y: p.y });
     }
@@ -643,7 +677,7 @@ export function simulate(
       }
       return done("holed", { x: h.pin.x, y: h.pin.y });
     }
-    const hit = treeAt(h, p.x, p.y, 0.1, S.radius);
+    const hit = treeAt(h, p.x, p.y, gz + 0.1, S.radius);
     if (hit?.kind === "trunk") {
       const dot = v.x * hit.nx + v.y * hit.ny;
       if (dot < 0) {

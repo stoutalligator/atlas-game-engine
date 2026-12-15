@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "../core/daily.js";
-import { shareText } from "../games/putty/PuttyDay.js";
+import { puttyStats, shareText } from "../games/putty/PuttyDay.js";
 import { freshRound } from "../games/putty/PuttyPlay.js";
 import { estimate, playHole } from "../games/putty/bot.js";
 import {
+  RUN,
   bowSway,
   discSwing,
   golfSwing,
+  javelinSwing,
   kickSwing,
   malletBack,
+  runPower,
+  runUp,
   softballSwing,
   spiralNeedle,
   throwSwing,
@@ -19,11 +23,13 @@ import {
   HOLE_RADIUS,
   generateHole,
   groundAt,
+  groundZ,
   inBounds,
   lieAt,
+  pointAlong,
   treeShape,
 } from "../games/putty/hole.js";
-import { ITEMS, type ItemId, simulate, swing, touchFor } from "../games/putty/items.js";
+import { ITEMS, type ItemId, simulate, sticks, swing, touchFor } from "../games/putty/items.js";
 
 /** A wide open, flat, still test field with the pin far away. */
 function field(): GolfHole {
@@ -42,7 +48,8 @@ function field(): GolfHole {
   h.length = 2100;
   h.pin = { x: 0, y: 2000 };
   h.green = { ...h.green, x: 5000, y: 5000, bumps: [], tier: null };
-  return h;
+  // A fresh object, so no cached ground from the hilly original carries over.
+  return { ...h, terrain: { hills: [], tiltX: 0, tiltY: 0, bank: 0, zTee: 0, zGreen: 0 } };
 }
 const UP = Math.PI / 2;
 const total = (h: GolfHole, item: ItemId, more = {}) =>
@@ -54,8 +61,8 @@ describe("Putty holes", () => {
       Array.from({ length: 6 }, (_, k) => generateHole(1000 + k, { level }).length);
     for (const level of [0, 3, 6])
       for (const L of by(level)) {
-        expect(L).toBeGreaterThanOrEqual(410);
-        expect(L).toBeLessThanOrEqual(490);
+        expect(L).toBeGreaterThanOrEqual(470);
+        expect(L).toBeLessThanOrEqual(555);
       }
     const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
     expect(avg(by(6))).toBeGreaterThan(avg(by(0)));
@@ -96,6 +103,29 @@ describe("Putty holes", () => {
     expect(sun.some((h) => h.line.length > 2)).toBe(true);
     expect(mon.every((h) => h.line.length === 2)).toBe(true);
   });
+
+  it("rolls with hills, but keeps the tee and green level", () => {
+    for (let k = 0; k < 8; k++) {
+      const h = generateHole(700 + k, { level: k % 7 });
+      expect(h.terrain.hills.length).toBeGreaterThan(3);
+      // Real relief somewhere along the way.
+      const zs = Array.from({ length: 40 }, (_, i) => {
+        const { p } = pointAlong(h, (h.length * i) / 40);
+        return groundZ(h, p.x, p.y);
+      });
+      expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(1);
+      // The tee box is flat to stand on.
+      const [, tx, ty] = groundAt(h, h.tee.x, h.tee.y);
+      expect(Math.hypot(tx, ty)).toBeLessThan(0.02);
+      // Water lies below the ground around it, and trees stand on the ground.
+      for (const w of h.water) {
+        expect(w.z).toBeDefined();
+        expect(groundZ(h, w.x + w.rx * 1.6, w.y)).toBeGreaterThan((w.z ?? 0) - 0.01);
+      }
+      for (const t of h.trees.slice(0, 20))
+        expect(Math.abs((t.z ?? 0) - groundZ(h, t.x, t.y))).toBeLessThan(0.01);
+    }
+  });
 });
 
 describe("Putty items", () => {
@@ -105,11 +135,12 @@ describe("Putty items", () => {
       expect(Math.abs(v - want)).toBeLessThan(tol);
     near(total(h, "driver"), 250, 12);
     near(total(h, "softball"), 105, 10);
-    near(total(h, "frisbee"), 115, 8);
-    near(total(h, "bow"), 70, 1);
+    near(total(h, "frisbee"), 170, 8);
+    near(total(h, "bow"), 150, 1);
+    near(total(h, "javelin"), 120, 3);
     near(total(h, "cornhole"), 12.5, 1.5);
-    near(total(h, "soccer", { loft: 0 }), 70, 6);
-    near(total(h, "soccer", { loft: 1 }), 60, 6);
+    near(total(h, "soccer", { loft: 0 }), 68, 6);
+    near(total(h, "soccer", { loft: 1 }), 62, 6);
     near(total(h, "croquet"), 10, 0.6);
   });
 
@@ -128,13 +159,24 @@ describe("Putty items", () => {
     expect(total(h, "croquet")).toBeLessThan(4);
   });
 
-  it("an arrow sticks where it lands", () => {
+  it("an arrow and a javelin stick where they land", () => {
     const h = field();
-    const r = simulate(h, { x: 0, y: 0 }, "bow", swing(UP, 0.5));
-    const land = r.events.find((e) => e.kind === "land");
-    expect(land).toBeDefined();
-    expect(r.duration - (land?.t ?? 0)).toBeLessThan(0.05);
-    expect(r.pose.stuck).toBe(true);
+    expect(ITEMS).toHaveLength(9);
+    expect(ITEMS.filter(sticks)).toEqual(["bow", "javelin"]);
+    for (const it of ["bow", "javelin"] as ItemId[]) {
+      const r = simulate(h, { x: 0, y: 0 }, it, swing(UP, 0.5));
+      const land = r.events.find((e) => e.kind === "land");
+      expect(land).toBeDefined();
+      expect(r.duration - (land?.t ?? 0)).toBeLessThan(0.05);
+      expect(r.pose.stuck).toBe(true);
+    }
+  });
+
+  it("a javelin arcs over trees that stop an arrow", () => {
+    const h = field();
+    h.trees = [{ kind: "tree", x: 0, y: 40, s: 5, v: 0 }];
+    const jav = simulate(h, { x: 0, y: 0 }, "javelin", swing(UP, 0.8), { record: false });
+    expect(jav.stop.y).toBeGreaterThan(80);
   });
 
   it("a tree knocks things down, and an arrow drops at the trunk", () => {
@@ -157,7 +199,7 @@ describe("Putty items", () => {
   it("water costs the item and plays again from the same spot", () => {
     const h = field();
     h.water = [{ x: 0, y: 60, rx: 50, ry: 8, rot: 0 }];
-    const r = simulate(h, { x: 0, y: 0 }, "bow", swing(UP, 60 / 70), { record: false });
+    const r = simulate(h, { x: 0, y: 0 }, "bow", swing(UP, 60 / 150), { record: false });
     expect(r.outcome).toBe("water");
     expect(r.end).toEqual({ x: 0, y: 0 });
   });
@@ -329,6 +371,18 @@ describe("Putty controls", () => {
     expect(amp(4)).toBeGreaterThan(amp(1.5));
   });
 
+  it("javelin: the run builds power; over the line is a foul", () => {
+    expect(runPower(runUp(0))).toBe(0);
+    expect(runPower(RUN.full)).toBeCloseTo(1);
+    expect(runPower(0.5)).toBeLessThan(runPower(0.8));
+    expect(runPower(1.05)).toBe(RUN.foul);
+    expect(javelinSwing(0.02, 0, 400)).toBeNull();
+    const left = javelinSwing(0.8, 100, 400);
+    const right = javelinSwing(0.8, -100, 400);
+    expect(left?.aimOff).toBeLessThan(0);
+    expect(right?.aimOff).toBeGreaterThan(0);
+  });
+
   it("croquet: the longer the hold, the further back the mallet", () => {
     expect(malletBack(0)).toBe(0);
     expect(malletBack(1)).toBeGreaterThan(malletBack(0.5));
@@ -375,6 +429,24 @@ describe("Putty days", () => {
     expect(shareText(12, 5, save)).toBe("Putty #12 · Birdie (4) 🏌️🥏🏈🌽");
     const wet = { ...save, log: [{ ...save.log[0], outcome: "water" as const }, ...save.log] };
     expect(shareText(3, 5, { ...wet, strokes: 9, holed: false })).toContain("Picked up (9) 🏌️💦");
+  });
+  it("counts a streak of days in a row, and the best and average round", () => {
+    const day = (strokes: number) => ({ strokes, holed: true, par: 5 });
+    const history = {
+      "2027-01-01": day(6),
+      "2027-01-03": day(4),
+      "2027-01-04": day(5),
+      "2027-01-05": day(7),
+    };
+    const s = puttyStats(history, "2027-01-05");
+    expect(s).toEqual({ played: 4, streak: 3, best: 4, avgToPar: 0.5 });
+    expect(puttyStats(history, "2027-01-06").streak).toBe(0);
+    expect(puttyStats({}, "2027-01-06")).toEqual({
+      played: 0,
+      streak: 0,
+      best: null,
+      avgToPar: null,
+    });
   });
 });
 

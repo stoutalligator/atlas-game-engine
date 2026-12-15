@@ -6,11 +6,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { ItemIcon } from "./ItemIcon.js";
 import { PuttyAudio, type Sfx, buzz } from "./audio.js";
 import { MAX_STROKES } from "./bot.js";
 import {
   type Played,
   type Pt,
+  RUN,
   TOSS,
   bagSwing,
   bowSway,
@@ -18,10 +20,13 @@ import {
   croquetSwing,
   discSwing,
   golfSwing,
+  javelinSwing,
   kickSwing,
   malletBack,
   malletPower,
   pullAim,
+  runPower,
+  runUp,
   softballSwing,
   spiralNeedle,
   throwSwing,
@@ -50,11 +55,13 @@ import {
   frameAt,
   reach,
   simulate,
+  sticks,
   swing,
   touchFor,
 } from "./items.js";
 import { type Camera, type Projector, makeProjector } from "./render.js";
-import { drawSoccerBall, drawSoftball } from "./sprites.js";
+import { drawJavelin, drawSoccerBall, drawSoftball } from "./sprites.js";
+import { THEMES, WEATHER } from "./themes.js";
 
 /** Storage that never throws (private mode, sandboxed frames). */
 export const safeStore = {
@@ -122,8 +129,22 @@ const HINTS: Record<ItemId, string> = {
   football: "Pull back to aim and power · let go when the needle is centred",
   soccer: "Swipe up through the ball · curve it to bend · strike low to loft",
   bow: "Pull back to draw · let go before your aim wanders",
+  javelin: "Hold to run up · slide to aim · let go before the line",
   cornhole: "Swipe up to toss the bag",
   croquet: "Hold to swing the mallet back · let go to strike · slide to fine-aim",
+};
+
+/** Names short enough for nine buttons across a phone. */
+const SHORT: Record<ItemId, string> = {
+  driver: "Driver",
+  softball: "Softball",
+  frisbee: "Frisbee",
+  football: "Football",
+  soccer: "Soccer",
+  bow: "Bow",
+  javelin: "Javelin",
+  cornhole: "Bag",
+  croquet: "Mallet",
 };
 
 const LAUNCH_SFX: Record<ItemId, Sfx> = {
@@ -133,6 +154,7 @@ const LAUNCH_SFX: Record<ItemId, Sfx> = {
   football: "whoosh",
   soccer: "kick",
   bow: "twang",
+  javelin: "whoosh",
   cornhole: "whoosh",
   croquet: "tap",
 };
@@ -194,20 +216,54 @@ export interface PuttyPlayProps {
   onFinished?: () => void;
   /** Fly over the hole first. */
   intro?: boolean;
+  /** Shown over the flyover, e.g. "Putty #12". */
+  title?: string;
 }
 
 const INTRO_TIME = 5.2;
+/** How fast each item turns in the air (radians a second) and rolling (radians a metre). */
+const AIR_SPIN: Record<ItemId, number> = {
+  driver: 0,
+  softball: 5,
+  frisbee: 0,
+  football: 16,
+  soccer: 3,
+  bow: 0,
+  javelin: 0,
+  cornhole: 3.2,
+  croquet: 0,
+};
+const ROLL_SPIN: Record<ItemId, number> = {
+  driver: 0,
+  softball: 2.5,
+  frisbee: 0,
+  football: 1.2,
+  soccer: 1.6,
+  bow: 0,
+  javelin: 0,
+  cornhole: 0,
+  croquet: 0,
+};
 /** Presses above this fraction of the view's height turn the aim instead of playing. */
 const PAN_ZONE = 0.34;
 const PLAY_RATE = 1.35;
 
-export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: PuttyPlayProps) {
+export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title }: PuttyPlayProps) {
   const fresh = save.strokes === 0 && !save.done;
   const [phase, setPhase] = useState<Phase>(() =>
     save.done ? "done" : intro && fresh ? "intro" : "aim",
   );
   const [item, setItem] = useState<ItemId | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+  /** The card after each shot: what went how far, and where it ended up. */
+  const [toast, setToast] = useState<{
+    id: number;
+    item: ItemId;
+    title: string;
+    line: string;
+    cheer: string | null;
+  } | null>(null);
+  const toastTimer = useRef(0);
   const [showMap, setShowMap] = useState(false);
   const [muted, setMuted] = useState(() => safeStore.get("putty:muted") === "1");
   const [busy, setBusy] = useState(false);
@@ -247,6 +303,9 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
       start: number;
       played: number;
       rate: number;
+      /** Turn so far, and where it was last frame (it turns as it moves, not after). */
+      spin: number;
+      last: { el: number; x: number; y: number } | null;
     },
     pose: null as ItemPose | null,
     ctl: idleCtl(),
@@ -345,6 +404,36 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
         return;
       }
       onSave({ ...s, strokes, bag, log, spot });
+      if (!penalty) {
+        const flown = Math.hypot(res.end.x - s.spot.x, res.end.y - s.spot.y);
+        const left = Math.hypot(hole.pin.x - res.end.x, hole.pin.y - res.end.y);
+        const lie = lieAt(hole, res.end.x, res.end.y);
+        const where =
+          lie === "green"
+            ? "On the green"
+            : lie === "fringe"
+              ? "Just off the green"
+              : LIE_NAMES[lie];
+        const toGo = left < 5 ? `${left.toFixed(1)} m to the pin` : `${Math.round(left)} m to go`;
+        const cheer = res.events.some((e) => e.kind === "trunk" || e.kind === "canopy")
+          ? "Off the tree!"
+          : left < 3
+            ? "So close!"
+            : flown > SPECS[used].carry * 1.05 && SPECS[used].carry > 50
+              ? "Huge!"
+              : lie === "sand"
+                ? "In the bunker"
+                : null;
+        window.clearTimeout(toastTimer.current);
+        setToast({
+          id: Date.now(),
+          item: used,
+          title: `${SPECS[used].name} · ${Math.round(flown)} m`,
+          line: `${where} · ${toGo}`,
+          cheer,
+        });
+        toastTimer.current = window.setTimeout(() => setToast(null), 2600);
+      }
       if (penalty) {
         setBanner(res.outcome === "water" ? "Splash! +1 stroke" : "Out of bounds! +1 stroke");
         buzz(60);
@@ -352,7 +441,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
       } else setBanner(null);
       setPhase("aim");
     },
-    [audio, celebrate, hole.par, onFinished, onSave],
+    [audio, celebrate, hole, onFinished, onSave],
   );
 
   const shoot = (used: ItemId, p: Played) => {
@@ -376,8 +465,11 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
       start: performance.now(),
       played: 0,
       rate: used === "croquet" ? 1 : PLAY_RATE,
+      spin: 0,
+      last: null,
     };
     setBanner(null);
+    setToast(null);
     setBusy(true);
     setPhase("play");
   };
@@ -404,6 +496,11 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
       off = p.aimOff;
       if (it === "bow" && c.heldFrom) off += bowSway(now - c.heldFrom, now);
       strong = true;
+    } else if (it === "javelin" && c.stage === "drag") {
+      const u = runUp(now - c.t0);
+      power = runPower(u);
+      off = javelinSwing(Math.max(u, 0.07), c.x - c.x0, size.current.w)?.aimOff ?? 0;
+      strong = u >= RUN.full && u <= 1;
     } else if (it === "croquet") return null;
     power *= touchFor(hole, S.spot, it);
     const d = carryFor(it, lie, { power, loft: it === "soccer" ? 1 : 0.5, spiral: 1 });
@@ -546,6 +643,44 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
         ctx.fillText(`${Math.round(malletPower(back) * 100)}%`, px, py - 12);
       }
     }
+    if (spec.control === "run") {
+      // The run-up: a track filling toward the foul line, the sweet spot just before it.
+      const u = c.stage === "drag" ? runUp(now - c.t0) : 0;
+      const cx = w / 2;
+      const cy = h - 44;
+      const W = Math.min(260, w - 60);
+      const x0 = cx - W / 2;
+      ctx.fillStyle = "rgba(15,23,42,0.6)";
+      ctx.beginPath();
+      ctx.roundRect(x0 - 10, cy - 16, W + 20, 32, 16);
+      ctx.fill();
+      const line = x0 + W / RUN.over;
+      ctx.fillStyle = "rgba(34,197,94,0.35)";
+      ctx.fillRect(
+        x0 + (W * RUN.full) / RUN.over,
+        cy - 8,
+        line - x0 - (W * RUN.full) / RUN.over,
+        16,
+      );
+      const fillW = (Math.min(u, RUN.over) / RUN.over) * W;
+      const g = ctx.createLinearGradient(x0, 0, x0 + W, 0);
+      g.addColorStop(0, "#38bdf8");
+      g.addColorStop(0.7, "#22c55e");
+      g.addColorStop(0.85, "#facc15");
+      g.addColorStop(1, "#ef4444");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(x0, cy - 5, Math.max(6, fillW), 10, 5);
+      ctx.fill();
+      // The foul line.
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(line - 1.5, cy - 13, 3, 26);
+      ctx.font = "800 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("LINE", line, cy - 20);
+      // The javelin itself, carried along the run.
+      drawJavelin(ctx, x0 + fillW - 22, cy - 1, x0 + fillW + 18, cy - 9, 2.2);
+    }
     // Swipes leave a trail.
     if (
       (spec.control === "disc" ||
@@ -669,6 +804,14 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
           setBanner("Too late · toss again");
           window.setTimeout(() => setBanner(null), 1100);
         }
+        // Run too far past the line and the javelin goes anyway: a foul.
+        if (SPECS[it].control === "run" && c.stage === "drag" && runUp(nowS - c.t0) > RUN.over) {
+          const res = javelinSwing(runUp(nowS - c.t0), c.x - c.x0, w);
+          if (res) {
+            foul();
+            shoot(it, res);
+          }
+        }
       }
 
       let pose: ItemPose | null = null;
@@ -689,6 +832,16 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
         const f = frameAt(res, Math.min(el, res.duration));
         const f0 = frameAt(res, Math.max(0, Math.min(el, res.duration) - 0.05));
         const dist = Math.hypot(f.x - f0.x, f.y - f0.y);
+        // Turning: a steady spin in the air, rolling with the distance on the
+        // ground, and still once it stops.
+        const sh = L.shot;
+        if (sh.last) {
+          const air = f.z - groundZ(hole, f.x, f.y) > 0.15;
+          const moved = Math.hypot(f.x - sh.last.x, f.y - sh.last.y);
+          const dEl = Math.max(0, Math.min(el, res.duration) - sh.last.el);
+          sh.spin += air ? dEl * AIR_SPIN[sh.item] : moved * ROLL_SPIN[sh.item];
+        }
+        sh.last = { el: Math.min(el, res.duration), x: f.x, y: f.y };
         pose = {
           item: L.shot.item,
           x: f.x,
@@ -696,16 +849,16 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
           z: f.z,
           h: f.h,
           pitch: Math.atan2(f.z - f0.z, Math.max(1e-3, dist)),
-          spin: el * 6,
+          spin: sh.spin,
           stuck: res.pose.stuck && el >= res.duration,
-          tracer: tracerOf(res, Math.min(el, res.duration)),
+          tracer: tracerOf(hole, res, Math.min(el, res.duration)),
         };
         if (el >= res.duration + 0.5) {
           const used = L.shot.item;
           L.shot = null;
           settle(res, used);
         }
-      } else if (it && it !== "soccer" && it !== "softball") {
+      } else if (it && it !== "soccer" && it !== "softball" && it !== "javelin") {
         pose = {
           item: it,
           x: S.spot.x,
@@ -727,7 +880,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
           h: L.yawTarget + L.yawNudge,
           pitch: 0,
           spin: 0,
-          stuck: last.item === "bow",
+          stuck: sticks(last.item),
         };
       } else if (S.done && S.log.length) {
         const last = S.log[S.log.length - 1];
@@ -739,7 +892,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
           h: 0,
           pitch: 0,
           spin: 0,
-          stuck: last.item === "bow",
+          stuck: sticks(last.item),
         };
       }
       L.pose = pose;
@@ -747,16 +900,21 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
       // Camera.
       const cam = L.cam;
       if (ph === "intro") {
+        // A flyover: high behind the tee, sweeping down the hole to settle
+        // behind the green looking at the flag.
         const u = Math.min(1, (nowS - L.start) / INTRO_TIME);
         const e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
-        const s = -30 + (hole.length - 20) * e;
-        const { p, a } = pointAlong(hole, Math.max(0, s));
-        const ahead = pointAlong(hole, Math.min(hole.length, Math.max(0, s) + 40)).p;
-        cam.x = p.x - Math.cos(a) * 25 * (1 - e);
-        cam.y = p.y - Math.sin(a) * 25 * (1 - e);
-        cam.z = 38 - 18 * e;
+        const s = -60 + (hole.length + 10) * e;
+        const { p, a } = pointAlong(hole, Math.max(-60, Math.min(hole.length - 25, s)));
+        const lookS = Math.min(hole.length, s + 70 + 30 * (1 - e));
+        const ahead = pointAlong(hole, lookS).p;
+        const above = 34 - 16 * e;
+        cam.x = p.x - Math.cos(a) * 10;
+        cam.y = p.y - Math.sin(a) * 10;
+        cam.z = groundZ(hole, cam.x, cam.y) + above;
         cam.yaw = Math.atan2(ahead.y - cam.y, ahead.x - cam.x) || a;
-        cam.pitch = 0.42 + 0.25 * e;
+        const az = groundZ(hole, ahead.x, ahead.y);
+        cam.pitch = Math.atan2(cam.z - az, Math.hypot(ahead.x - cam.x, ahead.y - cam.y));
         if (u >= 1 && nowS - L.start > INTRO_TIME + 0.6) {
           L.camPlaced = false;
           setPhase("aim");
@@ -765,8 +923,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
         // Chase the item: a little behind and above it, so it sits just below the
         // middle of the view with the ground it's heading for beyond.
         const close = pose.item === "croquet" || pose.item === "cornhole";
-        const back = close ? 3.6 : 6.5;
-        const up = close ? 1.3 : 2.2;
+        const back = close ? 3.4 : 4.6;
+        const up = close ? 1.3 : 1.9;
         const gz = groundZ(hole, pose.x, pose.y);
         let dy = pose.h - cam.yaw;
         dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -774,7 +932,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
         const tx = pose.x - Math.cos(cam.yaw) * back;
         const ty = pose.y - Math.sin(cam.yaw) * back;
         const tz = Math.max(groundZ(hole, tx, ty) + up, gz + up, pose.z + up * 0.6);
-        const k = ease(7);
+        const k = ease(10);
         cam.x += (tx - cam.x) * k;
         cam.y += (ty - cam.y) * k;
         cam.z += (tz - cam.z) * ease(8);
@@ -1002,6 +1160,13 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
         res = croquetSwing(malletBack(now - c.t0), dx, w);
         miss = "Hold longer to swing back";
         break;
+      case "run": {
+        const u = runUp(now - c.t0);
+        res = javelinSwing(u, dx, w);
+        miss = "Hold to run up, then let go";
+        if (res && u > 1) foul();
+        break;
+      }
       default:
         break;
     }
@@ -1013,6 +1178,12 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
       return;
     }
     shoot(item, res);
+  };
+
+  const foul = () => {
+    setBanner("Foul! Over the line");
+    buzz(40);
+    window.setTimeout(() => setBanner((b) => (b === "Foul! Over the line" ? null : b)), 1400);
   };
 
   const cancel = () => {
@@ -1057,6 +1228,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
   const pick = (id: ItemId) => {
     if (!aiming || live.current.ctl.stage !== "idle") return;
     audio.unlock();
+    setToast(null);
     setItem((cur) => (cur === id ? null : id));
   };
   const yawShown = live.current.cam.yaw;
@@ -1179,16 +1351,40 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
             <span>{hole.wind.speed} m/s</span>
           </div>
         )}
-        {phase === "intro" && <div className="pt-hint">Tap to skip the flyover</div>}
+        {phase === "intro" && (
+          <>
+            <div className="pt-title-card">
+              {title && <span className="pt-title-kicker">{title}</span>}
+              <b>
+                Par {hole.par} · {Math.round(hole.length)} m
+              </b>
+              <span>
+                {THEMES[hole.theme].name} · {WEATHER[hole.weather].name}
+                {hole.wind.speed > 0 ? ` · wind ${hole.wind.speed} m/s` : ""}
+              </span>
+            </div>
+            <div className="pt-hint">Tap to skip the flyover</div>
+          </>
+        )}
         {aiming && !item && (
           <div className="pt-hint">
             {save.log.length
               ? "Pick your next item · drag the view to aim"
-              : "Eight items, one shot each · pick one from the bag"}
+              : "Nine items, one shot each · pick one from the bag"}
           </div>
         )}
         {aiming && item && !engaged && <div className="pt-hint pt-hint-low">{HINTS[item]}</div>}
         {banner && <div className="pt-banner">{banner}</div>}
+        {toast && (
+          <div className="pt-toast" key={toast.id}>
+            <ItemIcon item={toast.item} size={30} />
+            <div>
+              <b>{toast.title}</b>
+              <span>{toast.line}</span>
+            </div>
+            {toast.cheer && <em>{toast.cheer}</em>}
+          </div>
+        )}
         {showMap && (
           <button
             type="button"
@@ -1220,10 +1416,10 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
               aria-label={`${spec.name}${left ? "" : `, used for shot ${order + 1}`}`}
               title={`${spec.name}: ${spec.blurb}`}
             >
-              <span className="pt-item-emoji" aria-hidden="true">
-                {spec.emoji}
+              <span className="pt-item-emoji">
+                <ItemIcon item={id} size={30} />
               </span>
-              <span className="pt-item-name">{spec.name.split(" ")[0]}</span>
+              <span className="pt-item-name">{SHORT[id]}</span>
               {order >= 0 && (
                 <span className={`pt-item-order${lost ? " lost" : ""}`} aria-hidden="true">
                   {order + 1}

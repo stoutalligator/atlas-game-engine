@@ -119,7 +119,8 @@ export const WOBBLE: Record<ItemId, { aim: number; power: number; curve: number 
   frisbee: { aim: 0.04, power: 0.08, curve: 0.15 },
   football: { aim: 0.05, power: 0.08, curve: 0 },
   soccer: { aim: 0.04, power: 0.1, curve: 0.15 },
-  bow: { aim: 0.02, power: 0.05, curve: 0 },
+  bow: { aim: 0.025, power: 0.06, curve: 0 },
+  javelin: { aim: 0.035, power: 0.08, curve: 0 },
   cornhole: { aim: 0.04, power: 0.1, curve: 0 },
   croquet: { aim: 0.025, power: 0.1, curve: 0 },
 };

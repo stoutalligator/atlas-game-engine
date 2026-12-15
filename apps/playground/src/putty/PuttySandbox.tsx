@@ -70,7 +70,13 @@ export function PuttySandbox() {
         </button>
       </div>
       <div style={{ flex: 1, minHeight: 0 }}>
-        <PuttyDay key={`${date}:${round}`} date={date} hole={hole} storageKey={key} />
+        <PuttyDay
+          key={`${date}:${round}`}
+          date={date}
+          hole={hole}
+          storageKey={key}
+          historyKey="putty:sandbox3:history"
+        />
       </div>
     </div>
   );

@@ -407,7 +407,7 @@ export function decorItem(
   theme: Theme,
   now: number,
 ): Item | null {
-  const base = P.project([d.x, d.y, 0]);
+  const base = P.project([d.x, d.y, d.z ?? 0]);
   if (!base) return null;
   const [bx, by, depth] = base;
   const { w, h } = P.view;

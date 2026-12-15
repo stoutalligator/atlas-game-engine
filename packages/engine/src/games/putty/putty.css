@@ -328,9 +328,9 @@
 }
 .pt-bag {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(9, 1fr);
   gap: 3px;
-  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  padding: 6px 5px calc(6px + env(safe-area-inset-bottom));
   background: #0f172a;
 }
 .pt-item {
@@ -346,8 +346,15 @@
   font: inherit;
   cursor: pointer;
   min-width: 0;
+  transition: transform 0.16s cubic-bezier(0.2, 1.4, 0.4, 1), background-color 0.2s, box-shadow 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.pt-item:active:not(:disabled) {
+  transform: scale(0.92);
 }
 .pt-item.on {
+  transform: translateY(-4px);
+  box-shadow: 0 6px 16px rgba(250, 204, 21, 0.35);
   background: #facc15;
   color: var(--pt-ink);
 }
@@ -381,15 +388,142 @@
   cursor: default;
 }
 .pt-item-emoji {
-  font-size: 22px;
-  line-height: 1.1;
+  line-height: 0;
+  height: 30px;
 }
 .pt-item-name {
-  font-size: 10px;
-  letter-spacing: -0.01em;
+  font-size: 9.5px;
+  letter-spacing: -0.02em;
   font-weight: 700;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.pt-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 12px;
+}
+.pt-stat {
+  display: grid;
+  gap: 1px;
+  padding: 8px 0 6px;
+  border-radius: 10px;
+  background: #f1f5f9;
+}
+.pt-stat b {
+  font-size: 20px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+.pt-stat span {
+  font-size: 11px;
+  color: var(--pt-soft);
+  font-weight: 600;
+}
+.pt-clock {
+  font-variant-numeric: tabular-nums;
+  color: var(--pt-ink);
+}
+.pt-icon {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+/* After each shot: what it was, how far, where it is. */
+.pt-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.96);
+  color: var(--pt-ink);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.28);
+  white-space: nowrap;
+  pointer-events: none;
+  animation: pt-toast-in 0.42s cubic-bezier(0.2, 1.4, 0.4, 1), pt-toast-out 0.4s ease-in 2.2s
+    forwards;
+}
+.pt-toast div {
+  display: grid;
+  line-height: 1.2;
+}
+.pt-toast b {
+  font-size: 15px;
+  font-weight: 800;
+}
+.pt-toast span {
+  font-size: 12px;
+  color: var(--pt-soft);
+}
+.pt-toast em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, #f59e0b, #ef4444);
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+@keyframes pt-toast-in {
+  from {
+    transform: translate(-50%, 24px) scale(0.92);
+    opacity: 0;
+  }
+}
+@keyframes pt-toast-out {
+  to {
+    transform: translate(-50%, 12px);
+    opacity: 0;
+  }
+}
+
+/* Over the flyover: the hole's numbers, like a broadcast caption. */
+.pt-title-card {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 14px 22px;
+  border-radius: 18px;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: #fff;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: pt-rise 0.6s ease-out 0.2s both, pt-fade-out 0.6s ease-in 4.4s forwards;
+}
+.pt-title-kicker {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+.pt-title-card b {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.pt-title-card span:last-child {
+  font-size: 13px;
+  opacity: 0.85;
+}
+@keyframes pt-fade-out {
+  to {
+    opacity: 0;
+  }
 }

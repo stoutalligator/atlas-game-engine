@@ -1,5 +1,5 @@
-// Putty's daily hole: one par 5 at real golf scale (about 300–450 m), played
-// with a bag of eight items. Tee at the origin, the hole running up +y: a mown
+// Putty's daily hole: one par 5 at real golf scale (about 470–555 m), played
+// with a bag of nine items. Tee at the origin, the hole running up +y: a mown
 // fairway along a centre line (straight, or a dogleg later in the week),
 // rough either side out to the out-of-bounds line, trees, sand and water, and
 // a pitched green whose slopes roll a croquet ball or a soccer ball.
@@ -29,6 +29,8 @@ export interface Decor {
   s: number;
   /** Colour variant. */
   v: number;
+  /** Height of the ground it stands on (set once the terrain is made). */
+  z?: number;
 }
 
 /** A tree in play: it blocks anything in the air or on the ground. */
@@ -43,6 +45,8 @@ export interface Patch {
   rx: number;
   ry: number;
   rot: number;
+  /** Water: the level of its surface. */
+  z?: number;
 }
 
 /** A bump on the green. */
@@ -60,6 +64,19 @@ export interface Green extends Patch {
   /** A tier: the green steps up by `rise` across a line `at` metres along `dir` from its centre. */
   tier: { dir: number; at: number; rise: number } | null;
   bumps: Bump[];
+}
+
+/** The lie of the land: rolling hills, a tilt from tee to green, banks along the boundary. */
+export interface Terrain {
+  hills: Bump[];
+  /** Rise per metre in x and y (the whole hole runs up or down hill). */
+  tiltX: number;
+  tiltY: number;
+  /** How high the ground banks up past the boundary, metres. */
+  bank: number;
+  /** Ground levels the tee and the green are cut at. */
+  zTee: number;
+  zGreen: number;
 }
 
 export interface GolfHole {
@@ -82,6 +99,7 @@ export interface GolfHole {
   /** Half width of the playing corridor: past this from the line is out of bounds. */
   corridor: number;
   green: Green;
+  terrain: Terrain;
   sand: Patch[];
   water: Patch[];
   trees: Tree[];
@@ -238,24 +256,122 @@ function greenRaw(g: Green, x: number, y: number): number {
   return z;
 }
 
-/** Ground height at a point: the green's tilt, tier and bumps, blended to flat around it. */
+// ── the land ──────────────────────────────────────────────────────────────
+
+/** How far out the tee and green are levelled into the hills, metres. */
+const TEE_FLAT = 10;
+const TEE_FADE = 26;
+const GREEN_FADE = 34;
+
+/** The rolling land before anything is cut into it, levelled at the tee and the green. */
+function landRaw(h: GolfHole, x: number, y: number): number {
+  const T = h.terrain;
+  let z = T.tiltX * x + T.tiltY * y;
+  for (const b of T.hills) {
+    const d = Math.hypot(x - b.x, y - b.y);
+    if (d < b.r) z += (b.h * (1 + Math.cos((Math.PI * d) / b.r))) / 2;
+  }
+  // Banks rising past the boundary, so the hole sits in its own valley.
+  const { d } = alongLine(h, x, y);
+  z += T.bank * smooth((Math.abs(d) - h.corridor + 8) / 40);
+  // Level the tee and the green, fading back into the hills around them.
+  const dt = Math.hypot(x - h.tee.x, y - h.tee.y);
+  const wt = 1 - smooth((dt - TEE_FLAT) / TEE_FADE);
+  z += (T.zTee - z) * wt;
+  const g = h.green;
+  const rg = (patchRadius(g, x, y) - 1) * Math.min(g.rx, g.ry);
+  const wg = 1 - smooth(rg / GREEN_FADE);
+  z += (T.zGreen - z) * wg;
+  return z;
+}
+
+/** The land sampled on a 2 m grid (it's smooth at that scale), built once per hole. */
+interface LandGrid {
+  x0: number;
+  y0: number;
+  nx: number;
+  ny: number;
+  data: Float32Array;
+}
+const LAND_STEP = 2;
+const lands = new WeakMap<GolfHole, LandGrid>();
+
+function landGrid(h: GolfHole): LandGrid {
+  const hit = lands.get(h);
+  if (hit) return hit;
+  const pad = h.corridor + 90;
+  let x0 = Number.POSITIVE_INFINITY;
+  let y0 = Number.POSITIVE_INFINITY;
+  let x1 = Number.NEGATIVE_INFINITY;
+  let y1 = Number.NEGATIVE_INFINITY;
+  const end = pointAlong(h, h.length + PAST_PIN + 10).p;
+  for (const p of [...h.line, end]) {
+    x0 = Math.min(x0, p.x - pad);
+    y0 = Math.min(y0, p.y - pad);
+    x1 = Math.max(x1, p.x + pad);
+    y1 = Math.max(y1, p.y + pad);
+  }
+  const nx = Math.ceil((x1 - x0) / LAND_STEP) + 1;
+  const ny = Math.ceil((y1 - y0) / LAND_STEP) + 1;
+  const data = new Float32Array(nx * ny);
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++)
+      data[j * nx + i] = landRaw(h, x0 + i * LAND_STEP, y0 + j * LAND_STEP);
+  const grid = { x0, y0, nx, ny, data };
+  lands.set(h, grid);
+  return grid;
+}
+
+/** The land's height at a point (smoothly interpolated from the grid). */
+export function landZ(h: GolfHole, x: number, y: number): number {
+  const L = landGrid(h);
+  const fx = clamp((x - L.x0) / LAND_STEP, 0, L.nx - 1.001);
+  const fy = clamp((y - L.y0) / LAND_STEP, 0, L.ny - 1.001);
+  const i = Math.floor(fx);
+  const j = Math.floor(fy);
+  const u = fx - i;
+  const v = fy - j;
+  const k = j * L.nx + i;
+  const d = L.data;
+  return (
+    (d[k] * (1 - u) + d[k + 1] * u) * (1 - v) + (d[k + L.nx] * (1 - u) + d[k + L.nx + 1] * u) * v
+  );
+}
+
+/** How far a pond's banks slope down to the water, metres. */
+const WATER_BANK = 4;
+
+/**
+ * Ground height at a point: the rolling land, the green's own tilt, tier and
+ * bumps, bunkers dug a little in, and ponds sunk below their banks.
+ */
 export function groundZ(h: GolfHole, x: number, y: number): number {
+  let z = landZ(h, x, y);
   const g = h.green;
   const r = patchRadius(g, x, y);
   const outer = 1 + GREEN_BLEND / Math.min(g.rx, g.ry);
-  if (r >= outer) return 0;
-  const w = 1 - smooth((r - 1) / (outer - 1));
-  return greenRaw(g, x, y) * w;
+  if (r < outer) z += greenRaw(g, x, y) * (1 - smooth((r - 1) / (outer - 1)));
+  for (const s of h.sand) {
+    const rs = patchRadius(s, x, y);
+    if (rs < 1) z -= 0.35 * (1 - rs * rs);
+  }
+  for (const w of h.water) {
+    if (w.z === undefined) continue;
+    const rw = patchRadius(w, x, y);
+    const out = 1 + WATER_BANK / Math.min(w.rx, w.ry);
+    if (rw >= out) continue;
+    // The shore sits just above the surface and the bed drops away under it.
+    if (rw < 1) z = w.z - 0.2 - 0.8 * (1 - rw);
+    else z = w.z + 0.04 + (z - w.z - 0.04) * smooth((rw - 1) / (out - 1));
+  }
+  return z;
 }
 
 /** Ground height and its slope (dz/dx, dz/dy). */
 export function groundAt(h: GolfHole, x: number, y: number): [number, number, number] {
-  const z = groundZ(h, x, y);
-  if (z === 0 && patchRadius(h.green, x, y) > 1 + GREEN_BLEND / Math.min(h.green.rx, h.green.ry))
-    return [0, 0, 0];
-  const e = 0.05;
+  const e = 0.25;
   return [
-    z,
+    groundZ(h, x, y),
     (groundZ(h, x + e, y) - groundZ(h, x - e, y)) / (2 * e),
     (groundZ(h, x, y + e) - groundZ(h, x, y - e)) / (2 * e),
   ];
@@ -312,8 +428,9 @@ export function treeAt(h: GolfHole, x: number, y: number, z: number, r: number):
     const sh = treeShape(t);
     const nx = d > 1e-6 ? dx / d : 1;
     const ny = d > 1e-6 ? dy / d : 0;
-    if (z < sh.top && d < sh.trunk + r) return { tree: t, kind: "trunk", nx, ny };
-    if (z > sh.low && z < sh.top && d < sh.canopy) return { tree: t, kind: "canopy", nx, ny };
+    const zt = z - (t.z ?? 0);
+    if (zt < sh.top && d < sh.trunk + r) return { tree: t, kind: "trunk", nx, ny };
+    if (zt > sh.low && zt < sh.top && d < sh.canopy) return { tree: t, kind: "canopy", nx, ny };
   }
   return null;
 }
@@ -332,7 +449,7 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
   const lv = level / 6;
 
   // Length and shape: Monday short and straight, Sunday long with a dogleg or two.
-  const length = Math.round(lerp(415, 440, lv) + rng() * 45);
+  const length = Math.round(lerp(470, 505, lv) + rng() * 50);
   const doglegs = level >= 2 && rng() < 0.35 + lv * 0.55 ? (level >= 5 && rng() < 0.45 ? 2 : 1) : 0;
   const line: Vec2[] = [{ x: 0, y: 0 }];
   let heading = Math.PI / 2;
@@ -358,6 +475,9 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
   }
   const pin0 = line[line.length - 1];
   const endHeading = heading;
+  // Dogleg corners as they were laid out (the line itself is rounded below).
+  const corners = line.slice(1, -1).map((c, i) => ({ c, prev: line[i], next: line[i + 2] }));
+  const rounded = roundCorners(line, 150);
 
   const fairwayHalf = lerp(22, 13, lv) + rng() * 3;
   const corridor = fairwayHalf + lerp(38, 22, lv) + rng() * 6;
@@ -423,13 +543,14 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
     par: 5,
     tee: { x: 0, y: 0 },
     pin,
-    line: [...line.slice(0, -1), pin],
+    line: [...rounded.slice(0, -1), pin],
     length: 0,
     fairwayFrom: lerp(18, 45, lv) + rng() * 10,
     fairwayHalf,
     wobble: rng() * Math.PI * 2,
     corridor,
     green,
+    terrain: { hills: [], tiltX: 0, tiltY: 0, bank: 0, zTee: 0, zGreen: 0 },
     sand: [],
     water: [],
     trees: [],
@@ -439,6 +560,7 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
     wind: look.wind,
   };
   hole.length = alongLine(hole, pin.x, pin.y).s;
+  makeTerrain(hole, mulberry32(seed ^ 0x5bd1e995));
 
   const clearOfTeeAndGreen = (x: number, y: number, r: number) =>
     Math.hypot(x - hole.tee.x, y - hole.tee.y) > r + 12 && patchRadius(green, x, y, r + 3) > 1;
@@ -559,13 +681,13 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
     for (let t = 0; t < n; t++)
       plant(c.x + (rng() - 0.5) * 16, c.y + (rng() - 0.5) * 16, 3.5 + rng() * 2.5);
   }
-  for (let i = 1; i + 1 < hole.line.length; i++) {
+  for (const { c: corner, prev, next } of corners) {
     // Inside of a dogleg corner: trees that stop the corner being cut.
-    const a0 = Math.atan2(hole.line[i].y - hole.line[i - 1].y, hole.line[i].x - hole.line[i - 1].x);
-    const a1 = Math.atan2(hole.line[i + 1].y - hole.line[i].y, hole.line[i + 1].x - hole.line[i].x);
+    const a0 = Math.atan2(corner.y - prev.y, corner.x - prev.x);
+    const a1 = Math.atan2(next.y - corner.y, next.x - corner.x);
     const turn = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
     const inside = turn > 0 ? 1 : -1;
-    const sCorner = alongLine(hole, hole.line[i].x, hole.line[i].y).s;
+    const sCorner = alongLine(hole, corner.x, corner.y).s;
     const n = Math.round(lerp(3, 8, lv));
     for (let k = 0; k < n; k++) {
       const s = sCorner - 50 + rng() * 45;
@@ -582,7 +704,97 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
   }
 
   hole.decor = scenery(rng, hole, treeKinds);
+  // Ponds lie level, just below the lowest point of their banks.
+  for (const w of hole.water) {
+    let low = Number.POSITIVE_INFINITY;
+    for (let k = 0; k < 24; k++) {
+      const a = (k / 24) * Math.PI * 2;
+      const u = Math.cos(a) * w.rx;
+      const v = Math.sin(a) * w.ry;
+      low = Math.min(
+        low,
+        landZ(
+          hole,
+          w.x + u * Math.cos(w.rot) - v * Math.sin(w.rot),
+          w.y + u * Math.sin(w.rot) + v * Math.cos(w.rot),
+        ),
+      );
+    }
+    w.z = low - 0.25;
+  }
+  for (const t of hole.trees) t.z = groundZ(hole, t.x, t.y);
+  for (const d of hole.decor) d.z = groundZ(hole, d.x, d.y);
   return hole;
+}
+
+/** A polyline with its corners turned into arcs of radius up to R, as points every few metres. */
+function roundCorners(pts: Vec2[], R: number): Vec2[] {
+  if (pts.length < 3) return pts;
+  const out: Vec2[] = [pts[0]];
+  for (let i = 1; i + 1 < pts.length; i++) {
+    const a = pts[i - 1];
+    const c = pts[i];
+    const b = pts[i + 1];
+    const a0 = Math.atan2(c.y - a.y, c.x - a.x);
+    const a1 = Math.atan2(b.y - c.y, b.x - c.x);
+    const turn = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
+    const room =
+      0.45 * Math.min(Math.hypot(c.x - a.x, c.y - a.y), Math.hypot(b.x - c.x, b.y - c.y));
+    const T = Math.min(R * Math.tan(Math.abs(turn) / 2), room);
+    const n = Math.max(2, Math.ceil(Math.abs(turn) / 0.05));
+    const start = { x: c.x - Math.cos(a0) * T, y: c.y - Math.sin(a0) * T };
+    const r = T / Math.tan(Math.abs(turn) / 2 || 1e-6);
+    // Centre of the arc, to the inside of the turn.
+    const side = turn > 0 ? 1 : -1;
+    const cx = start.x - Math.sin(a0) * r * side;
+    const cy = start.y + Math.cos(a0) * r * side;
+    const phi0 = Math.atan2(start.y - cy, start.x - cx);
+    for (let k = 0; k <= n; k++) {
+      const phi = phi0 + (turn * k) / n;
+      out.push({ x: cx + Math.cos(phi) * r, y: cy + Math.sin(phi) * r });
+    }
+  }
+  out.push(pts[pts.length - 1]);
+  return out;
+}
+
+/**
+ * Rolling land for the hole: a few broad mounds and hollows along it, the
+ * whole thing tilted up or down hill, banks past the boundary. Later in the
+ * week it gets lumpier. Its own random stream, so the rest of the hole is
+ * unchanged by it.
+ */
+function makeTerrain(h: GolfHole, rng: Rng) {
+  const lv = h.level / 6;
+  const T = h.terrain;
+  const n = 5 + Math.floor(rng() * 4) + Math.round(lv * 5);
+  for (let k = 0; k < n; k++) {
+    const s = lerp(30, h.length + 20, (k + rng()) / n);
+    const { p, a } = pointAlong(h, s);
+    const off = (rng() - 0.5) * 2.2 * h.corridor;
+    const r = 50 + rng() * 60;
+    const rise = (rng() < 0.62 ? 1 : -1) * (1.1 + rng() * 2.5) * lerp(0.75, 1.2, lv);
+    T.hills.push({ x: p.x - Math.sin(a) * off, y: p.y + Math.cos(a) * off, r, h: rise });
+  }
+  // Up or down hill overall, by a few metres.
+  const drop = (rng() - 0.5) * 2 * lerp(3, 8, lv);
+  const dx = h.pin.x - h.tee.x;
+  const dy = h.pin.y - h.tee.y;
+  const len = Math.hypot(dx, dy) || 1;
+  T.tiltX = (dx / len) * (drop / len);
+  T.tiltY = (dy / len) * (drop / len);
+  T.bank = 4 + rng() * 4;
+  // The levels the tee and green are cut at: the land as it is there.
+  const at = (x: number, y: number) => {
+    let z = T.tiltX * x + T.tiltY * y;
+    for (const b of T.hills) {
+      const d = Math.hypot(x - b.x, y - b.y);
+      if (d < b.r) z += (b.h * (1 + Math.cos((Math.PI * d) / b.r))) / 2;
+    }
+    return z;
+  };
+  T.zTee = at(h.tee.x, h.tee.y);
+  T.zGreen = at(h.green.x, h.green.y);
 }
 
 /** Trees and bushes beyond the boundary, for looks only. */

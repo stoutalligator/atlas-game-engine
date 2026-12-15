@@ -280,3 +280,28 @@ export function croquetSwing(back: number, dragX: number, stageW: number): Playe
   if (back < 0.02) return null;
   return played({ power: malletPower(back), aimOff: clamp(-dragX / stageW, -0.5, 0.5) * 0.3 });
 }
+
+// ── javelin: run up, let go before the line ───────────────────────────────
+
+export const RUN = {
+  /** Seconds of holding to reach the foul line. */
+  time: 1.5,
+  /** From this share of the run-up on, the throw is at full speed. */
+  full: 0.82,
+  /** Past the line by this much it throws itself (a foul). */
+  over: 1.18,
+  /** Power left in a foul throw. */
+  foul: 0.4,
+};
+
+/** How far along the run-up after holding `s` seconds: 1 is the foul line. */
+export const runUp = (s: number) => Math.max(0, s / RUN.time);
+
+/** Power from where it was let go: building up the run, full near the line, weak past it. */
+export const runPower = (u: number) => (u > 1 ? RUN.foul : clamp(u / RUN.full, 0, 1) ** 0.85);
+
+/** Holding to run then letting go; dragging sideways while running aims. */
+export function javelinSwing(u: number, dragX: number, stageW: number): Played | null {
+  if (u < 0.06) return null;
+  return played({ power: runPower(u), aimOff: clamp(-dragX / stageW, -0.5, 0.5) * 0.35 });
+}
