@@ -313,6 +313,12 @@
 .pt-info b {
   font-size: 14px;
 }
+.pt-hint-note {
+  display: block;
+  margin-top: 3px;
+  font-weight: 800;
+  color: #fde68a;
+}
 .pt-hint-low {
   bottom: auto;
   top: 50px;

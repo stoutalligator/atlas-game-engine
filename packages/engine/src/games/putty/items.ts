@@ -370,20 +370,6 @@ export function reach(item: ItemId, lie: Lie = "fairway"): number {
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-/**
- * On or by the green a player wants a soft touch, so a full gesture there
- * only sends the item about twice the distance to the pin: a share of full
- * power to scale every gesture by (1 elsewhere).
- */
-export function touchFor(h: GolfHole, from: Vec2, item: ItemId): number {
-  const lie = lieAt(h, from.x, from.y);
-  if (lie !== "green" && lie !== "fringe") return 1;
-  const d = Math.hypot(h.pin.x - from.x, h.pin.y - from.y);
-  const r = reach(item, lie);
-  if (r <= 0) return 1;
-  return Math.max(0.12, Math.min(1, (2 * d + 2) / r));
-}
-
 export interface SimOptions {
   /** Keep frames for playback (60 a second). */
   record?: boolean;

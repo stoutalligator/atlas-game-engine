@@ -2,6 +2,15 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "../core/daily.js";
 import { puttyStats, shareText } from "../games/putty/PuttyDay.js";
 import { freshRound } from "../games/putty/PuttyPlay.js";
+import {
+  ASSIST_RANGE,
+  approachFor,
+  assisted,
+  assistedPower,
+  assistedSwing,
+  shareOfPin,
+  spreadAt,
+} from "../games/putty/assist.js";
 import { estimate, maxStrokes, playHole } from "../games/putty/bot.js";
 import {
   RUN,
@@ -39,7 +48,7 @@ import {
   pointAlong,
   treeShape,
 } from "../games/putty/hole.js";
-import { ITEMS, type ItemId, simulate, sticks, swing, touchFor } from "../games/putty/items.js";
+import { ITEMS, type ItemId, reach, simulate, sticks, swing } from "../games/putty/items.js";
 
 /** A wide open, flat, still test field with the pin far away. */
 function field(): GolfHole {
@@ -329,16 +338,6 @@ describe("Putty items", () => {
     expect(spread(1)).toBeLessThan(3);
   });
 
-  it("plays softer on the green, full strength everywhere else", () => {
-    const h = holeFor("2027-01-04");
-    expect(touchFor(h, h.tee, "driver")).toBe(1);
-    const near = { x: h.pin.x + 3, y: h.pin.y };
-    const k = touchFor(h, near, "croquet");
-    expect(k).toBeLessThan(0.5);
-    // A full swing from 3 m rolls about twice that on the flat, not 25 m.
-    expect(25 * k).toBeLessThan(10);
-  });
-
   it("rolls down the green's slope", () => {
     const h = field();
     h.green = {
@@ -356,6 +355,156 @@ describe("Putty items", () => {
     // Putt straight up the screen: the slope falls towards +x and takes it there.
     const r = simulate(h, { x: 0, y: -6 }, "croquet", swing(UP, 0.3));
     expect(r.stop.x).toBeGreaterThan(0.3);
+  });
+});
+
+describe("Putty approach assist", () => {
+  /** A flat green round the pin, nothing in the way. */
+  const flat = (pin = { x: 0, y: 60 }) => {
+    const h = field();
+    h.pin = pin;
+    h.green = { ...h.green, x: pin.x, y: pin.y, rx: 22, ry: 22, grade: 0, tier: null, bumps: [] };
+    return h;
+  };
+  const SHORT: ItemId[] = ["driver", "frisbee", "softball", "soccer", "cornhole", "croquet"];
+  /** Play a gesture of strength `g` from `d` metres short of the pin, straight at it. */
+  const play = (h: GolfHole, it: ItemId, d: number, g: number, more = {}) => {
+    const from = { x: h.pin.x, y: h.pin.y - d };
+    const sw = swing(UP, g, { loft: it === "soccer" ? 0 : 0.5, ...more });
+    const r = simulate(
+      h,
+      from,
+      it,
+      { ...sw, power: assistedPower(h, from, it, sw) },
+      { record: false },
+    );
+    return {
+      r,
+      miss: Math.hypot(r.stop.x - h.pin.x, r.stop.y - h.pin.y),
+      along: r.stop.y - from.y,
+    };
+  };
+
+  it("is for the items whose landing isn't set directly, near the pin and aimed at it", () => {
+    expect(ITEMS.filter((it) => !assisted(it))).toEqual(["bow", "javelin", "football"]);
+    const h = flat({ x: 0, y: 2000 });
+    const at = (d: number) => ({ x: 0, y: 2000 - d });
+    expect(approachFor(h, at(40), "driver", UP)).not.toBeNull();
+    expect(approachFor(h, at(40), "bow", UP)).toBeNull();
+    // Too far, or beyond what the item can reach: a full swing is full power.
+    expect(approachFor(h, at(ASSIST_RANGE + 10), "driver", UP)).toBeNull();
+    expect(approachFor(h, at(reach("cornhole") + 6), "cornhole", UP)).toBeNull();
+    // Aimed well away from the pin (laying up, going round something): no assist.
+    expect(approachFor(h, at(40), "driver", UP + 0.8)).toBeNull();
+    expect(approachFor(h, at(40), "driver", UP + 0.2)).not.toBeNull();
+  });
+
+  it("a full gesture finishes at the hole with every assisted item", () => {
+    const h = flat();
+    for (const it of SHORT)
+      for (const d of [2, 5, 9, 14]) {
+        const { r, miss } = play(h, it, d, 1);
+        expect(miss, `${it} from ${d} m`).toBeLessThan(it === "frisbee" ? 1.5 : 1);
+        if (it !== "frisbee") expect(r.outcome, `${it} from ${d} m`).toBe("holed");
+      }
+  });
+
+  it("brings longer approaches in close, not a full drive past the green", () => {
+    const h = flat({ x: 0, y: 200 });
+    for (const it of ["driver", "frisbee", "softball", "soccer"] as ItemId[])
+      for (const d of [25, 45, 90]) {
+        if (d > reach(it)) continue;
+        const { miss } = play(h, it, d, 1);
+        // Within the scatter a long approach is meant to have (and nowhere near full power).
+        expect(miss, `${it} from ${d} m`).toBeLessThan(Math.max(1.5, d * 0.1));
+      }
+  });
+
+  it("a softer gesture finishes that much short, and a slightly off one still close", () => {
+    const h = flat();
+    for (const it of ["softball", "cornhole", "croquet"] as ItemId[]) {
+      const d = 10;
+      const half = play(h, it, d, 0.6).along;
+      expect(half).toBeGreaterThan((d + 0.3) * shareOfPin(0.6) - 0.6);
+      expect(half).toBeLessThan((d + 0.3) * shareOfPin(0.6) + 0.6);
+      // 10% off a full gesture either way is under half a metre from 10 m.
+      expect(Math.abs(play(h, it, d, 0.9).along - d)).toBeLessThan(0.6);
+      // An overswing runs a touch past, as it should (unless the cup takes it).
+      const over = play(h, it, d, 1.08);
+      if (over.r.outcome !== "holed") expect(over.along - d).toBeGreaterThan(0.3);
+      expect(over.along - d).toBeLessThan(1.1);
+    }
+    expect(shareOfPin(1)).toBe(1);
+    expect(shareOfPin(0.5)).toBeLessThan(shareOfPin(0.8));
+  });
+
+  it("allows for a sloping green and the wind in the distance, not the line", () => {
+    const h = flat();
+    h.green.grade = 0.03;
+    h.green.tiltDir = UP; // falls away towards the pin and beyond: downhill putts
+    h.wind = { angle: UP, speed: 6 };
+    for (const it of ["croquet", "cornhole", "softball", "soccer"] as ItemId[]) {
+      const { along } = play(h, it, 8, 1);
+      expect(Math.abs(along - 8.3), it).toBeLessThan(0.8);
+    }
+    // A cross-slope still breaks the putt: reading the line is the player's.
+    h.green.tiltDir = 0;
+    h.wind = { angle: 0, speed: 0 };
+    expect(Math.abs(play(h, "croquet", 12, 1).r.stop.x)).toBeGreaterThan(0.3);
+  });
+
+  it("scatters longer approaches a little: close, but not chipped in every time", () => {
+    expect(spreadAt(5)).toEqual({ length: 0, line: 0 });
+    expect(spreadAt(45).length).toBeGreaterThan(spreadAt(20).length);
+    const h = flat({ x: 0, y: 200 });
+    const from = { x: 0, y: 155 };
+    const misses: number[] = [];
+    let holed = 0;
+    for (let k = 0; k < 30; k++) {
+      // Thirty full swings, each a hair different (as a finger's would be).
+      const sw = swing(UP + (k - 15) * 0.0004, 1 - k * 0.001);
+      const r = simulate(h, from, "softball", assistedSwing(h, from, "softball", sw), {
+        record: false,
+      });
+      misses.push(Math.hypot(r.stop.x, r.stop.y - 200));
+      if (r.outcome === "holed") holed++;
+    }
+    const mean = misses.reduce((a, b) => a + b, 0) / misses.length;
+    expect(mean).toBeGreaterThan(0.8);
+    expect(mean).toBeLessThan(4);
+    expect(holed).toBeLessThan(15);
+    // The same shot always scatters the same way.
+    const sw = swing(UP, 1);
+    expect(assistedSwing(h, from, "softball", sw)).toEqual(assistedSwing(h, from, "softball", sw));
+  });
+
+  it("holes most short putts on the real courses with a person's gesture", () => {
+    let holed = 0;
+    let tries = 0;
+    for (let k = 0; k < 10; k++) {
+      const h = holeFor(addDays("2027-01-04", k));
+      for (const d of [3, 6]) {
+        const toward = pointAlong(h, h.length - 20).p;
+        const len = Math.hypot(h.pin.x - toward.x, h.pin.y - toward.y);
+        const from = {
+          x: h.pin.x + ((toward.x - h.pin.x) / len) * d,
+          y: h.pin.y + ((toward.y - h.pin.y) / len) * d,
+        };
+        const aim = Math.atan2(h.pin.y - from.y, h.pin.x - from.x);
+        for (const [it, g] of [
+          ["croquet", 0.9],
+          ["cornhole", 1],
+          ["softball", 0.95],
+        ] as [ItemId, number][]) {
+          const sw = swing(aim, g);
+          const p = assistedPower(h, from, it, sw);
+          const r = simulate(h, from, it, { ...sw, power: p }, { record: false });
+          tries++;
+          if (r.outcome === "holed") holed++;
+        }
+      }
+    }
+    expect(holed / tries).toBeGreaterThan(0.6);
   });
 });
 

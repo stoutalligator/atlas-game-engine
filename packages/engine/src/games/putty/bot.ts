@@ -4,6 +4,7 @@
 // rough estimate of what the rest of the bag can still do from there.
 
 import { type Rng, mulberry32 } from "../../core/rng.js";
+import { approachFor } from "./assist.js";
 import {
   type GolfHole,
   HOLE_RADIUS,
@@ -143,10 +144,13 @@ export function playHole(h: GolfHole, noise = 0, seed = 1): BotRound {
     let res = plan.result;
     if (noise > 0) {
       const w = WOBBLE[plan.item];
+      // Near the pin a person's gesture is played to finish at the hole, so a
+      // slightly off one changes the distance far less.
+      const near = approachFor(h, at, plan.item, plan.swing.aim) ? 0.4 : 1;
       const sw = {
         ...plan.swing,
         aim: plan.swing.aim + gauss(rng) * w.aim * noise,
-        power: Math.max(0.02, plan.swing.power * (1 + gauss(rng) * w.power * noise)),
+        power: Math.max(0.02, plan.swing.power * (1 + gauss(rng) * w.power * near * noise)),
         curve: Math.max(-1, Math.min(1, plan.swing.curve + gauss(rng) * w.curve * noise)),
         spiral: plan.item === "football" ? Math.max(0, 1 - Math.abs(gauss(rng)) * 0.3 * noise) : 1,
       };

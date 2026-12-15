@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { ItemIcon } from "./ItemIcon.js";
+import { approachFor, assistedSwing, targetFor } from "./assist.js";
 import { PuttyAudio, type Sfx, buzz } from "./audio.js";
 import { maxStrokes } from "./bot.js";
 import {
@@ -58,7 +59,6 @@ import {
   simulate,
   sticks,
   swing,
-  touchFor,
 } from "./items.js";
 import { type Camera, type Projector, makeProjector } from "./render.js";
 import { drawJavelin, drawSoccerBall, drawSoftball } from "./sprites.js";
@@ -468,12 +468,14 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     const L = live.current;
     const S = saveRef.current;
     const aim = L.yawTarget + L.yawNudge + p.aimOff;
-    const sw = swing(aim, p.power * touchFor(hole, S.spot, used), {
+    const gesture = swing(aim, p.power, {
       curve: p.curve,
       loft: p.loft,
       spiral: p.spiral,
       bendsBack: p.bendsBack,
     });
+    // Near the pin the gesture's strength means "how far towards the hole".
+    const sw = assistedSwing(hole, S.spot, used, gesture);
     const res = simulate(hole, S.spot, used, sw);
     audio.play(LAUNCH_SFX[used], Math.min(1, p.power));
     buzz(12);
@@ -522,9 +524,18 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
       off = javelinSwing(Math.max(u, 0.07), c.x - c.x0, size.current.w)?.aimOff ?? 0;
       strong = u >= RUN.full && u <= 1;
     } else if (it === "croquet") return null;
-    power *= touchFor(hole, S.spot, it);
-    const d = carryFor(it, lie, { power, loft: it === "soccer" ? 1 : 0.5, spiral: 1 });
     const a = L.yawTarget + L.yawNudge + off;
+    // Near the pin: where a full gesture finishes (it's played to stop there).
+    const near = approachFor(hole, S.spot, it, a, lie);
+    if (near) {
+      const d = targetFor(near, power);
+      return {
+        to: { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d },
+        r: Math.max(0.7, Math.min(2.4, d * 0.03)),
+        strong: true,
+      };
+    }
+    const d = carryFor(it, lie, { power, loft: it === "soccer" ? 1 : 0.5, spiral: 1 });
     return {
       to: { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d },
       r: Math.max(1.2, d * 0.035),
@@ -542,13 +553,15 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     const back = c.stage === "drag" ? malletBack(performance.now() / 1000 - c.t0) : 0;
     const p = c.stage === "drag" ? croquetSwing(back, c.x - c.x0, size.current.w) : null;
     const roll = (CROQUET_GREEN * DECEL.green) / DECEL[lie];
+    const angle = L.yawTarget + L.yawNudge + (p?.aimOff ?? 0);
+    // Near the pin it shows where the putt will stop: at the hole for a full swing.
+    const near = approachFor(hole, S.spot, "croquet", angle, lie);
     return {
       from: S.spot,
-      angle: L.yawTarget + L.yawNudge + (p?.aimOff ?? 0),
-      length: Math.max(
-        1.5,
-        roll * touchFor(hole, S.spot, "croquet") * (p ? malletPower(back) : 0.25),
-      ),
+      angle,
+      length: near
+        ? Math.max(0.3, targetFor(near, p ? malletPower(back) : 1))
+        : Math.max(1.5, roll * (p ? malletPower(back) : 0.25)),
     };
   };
 
@@ -1057,7 +1070,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
       const a = L.yawTarget + L.yawNudge;
       const it = itemRef.current;
       const lie = lieAt(hole, S.spot.x, S.spot.y);
-      const d = it ? reach(it, lie) * touchFor(hole, S.spot, it) : 0;
+      const d = it ? (approachFor(hole, S.spot, it, a, lie)?.full ?? reach(it, lie)) : 0;
       drawPlan(ctx, hole, w, h, {
         ball: L.pose ? { x: L.pose.x, y: L.pose.y } : S.spot,
         trail: S.log.map((l) => l.from),
@@ -1261,6 +1274,17 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
 
   const lie = lieAt(hole, save.spot.x, save.spot.y);
   const pinDist = Math.hypot(hole.pin.x - save.spot.x, hole.pin.y - save.spot.y);
+  // Whether the item picked plays an approach from here (aimed at the pin).
+  const approach =
+    item && phase === "aim"
+      ? approachFor(
+          hole,
+          save.spot,
+          item,
+          Math.atan2(hole.pin.y - save.spot.y, hole.pin.x - save.spot.x),
+          lie,
+        )
+      : null;
   const aiming = phase === "aim" && !save.done;
   const pick = (id: ItemId) => {
     if (!aiming || live.current.ctl.stage !== "idle") return;
@@ -1289,7 +1313,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           <div className="pt-info">
             <b>{pinDist < 5 ? pinDist.toFixed(1) : Math.round(pinDist)} m</b> to the pin ·{" "}
             {LIE_NAMES[lie]}
-            {lie === "green" || lie === "fringe" ? " · soft touch" : ""}
+            {approach ? " · approach" : ""}
           </div>
         )}
         <div className="pt-tools">
@@ -1414,6 +1438,9 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         {aiming && item && !engaged && (
           <div className="pt-hint pt-hint-low" key={item}>
             {HINTS[item]}
+            {approach && (
+              <span className="pt-hint-note">Near the pin: a full swing finishes at the hole</span>
+            )}
           </div>
         )}
         {banner && <div className="pt-banner">{banner}</div>}
