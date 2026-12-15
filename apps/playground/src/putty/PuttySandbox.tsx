@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { formatDateLabel, localDateKey } from "../../../../packages/engine/src/core/daily";
+import { addDays, formatDateLabel, localDateKey } from "../../../../packages/engine/src/core/daily";
 import { PuttyDay } from "../../../../packages/engine/src/games/putty/PuttyDay";
 import { safeStore } from "../../../../packages/engine/src/games/putty/PuttyPlay";
 import { dayPlan, holeFor } from "../../../../packages/engine/src/games/putty/day";
@@ -7,17 +7,19 @@ import holesJson from "./holes.json";
 
 type Checked = { variant: number; best: number; mean: number };
 const HOLES = holesJson as Record<string, Checked>;
-const DATES = Object.keys(HOLES).sort();
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-/** A test page for Putty: today's hole, or any checked day, on a phone. Not the real site. */
+/**
+ * A test page for Putty: today's hole, or any other day, on a phone. Not the
+ * real site. Days checked by the bot play their checked hole; the rest play
+ * the first hole the generator makes, unchecked.
+ */
 export function PuttySandbox() {
   const today = localDateKey();
-  const [date, setDate] = useState(() => (HOLES[today] ? today : DATES[0]));
+  const [date, setDate] = useState(today);
   const [round, setRound] = useState(0);
   const plan = dayPlan(date);
   const hole = useMemo(() => holeFor(date, HOLES[date]?.variant ?? 0), [date]);
-  const i = DATES.indexOf(date);
   const key = `putty:sandbox3:${date}`;
 
   return (
@@ -34,8 +36,7 @@ export function PuttySandbox() {
         <button
           type="button"
           style={btn}
-          disabled={i <= 0}
-          onClick={() => setDate(DATES[i - 1])}
+          onClick={() => setDate(addDays(date, -1))}
           aria-label="Previous day"
         >
           ‹
@@ -46,14 +47,13 @@ export function PuttySandbox() {
             {date === today ? " · today" : ""}
           </div>
           <div style={{ fontSize: 11, opacity: 0.75 }}>
-            {DAY_NAMES[plan.level]} difficulty · sandbox
+            {DAY_NAMES[plan.level]} difficulty · {HOLES[date] ? "sandbox" : "unchecked"}
           </div>
         </div>
         <button
           type="button"
           style={btn}
-          disabled={i >= DATES.length - 1}
-          onClick={() => setDate(DATES[i + 1])}
+          onClick={() => setDate(addDays(date, 1))}
           aria-label="Next day"
         >
           ›

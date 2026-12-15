@@ -12,6 +12,7 @@ import {
   fairwayHalfAt,
   groundAt,
   groundZ,
+  inPatch,
   pointAlong,
 } from "./hole.js";
 import { type ItemId, type ShotResult, frameAt, sticks } from "./items.js";
@@ -148,8 +149,13 @@ export function drawHole(
   const theme = THEMES[h.theme];
   drawBackdrop(ctx, P, { seed: h.seed, theme: h.theme, weather: h.weather });
   const items: Item[] = terrainItems(ctx, P, h);
-  /** Something lying on the ground: sorted by its nearest point, so the ground under it goes first. */
-  const onGround = (pts: V3[], draw: () => void) => {
+  /**
+   * Flat patches on the ground. Each sorts by its nearest point so the grass
+   * under it goes first; anything resting on one must then draw after it, even
+   * when the patch runs right up to (or behind) the camera.
+   */
+  const patches: { inside: (x: number, y: number) => boolean; depth: number }[] = [];
+  const onGround = (pts: V3[], draw: () => void, inside?: (x: number, y: number) => boolean) => {
     let near = Number.POSITIVE_INFINITY;
     let far = Number.NEGATIVE_INFINITY;
     for (const p of pts) {
@@ -159,6 +165,12 @@ export function drawHole(
     }
     if (far < 0.08) return;
     items.push({ depth: near - 0.01, draw });
+    if (inside) patches.push({ inside, depth: near - 0.01 });
+  };
+  /** Put something standing at (x, y) above any patch it stands on. */
+  const above = (it: Item, x: number, y: number): Item => {
+    for (const p of patches) if (p.inside(x, y)) it.depth = Math.min(it.depth, p.depth - 0.001);
+    return it;
   };
   const drape = (lift: number) => (x: number, y: number) => groundZ(h, x, y) + lift;
   const fair = fairColor(theme);
@@ -170,45 +182,61 @@ export function drawHole(
     [h.tee.x + 4, h.tee.y + 6],
     [h.tee.x - 4, h.tee.y + 6],
   ].map(([x, y]) => [x, y, groundZ(h, x, y) + 0.03] as V3);
-  onGround(tee, () => fillPoly(ctx, P, tee, shade(fair, 0.06)));
+  onGround(
+    tee,
+    () => fillPoly(ctx, P, tee, shade(fair, 0.06)),
+    (x, y) => Math.abs(x - h.tee.x) <= 4.5 && y >= h.tee.y - 4.5 && y <= h.tee.y + 6.5,
+  );
 
   for (const sp of h.sand) {
     const lip = patchPts(sp, drape(0.05), 32, 0.6);
     const bed = patchPts(sp, drape(0.04));
-    onGround(lip, () => {
-      fillPoly(ctx, P, lip, shade(theme.sand, -0.2));
-      fillPoly(ctx, P, bed, theme.sand);
-    });
+    onGround(
+      lip,
+      () => {
+        fillPoly(ctx, P, lip, shade(theme.sand, -0.2));
+        fillPoly(ctx, P, bed, theme.sand);
+      },
+      (x, y) => inPatch(sp, x, y, 1),
+    );
   }
   for (const w of h.water) {
     const wz = w.z ?? 0;
     const shore = patchPts(w, drape(0.05), 40, 1.4);
     const surface = patchPts(w, wz, 40);
-    onGround(shore, () => {
-      fillPoly(ctx, P, shore, shade(theme.sand, -0.1));
-      fillPoly(ctx, P, surface, theme.water);
-      ctx.save();
-      ctx.strokeStyle = theme.waterHi;
-      ctx.globalAlpha = 0.6;
-      ctx.lineWidth = Math.max(1, P.view.focal * 0.002);
-      const rows = 7;
-      for (let k = 0; k < rows; k++) {
-        const v = ((k + 0.5) / rows - 0.5) * 1.4 * w.ry;
-        const shift = ((st.now * 0.05 + k * 0.37) % 1) - 0.5;
-        const u0 = shift * w.rx * 1.4;
-        const pts: V3[] = [u0, u0 + w.rx * 0.2].map((u) => [
-          w.x + u * Math.cos(w.rot) - v * Math.sin(w.rot),
-          w.y + u * Math.sin(w.rot) + v * Math.cos(w.rot),
-          wz + 0.01,
-        ]);
-        tracePolyline(ctx, P, pts);
-        ctx.stroke();
-      }
-      ctx.restore();
-    });
+    onGround(
+      shore,
+      () => {
+        fillPoly(ctx, P, shore, shade(theme.sand, -0.1));
+        fillPoly(ctx, P, surface, theme.water);
+        ctx.save();
+        ctx.strokeStyle = theme.waterHi;
+        ctx.globalAlpha = 0.6;
+        ctx.lineWidth = Math.max(1, P.view.focal * 0.002);
+        const rows = 7;
+        for (let k = 0; k < rows; k++) {
+          const v = ((k + 0.5) / rows - 0.5) * 1.4 * w.ry;
+          const shift = ((st.now * 0.05 + k * 0.37) % 1) - 0.5;
+          const u0 = shift * w.rx * 1.4;
+          const pts: V3[] = [u0, u0 + w.rx * 0.2].map((u) => [
+            w.x + u * Math.cos(w.rot) - v * Math.sin(w.rot),
+            w.y + u * Math.sin(w.rot) + v * Math.cos(w.rot),
+            wz + 0.01,
+          ]);
+          tracePolyline(ctx, P, pts);
+          ctx.stroke();
+        }
+        ctx.restore();
+      },
+      (x, y) => inPatch(w, x, y, 2),
+    );
   }
   const g = h.green;
-  onGround(patchPts(g, drape(0.02), 24, FRINGE), () => drawGreen(ctx, P, h, theme));
+  onGround(
+    patchPts(g, drape(0.02), 24, FRINGE),
+    () => drawGreen(ctx, P, h, theme),
+    (x, y) => inPatch(g, x, y, FRINGE + 0.5),
+  );
 
   // Objects, far to near, among the ground.
   for (const d of h.decor) {
@@ -237,7 +265,7 @@ export function drawHole(
     const x = h.tee.x + dx;
     const y = h.tee.y + 5.5;
     const z = groundZ(h, x, y);
-    items.push({
+    const marker: Item = {
       depth: depthOf(P, x, y, z),
       draw: () => {
         const c = P.project([x, y, z + 0.12]);
@@ -246,10 +274,11 @@ export function drawHole(
         groundShadow(ctx, P, x, y, 0.1, 0, z);
         drawCroquetBall(ctx, c[0], c[1], r, theme.flag);
       },
-    });
+    };
+    items.push(above(marker, x, y));
   }
-  items.push(flagItem(ctx, P, h, theme, st.now));
-  if (st.obj) items.push(objItem(ctx, P, h, st.obj));
+  items.push(above(flagItem(ctx, P, h, theme, st.now), h.pin.x, h.pin.y));
+  if (st.obj) items.push(above(objItem(ctx, P, h, st.obj), st.obj.x, st.obj.y));
   items.sort((a, b) => b.depth - a.depth);
   for (const it of items) it.draw();
 

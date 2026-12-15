@@ -324,7 +324,20 @@
   text-align: left;
   border-radius: 12px;
   font-size: 12.5px;
-  animation: none;
+  /* A reminder, then out of the way of the flag. */
+  animation: pt-hint-fade 5s ease forwards;
+}
+@keyframes pt-hint-fade {
+  0% {
+    opacity: 0;
+  }
+  6%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 .pt-bag {
   display: grid;

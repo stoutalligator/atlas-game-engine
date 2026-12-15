@@ -1373,7 +1373,11 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
               : "Nine items, one shot each · pick one from the bag"}
           </div>
         )}
-        {aiming && item && !engaged && <div className="pt-hint pt-hint-low">{HINTS[item]}</div>}
+        {aiming && item && !engaged && (
+          <div className="pt-hint pt-hint-low" key={item}>
+            {HINTS[item]}
+          </div>
+        )}
         {banner && <div className="pt-banner">{banner}</div>}
         {toast && (
           <div className="pt-toast" key={toast.id}>
