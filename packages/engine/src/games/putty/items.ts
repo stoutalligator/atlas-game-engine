@@ -502,9 +502,13 @@ export function simulate(
           // An arrow stays in the wood (or the branches) and drops at the trunk.
           ev("stick", sp);
           pose.stuck = true;
-          const r = treeShape(hit.tree).trunk + 0.3;
-          const away = Math.atan2(from.y - hit.tree.y, from.x - hit.tree.x);
-          const stop = { x: hit.tree.x + Math.cos(away) * r, y: hit.tree.y + Math.sin(away) * r };
+          // It comes down where it went in: against the trunk on the side it
+          // hit, or straight down out of the branches (never inside the trunk).
+          const r = Math.max(
+            treeShape(hit.tree).trunk + 0.3,
+            Math.hypot(p.x - hit.tree.x, p.y - hit.tree.y),
+          );
+          const stop = { x: hit.tree.x + hit.nx * r, y: hit.tree.y + hit.ny * r };
           if (hit.kind === "trunk") {
             push(true);
             // A moment stuck in the trunk, then it drops.

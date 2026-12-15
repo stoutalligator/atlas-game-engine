@@ -25,7 +25,7 @@ export interface PuttyStats {
   played: number;
   /** Days in a row finished, up to and including `date`. */
   streak: number;
-  /** Fewest strokes on any day, and the average against par. */
+  /** Best day against par (−1 is a birdie), and the average against par. */
   best: number | null;
   avgToPar: number | null;
 }
@@ -37,7 +37,7 @@ export function puttyStats(history: PuttyHistory, date: string): PuttyStats {
   return {
     played: days.length,
     streak,
-    best: days.length ? Math.min(...days.map((x) => x.strokes)) : null,
+    best: days.length ? Math.min(...days.map((x) => x.strokes - x.par)) : null,
     avgToPar: days.length ? days.reduce((s, x) => s + x.strokes - x.par, 0) / days.length : null,
   };
 }
@@ -173,7 +173,7 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
               <div className="pt-result-line">
                 {round.holed
                   ? `${round.strokes} stroke${round.strokes === 1 ? "" : "s"} · par ${hole.par}`
-                  : `Scored the most: ${maxStrokes(hole.par)}`}
+                  : `${maxStrokes(hole.par)} strokes · the most a par ${hole.par} scores`}
               </div>
               <div className="pt-rows">
                 {round.log.map((l, i) => (
@@ -247,19 +247,13 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
 }
 
 function StatsRow({ stats }: { stats: PuttyStats }) {
-  const toPar = stats.avgToPar;
+  const toPar = (v: number | null, dp: number) =>
+    v === null ? "–" : Math.abs(v) < 0.05 ? "E" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(dp)}`;
   const cells: [string, string][] = [
     ["Played", String(stats.played)],
     ["Streak", String(stats.streak)],
-    ["Best", stats.best === null ? "–" : String(stats.best)],
-    [
-      "Average",
-      toPar === null
-        ? "–"
-        : toPar === 0
-          ? "E"
-          : `${toPar > 0 ? "+" : "−"}${Math.abs(toPar).toFixed(1)}`,
-    ],
+    ["Best", toPar(stats.best, 0)],
+    ["Average", toPar(stats.avgToPar, 1)],
   ];
   return (
     <div className="pt-stats">

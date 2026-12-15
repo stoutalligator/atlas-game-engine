@@ -31,6 +31,8 @@ export function drawTargetMarker(
   z: number,
   dist: number,
   color: string,
+  /** Where the item is on screen: the marker fades when it would cover it. */
+  avoid: [number, number] | null = null,
 ): void {
   if (dist < 12) return;
   const s = P.project([x, y, z]);
@@ -39,6 +41,10 @@ export function drawTargetMarker(
   const sx = Math.max(28, Math.min(P.view.w - 76, s[0]));
   const sy = Math.max(66, s[1] - 22);
   ctx.save();
+  if (avoid) {
+    const near = Math.hypot((avoid[0] - sx) / 40, (avoid[1] - (sy - 8)) / 30);
+    ctx.globalAlpha = Math.max(0.2, Math.min(1, near));
+  }
   ctx.fillStyle = color;
   ctx.strokeStyle = "rgba(255,255,255,0.95)";
   ctx.lineWidth = 2;

@@ -296,16 +296,21 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
   const lieRef = useRef<HTMLSpanElement>(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
-  const itemRef = useRef(item);
-  itemRef.current = item;
 
-  /** Default aim from a spot: the pin when it's in range, else down the fairway. */
-  const toPin = (p: Vec2) => {
+  /**
+   * Default aim from a spot: the pin when the item can get there, else the
+   * middle of the fairway as far along as the item goes, so a short club
+   * isn't pointed across the corner of a dogleg into the trees.
+   */
+  const toPin = (p: Vec2, it: ItemId | null = itemRef.current) => {
     const d = Math.hypot(hole.pin.x - p.x, hole.pin.y - p.y);
-    if (d < 250) return Math.atan2(hole.pin.y - p.y, hole.pin.x - p.x);
-    const ahead = pointAlong(hole, Math.min(hole.length, alongLine(hole, p.x, p.y).s + 220)).p;
+    const range = it ? Math.max(10, reach(it, lieAt(hole, p.x, p.y))) : 220;
+    if (d <= (it ? range * 1.1 : 250)) return Math.atan2(hole.pin.y - p.y, hole.pin.x - p.x);
+    const ahead = pointAlong(hole, Math.min(hole.length, alongLine(hole, p.x, p.y).s + range)).p;
     return Math.atan2(ahead.y - p.y, ahead.x - p.x);
   };
+  const itemRef = useRef(item);
+  itemRef.current = item;
   const live = useRef({
     start: performance.now() / 1000,
     cam: { x: 0, y: -7, z: 2, yaw: Math.PI / 2, pitch: 0.06 } as Camera,
@@ -330,7 +335,17 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     ctl: idleCtl(),
     confetti: [] as Confetti[],
     /** Splashes and sand puffs where the item came down. */
-    fx: [] as { x: number; y: number; z: number; t0: number; kind: "splash" | "sand" }[],
+    fx: [] as {
+      x: number;
+      y: number;
+      z: number;
+      t0: number;
+      kind: "splash" | "sand" | "turf";
+      /** How hard it came down, 0 … 1. */
+      power: number;
+      /** Which way it was travelling. */
+      dir: number;
+    }[],
   });
 
   useEffect(() => {
@@ -346,6 +361,12 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     L.yawTarget = toPin(save.spot);
     L.yawNudge = 0;
   }, [save.spot, hole]);
+
+  // Picking an item re-aims for how far it goes (keeping any turn the player gave it).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: toPin reads the hole
+  useEffect(() => {
+    if (item) live.current.yawTarget = toPin(saveRef.current.spot, item);
+  }, [item]);
 
   // Size the canvas to its box.
   useEffect(() => {
@@ -442,15 +463,17 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
               ? "Just off the green"
               : LIE_NAMES[lie];
         const toGo = left < 5 ? `${left.toFixed(1)} m to the pin` : `${Math.round(left)} m to go`;
-        const cheer = res.events.some((e) => e.kind === "trunk" || e.kind === "canopy")
-          ? "Off the tree!"
-          : left < 3
-            ? "So close!"
-            : flown > SPECS[used].carry * 1.05 && SPECS[used].carry > 50
-              ? "Huge!"
-              : lie === "sand"
-                ? "In the bunker"
-                : null;
+        const cheer = res.events.some((e) => e.kind === "stick")
+          ? "Stuck in a tree!"
+          : res.events.some((e) => e.kind === "trunk" || e.kind === "canopy")
+            ? "Off the tree!"
+            : left < 3
+              ? "So close!"
+              : flown > SPECS[used].carry * 1.05 && SPECS[used].carry > 50
+                ? "Huge!"
+                : lie === "sand"
+                  ? "In the bunker"
+                  : null;
         window.clearTimeout(toastTimer.current);
         setToast({
           id: Date.now(),
@@ -797,6 +820,30 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           ctx.arc(s[0], s[1], Math.max(1.2, (P.view.focal / s[2]) * 0.05), 0, Math.PI * 2);
           ctx.fill();
         }
+      } else if (f.kind === "turf") {
+        // Bits of grass and earth kicked up forward, and a little dust.
+        const t = u * 1.4;
+        const n = 5 + Math.round(f.power * 7);
+        for (let k = 0; k < n; k++) {
+          const a = f.dir + (((k * 0.618) % 1) - 0.5) * 1.6;
+          const sp = (1.2 + (k % 3) * 0.7) * (0.5 + f.power);
+          const zz = f.z + Math.max(0, (1.6 + (k % 4) * 0.5) * (0.5 + f.power) * t - 4.9 * t * t);
+          const s = P.project([f.x + Math.cos(a) * sp * t, f.y + Math.sin(a) * sp * t, zz]);
+          if (!s) continue;
+          const r = Math.max(1, (P.view.focal / s[2]) * 0.035);
+          ctx.fillStyle = k % 3 === 0 ? "rgba(110,82,52,0.9)" : "rgba(64,120,48,0.9)";
+          ctx.globalAlpha = Math.max(0, 1 - u * 1.2);
+          ctx.fillRect(s[0] - r, s[1] - r * 0.6, r * 2, r * 1.2);
+        }
+        const s = P.project([f.x, f.y, f.z + 0.1 + u * 0.3]);
+        if (s) {
+          const r = Math.max(3, (P.view.focal / s[2]) * (0.25 + u * 0.8) * (0.5 + f.power));
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = `rgba(214,200,160,${(0.35 * (1 - u)).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(s[0], s[1], r, r * 0.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
       } else {
         const s = P.project([f.x, f.y, f.z + 0.2 + u * 0.4]);
         if (s) {
@@ -861,16 +908,36 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         // A long run along the ground plays faster the longer it goes on, so
         // nobody waits on a ball trickling down a hill.
         const boost = 1 + Math.min(2.5, Math.max(0, (L.shot.rolled - 2) / 1.5));
-        L.shot.el += dt * rate * boost;
+        // Rolling up to the cup it slows down a touch, for the suspense.
+        const lastAt = L.shot.last;
+        const nearCup =
+          lastAt &&
+          L.shot.rolled > 0 &&
+          lastAt.el < res.duration &&
+          Math.hypot(lastAt.x - hole.pin.x, lastAt.y - hole.pin.y) < 2.5;
+        // (Not when the player has tapped to hurry it along.)
+        L.shot.el += dt * (nearCup && rate <= PLAY_RATE ? rate * 0.6 : rate * boost);
         const el = L.shot.el;
         while (L.shot.played < res.events.length && res.events[L.shot.played].t <= el) {
           const ev = res.events[L.shot.played];
           const sfx = EVENT_SFX[ev.kind];
           if (sfx) audio.play(sfx, Math.min(1, ev.speed / 12));
           if (ev.kind === "trunk" || ev.kind === "stick") buzz(14);
-          if (ev.kind === "splash" || ev.kind === "sand") {
-            const at = frameAt(res, ev.t);
-            L.fx.push({ x: at.x, y: at.y, z: groundZ(hole, at.x, at.y), t0: nowS, kind: ev.kind });
+          const at = frameAt(res, ev.t);
+          const turf =
+            (ev.kind === "land" || ev.kind === "bounce") &&
+            ev.speed > 2.5 &&
+            lieAt(hole, at.x, at.y) !== "green";
+          if (ev.kind === "splash" || ev.kind === "sand" || turf) {
+            L.fx.push({
+              x: at.x,
+              y: at.y,
+              z: groundZ(hole, at.x, at.y),
+              t0: nowS,
+              kind: turf ? "turf" : (ev.kind as "splash" | "sand"),
+              power: Math.min(1, ev.speed / 18),
+              dir: at.h,
+            });
           }
           L.shot.played++;
         }
@@ -1044,12 +1111,31 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         const k = L.camPlaced ? ease(6) : 1;
         cam.yaw += dy * (L.camPlaced ? ease(7) : 1);
         const gz = groundZ(hole, S.spot.x, S.spot.y);
-        cam.x += (S.spot.x - Math.cos(cam.yaw) * back - cam.x) * k;
-        cam.y += (S.spot.y - Math.sin(cam.yaw) * back - cam.y) * k;
-        cam.z += (gz + up - cam.z) * k;
-        // Look at a point down the shot: the pin if it's close, else well ahead.
-        const look = Math.min(pinD, near ? 14 : 110) + back;
-        const want = Math.atan2(up, look);
+        // Never in the ground behind the spot when it rises (a bank, a valley
+        // side): come in closer, and failing that lift clear of it.
+        const margin = near ? 1.1 : 2;
+        let cx = S.spot.x;
+        let cy = S.spot.y;
+        let clear = gz;
+        let dist = back;
+        for (const f of [1, 0.75, 0.55, 0.4]) {
+          dist = back * f;
+          cx = S.spot.x - Math.cos(cam.yaw) * dist;
+          cy = S.spot.y - Math.sin(cam.yaw) * dist;
+          clear = Math.max(
+            groundZ(hole, cx, cy),
+            groundZ(hole, (cx + S.spot.x) / 2, (cy + S.spot.y) / 2),
+          );
+          if (clear + margin <= gz + up) break;
+        }
+        const camZ = Math.max(gz + up, clear + margin);
+        cam.x += (cx - cam.x) * k;
+        cam.y += (cy - cam.y) * k;
+        cam.z += (camZ - cam.z) * k;
+        // Look at a point down the shot: the pin if it's close, else well
+        // ahead; tipped down enough to keep the spot itself in view.
+        const look = Math.min(pinD, near ? 14 : 110) + dist;
+        const want = Math.max(Math.atan2(camZ - gz, look), Math.atan2(camZ - gz, dist) - 0.38);
         cam.pitch += (want - cam.pitch) * k;
         L.camPlaced = true;
       }
@@ -1351,9 +1437,15 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         />
         {phase !== "intro" && (
           <div className="pt-info">
-            {/* Written by the draw loop, so it counts down while the item flies. */}
-            <b ref={distRef} /> to the pin · <span ref={lieRef} />
-            {approach ? " · approach" : ""}
+            {save.done ? (
+              <b>{save.holed ? "In the hole" : "Picked up"}</b>
+            ) : (
+              <>
+                {/* Written by the draw loop, so it counts down while the item flies. */}
+                <b ref={distRef} /> to the pin · <span ref={lieRef} />
+                {approach ? " · approach" : ""}
+              </>
+            )}
           </div>
         )}
         <div className="pt-tools">

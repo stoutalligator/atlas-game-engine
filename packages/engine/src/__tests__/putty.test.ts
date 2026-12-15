@@ -268,7 +268,7 @@ describe("Putty items", () => {
     expect(jav.stop.y).toBeGreaterThan(80);
   });
 
-  it("a tree knocks things down, and an arrow drops at the trunk", () => {
+  it("a tree knocks things down, and an arrow drops under it where it went in", () => {
     const h = field();
     h.trees = [{ kind: "tree", x: 0, y: 40, s: 5, v: 0 }];
     const sh = treeShape(h.trees[0]);
@@ -281,8 +281,18 @@ describe("Putty items", () => {
       ).toBe(true);
       expect(r.stop.y).toBeLessThan(60);
     }
-    const arrow = simulate(h, { x: 0, y: 0 }, "bow", swing(UP, 0.8), { record: false });
-    expect(Math.hypot(arrow.stop.x, arrow.stop.y - 40)).toBeLessThan(sh.trunk + 0.5);
+    const arrow = simulate(h, { x: 0, y: 0 }, "bow", swing(UP, 0.8));
+    const off = Math.hypot(arrow.stop.x, arrow.stop.y - 40);
+    // Under the branches on our side, never inside the trunk.
+    expect(off).toBeLessThan(sh.canopy + 0.5);
+    expect(off).toBeGreaterThan(sh.trunk + 0.25);
+    expect(arrow.stop.y).toBeLessThan(40);
+    // It comes straight down: no jump sideways from frame to frame.
+    for (let i = 1; i < arrow.frames.length; i++) {
+      const a = arrow.frames[i - 1];
+      const b = arrow.frames[i];
+      expect(Math.hypot(b.x - a.x, b.y - a.y)).toBeLessThan(1.5);
+    }
   });
 
   it("water costs the item and plays again from the same spot", () => {
@@ -754,7 +764,13 @@ describe("Putty days", () => {
       "2027-01-05": day(7),
     };
     const s = puttyStats(history, "2027-01-05");
-    expect(s).toEqual({ played: 4, streak: 3, best: 4, avgToPar: 0.5 });
+    expect(s).toEqual({ played: 4, streak: 3, best: -1, avgToPar: 0.5 });
+    // Best is against par: a par-3 birdie beats a par-5 par.
+    const mixed = puttyStats(
+      { "2027-01-01": day(5), "2027-01-02": { strokes: 2, holed: true, par: 3 } },
+      "2027-01-02",
+    );
+    expect(mixed.best).toBe(-1);
     expect(puttyStats(history, "2027-01-06").streak).toBe(0);
     expect(puttyStats({}, "2027-01-06")).toEqual({
       played: 0,

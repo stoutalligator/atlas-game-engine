@@ -13,6 +13,7 @@ import {
   groundAt,
   groundZ,
   inPatch,
+  lieAt,
   pointAlong,
 } from "./hole.js";
 import { type ItemId, type ShotResult, frameAt, sticks } from "./items.js";
@@ -272,6 +273,7 @@ export function drawHole(
       (x, y) => inPatch(g, x, y, FRINGE + 0.5),
     );
 
+  grassTufts(ctx, P, h, theme, st.now, items);
   // Objects, far to near, among the ground.
   for (const d of h.decor) {
     const it = decorItem(ctx, P, d, theme, st.now);
@@ -367,8 +369,10 @@ export function drawHole(
       h.pin.x,
       h.pin.y,
       groundZ(h, h.pin.x, h.pin.y) + 2.6,
-      Math.hypot(h.pin.x - st.spot.x, h.pin.y - st.spot.y),
+      // From the item wherever it is, so it counts down as a shot flies in.
+      Math.hypot(h.pin.x - (st.obj ?? st.spot).x, h.pin.y - (st.obj ?? st.spot).y),
       theme.flag,
+      st.obj ? (P.project([st.obj.x, st.obj.y, st.obj.z])?.slice(0, 2) as [number, number]) : null,
     );
   drawWeatherOverlay(ctx, P, { seed: h.seed, theme: h.theme, weather: h.weather }, st.now);
 }
@@ -434,12 +438,112 @@ function drawGreen(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, the
   )
     ctx.stroke();
   ctx.restore();
+  // The cup: a white liner round a dark hole.
   fillPoly(
     ctx,
     P,
-    patchPts({ x: h.pin.x, y: h.pin.y, rx: 0.07, ry: 0.07, rot: 0 }, pz + 0.016, 16),
-    "#1b2a1f",
+    patchPts({ x: h.pin.x, y: h.pin.y, rx: 0.075, ry: 0.075, rot: 0 }, pz + 0.016, 20),
+    "#e2e8f0",
   );
+  fillPoly(
+    ctx,
+    P,
+    patchPts(
+      { x: h.pin.x - 0.008, y: h.pin.y - 0.008, rx: 0.06, ry: 0.06, rot: 0 },
+      pz + 0.017,
+      20,
+    ),
+    "#101a12",
+  );
+}
+
+/** A steady hash of a grid cell, 0 … 1. */
+const hash2 = (i: number, j: number, k: number) => {
+  const n = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453;
+  return n - Math.floor(n);
+};
+
+/**
+ * Tufts of grass close to the camera, so the ground right in front has some
+ * texture rather than flat colour. They stay put in the world and sway a
+ * little in the wind.
+ */
+function grassTufts(
+  ctx: CanvasRenderingContext2D,
+  P: Projector,
+  h: GolfHole,
+  theme: Theme,
+  now: number,
+  items: Item[],
+) {
+  const C = groundColors(theme);
+  const tones = {
+    fairway: [shade(css(C.fairway), -0.11), shade(css(C.fairway), 0.12)],
+    rough: [shade(css(C.rough), -0.2), shade(css(C.rough), 0.1)],
+  };
+  const cell = 0.75;
+  const R = 15;
+  const fx = Math.cos(P.cam.yaw);
+  const fy = Math.sin(P.cam.yaw);
+  const { focal, w, h: vh } = P.view;
+  const sway = 0.15 + Math.min(1, h.wind.speed / 8) * 0.35;
+  const i0 = Math.floor((P.cam.x - R) / cell);
+  const j0 = Math.floor((P.cam.y - R) / cell);
+  for (let i = i0; i <= i0 + (2 * R) / cell; i++) {
+    for (let j = j0; j <= j0 + (2 * R) / cell; j++) {
+      // Only cells in front, inside the view: cheap checks before the ground's.
+      const ax = (i + 0.5) * cell - P.cam.x;
+      const ay = (j + 0.5) * cell - P.cam.y;
+      const ahead = ax * fx + ay * fy;
+      if (ahead < 0.3 || Math.abs(ax * fy - ay * fx) > ahead * 0.75 + 1) continue;
+      // Thicker close by, where each tuft is big enough to see.
+      const per = ahead < 7 ? 3 : 2;
+      for (let k = 0; k < per; k++) {
+        const x = (i + hash2(i, j, k)) * cell;
+        const y = (j + hash2(j, i, k + 7)) * cell;
+        const gz = groundZ(h, x, y);
+        const c = P.toCam([x, y, gz]);
+        const d = c[2];
+        if (d < 0.7 || d > R) continue;
+        const lie = lieAt(h, x, y);
+        if (lie !== "fairway" && lie !== "rough") continue;
+        const b = P.project([x, y, gz]);
+        if (!b || b[0] < -20 || b[0] > w + 20 || b[1] < 0 || b[1] > vh + 20) continue;
+        const r = hash2(i + 3, j - 5, k);
+        const tall = lie === "rough" ? 0.05 + 0.06 * r : 0.028 + 0.02 * r;
+        const hp = (focal * tall) / d;
+        if (hp < 1.2) continue;
+        const color = tones[lie][r > 0.7 ? 1 : 0];
+        const lw = Math.max(0.7, (focal * 0.005) / d);
+        const phase = x * 0.7 + y * 0.4;
+        items.push({
+          depth: d,
+          draw: () => {
+            const lean = Math.sin(now * 1.8 + phase) * sway * hp * 0.35;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lw;
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            for (const [dx, tip] of [
+              [-0.35, -0.5],
+              [0, 0.1],
+              [0.35, 0.55],
+            ]) {
+              const bx = b[0] + dx * hp * 0.5;
+              ctx.moveTo(bx, b[1]);
+              ctx.quadraticCurveTo(
+                bx + tip * hp * 0.15,
+                b[1] - hp * 0.6,
+                bx + tip * hp * 0.4 + lean,
+                b[1] - hp * (0.85 + 0.25 * Math.abs(tip)),
+              );
+            }
+            ctx.stroke();
+          },
+        });
+      }
+    }
+  }
 }
 
 /** White stakes along the boundary every so often. */
@@ -481,12 +585,34 @@ function flagItem(
       const b = P.project([h.pin.x, h.pin.y, z]);
       const t = P.project([h.pin.x, h.pin.y, z + 2.2]);
       if (!b || !t) return;
-      ctx.strokeStyle = "#f8fafc";
-      ctx.lineWidth = Math.max(1, (P.view.focal * 0.025) / b[2]);
+      const lw = Math.max(1, (P.view.focal * 0.025) / b[2]);
+      // The stick's shadow on the green, away from the sun.
+      const sh = P.project([h.pin.x + 1.25, h.pin.y + 0.95, z + 0.015]);
+      if (sh) {
+        ctx.strokeStyle = "rgba(0,0,0,0.16)";
+        ctx.lineWidth = lw;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(b[0], b[1]);
+        ctx.lineTo(sh[0], sh[1]);
+        ctx.stroke();
+      }
+      // A round stick: a shaded edge under a bright face.
+      ctx.lineCap = "butt";
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = lw;
       ctx.beginPath();
       ctx.moveTo(b[0], b[1]);
       ctx.lineTo(t[0], t[1]);
       ctx.stroke();
+      if (lw > 1.6) {
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = lw * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(b[0] - lw * 0.2, b[1]);
+        ctx.lineTo(t[0] - lw * 0.2, t[1]);
+        ctx.stroke();
+      }
       // The flag, rippling downwind.
       const wa = h.wind.angle;
       const len = 0.55;
@@ -500,11 +626,17 @@ function flagItem(
           z + 2.2 - (k / 6) * 0.06,
         ]);
       }
-      for (let k = 6; k >= 0; k--) {
-        const [x, y, zz] = pts[k];
-        pts.push([x, y, zz - 0.36 + (k / 6) * 0.1]);
+      const low = pts.map(([x, y, zz], k) => [x, y, zz - 0.36 + (k / 6) * 0.1] as V3);
+      // Each fold of the cloth lit or shaded by which way it faces.
+      for (let k = 0; k < 6; k++) {
+        const face = Math.cos(now * 6 - (k + 0.5) * 0.9) * (k / 6 + 0.15);
+        fillPoly(
+          ctx,
+          P,
+          [pts[k], pts[k + 1], low[k + 1], low[k]],
+          shade(theme.flag, face > 0 ? face * 0.22 : face * 0.3),
+        );
       }
-      fillPoly(ctx, P, pts, theme.flag);
     },
   };
 }
