@@ -837,9 +837,9 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         }
         const s = P.project([f.x, f.y, f.z + 0.1 + u * 0.3]);
         if (s) {
-          const r = Math.max(3, (P.view.focal / s[2]) * (0.25 + u * 0.8) * (0.5 + f.power));
+          const r = Math.max(2, (P.view.focal / s[2]) * (0.12 + u * 0.45) * (0.5 + f.power));
           ctx.globalAlpha = 1;
-          ctx.fillStyle = `rgba(214,200,160,${(0.35 * (1 - u)).toFixed(3)})`;
+          ctx.fillStyle = `rgba(214,200,160,${(0.28 * (1 - u)).toFixed(3)})`;
           ctx.beginPath();
           ctx.ellipse(s[0], s[1], r, r * 0.5, 0, 0, Math.PI * 2);
           ctx.fill();
