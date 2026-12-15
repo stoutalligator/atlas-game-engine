@@ -149,10 +149,8 @@ describe("Putty's saved round", () => {
         ...proof,
         log: proof.log.map((l) => ({ ...l, from: cm(l.from), to: cm(l.to) })),
       };
-      expect(verifyPuttyRound(holeFor(date, 0), saved).holed).toBe(proof.holed);
+      expect(verifyPuttyRound(holeFor(date, 0), saved)?.holed).toBe(proof.holed);
       expect(JSON.stringify(saved).length).toBeLessThan(JSON.stringify(proof).length);
-      if (process.env.PUTTY_SIZES)
-        console.log(date, JSON.stringify(proof).length, JSON.stringify(saved).length);
     }
   });
 });
