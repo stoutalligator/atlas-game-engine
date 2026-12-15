@@ -592,10 +592,10 @@ export function generateHole(
   const rounded = roundCorners(line, 150);
 
   let fairwayHalf = lerp(22, 13, lv) + rng() * 3;
-  if (is("chute")) fairwayHalf *= 0.75;
+  if (is("chute")) fairwayHalf *= 0.8;
   if (is("links")) fairwayHalf *= 1.15;
   const corridor = is("chute")
-    ? fairwayHalf + 11 + rng() * 4
+    ? fairwayHalf + 13 + rng() * 4
     : fairwayHalf + lerp(38, 22, lv) + rng() * 6;
 
   // The green: an ellipse round the end of the line, smaller later in the week.
@@ -685,7 +685,8 @@ export function generateHole(
     decor: [],
     theme: look.theme,
     weather: look.weather,
-    wind: look.wind,
+    // The trees either side of a chute shelter it from most of the wind.
+    wind: is("chute") ? { ...look.wind, speed: Math.min(look.wind.speed, 3) } : look.wind,
   };
   hole.length = alongLine(hole, pin.x, pin.y).s;
   const scale = hole.length / 500;
