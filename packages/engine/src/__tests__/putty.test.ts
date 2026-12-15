@@ -1,303 +1,363 @@
 import { describe, expect, it } from "vitest";
-import { addDays, weekday } from "../core/daily.js";
-import { distanceField, fieldAt } from "../games/putty/bot.js";
+import { addDays } from "../core/daily.js";
+import { shareText } from "../games/putty/PuttyDay.js";
+import { freshRound } from "../games/putty/PuttyPlay.js";
+import { estimate, playHole } from "../games/putty/bot.js";
 import {
-  CELL,
-  type MiniHole,
-  cellRect,
-  feltAt,
-  gateWalls,
-  generateMiniHole,
-  inRect,
-  inZone,
-  levelForWeekday,
-  miniHoleForDate,
-  windmillBlocked,
-} from "../games/putty/course.js";
-import { FELT_DECEL, simulateShot, speedForPower } from "../games/putty/physics.js";
+  bowSway,
+  discSwing,
+  kickSwing,
+  malletBack,
+  meterSwing,
+  softballSwing,
+  spiralNeedle,
+  throwSwing,
+} from "../games/putty/controls.js";
+import { dayLook, dayPlan, holeFor, themeWeekOrder } from "../games/putty/day.js";
+import {
+  type GolfHole,
+  HOLE_RADIUS,
+  generateHole,
+  groundAt,
+  inBounds,
+  lieAt,
+  treeShape,
+} from "../games/putty/hole.js";
+import { ITEMS, type ItemId, simulate, swing } from "../games/putty/items.js";
 
-const onFelt = (h: MiniHole, x: number, y: number) =>
-  h.cells.some((c) => inRect(cellRect(c), x, y));
-
-/** A plain straight lane: no features, for physics checks. */
-function lane(cells = 8): MiniHole {
-  const h = generateMiniHole(1, { level: 0 });
-  const path = Array.from({ length: cells }, (_, j) => ({ i: 0, j }));
-  return {
-    ...h,
-    path,
-    cells: path,
-    tee: { x: CELL / 2, y: 0.35 },
-    cup: { x: CELL / 2, y: cells * CELL - 0.5 },
-    walls: [
-      { ax: 0, ay: 0, bx: CELL, by: 0, nx: 0, ny: 1 },
-      { ax: 0, ay: cells * CELL, bx: CELL, by: cells * CELL, nx: 0, ny: -1 },
-      { ax: 0, ay: 0, bx: 0, by: cells * CELL, nx: 1, ny: 0 },
-      { ax: CELL, ay: 0, bx: CELL, by: cells * CELL, nx: -1, ny: 0 },
-    ],
-    terrain: { i0: 0, j0: 0, nx: 1, ny: cells, h: new Array(2 * (cells + 1)).fill(0) },
-    mounds: [],
-    sand: [],
-    water: [],
-    bridges: [],
-    posts: [],
-    ramps: [],
-    windmills: [],
-    gates: [],
-    sweepers: [],
-    sliders: [],
-  };
+/** A wide open, flat, still test field with the pin far away. */
+function field(): GolfHole {
+  const h = generateHole(1, { level: 0 });
+  h.trees = [];
+  h.water = [];
+  h.sand = [];
+  h.wind = { angle: 0, speed: 0 };
+  h.fairwayHalf = 300;
+  h.corridor = 400;
+  h.fairwayFrom = -50;
+  h.line = [
+    { x: 0, y: -100 },
+    { x: 0, y: 2000 },
+  ];
+  h.length = 2100;
+  h.pin = { x: 0, y: 2000 };
+  h.green = { ...h.green, x: 5000, y: 5000, bumps: [], tier: null };
+  return h;
 }
+const UP = Math.PI / 2;
+const total = (h: GolfHole, item: ItemId, more = {}) =>
+  simulate(h, { x: 0, y: 0 }, item, swing(UP, 1, more), { record: false }).stop.y;
 
-const features = (h: MiniHole) =>
-  h.windmills.length +
-  h.gates.length +
-  h.ramps.length +
-  h.sweepers.length +
-  h.sliders.length +
-  h.bridges.length +
-  h.water.length +
-  h.sand.length +
-  h.posts.length +
-  h.mounds.length;
-
-describe("Putty mini golf: generator", () => {
-  const dates = Array.from({ length: 21 }, (_, k) => addDays("2026-12-14", k));
-
-  it("is deterministic for a date", () => {
-    const a = miniHoleForDate("2026-12-17", 3);
-    const b = miniHoleForDate("2026-12-17", 3);
-    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
-    expect(JSON.stringify(miniHoleForDate("2026-12-17", 3, 1))).not.toBe(JSON.stringify(a));
-  });
-
-  it("puts the tee and cup on the felt, clear of hazards, and the cup within reach", () => {
-    for (const date of dates) {
-      const h = miniHoleForDate(date, levelForWeekday(weekday(date)));
-      expect(onFelt(h, h.tee.x, h.tee.y), date).toBe(true);
-      expect(onFelt(h, h.cup.x, h.cup.y), date).toBe(true);
-      expect(h.water.some((w) => inZone(w, h.cup.x, h.cup.y))).toBe(false);
-      expect(h.water.some((w) => inZone(w, h.tee.x, h.tee.y))).toBe(false);
-      expect(h.sand.some((w) => inZone(w, h.cup.x, h.cup.y))).toBe(false);
-      const f = distanceField(h);
-      expect(
-        Number.isFinite(fieldAt(f, h.tee.x, h.tee.y)),
-        `${date}: cup reachable from the tee`,
-      ).toBe(true);
-    }
-  });
-
-  it("gets longer and busier through the week", () => {
-    let mon = 0;
-    let sun = 0;
-    for (let k = 0; k < 40; k++) {
-      const m = generateMiniHole(1000 + k, { level: 0 });
-      const s = generateMiniHole(1000 + k, { level: 6 });
-      mon += m.path.length + features(m);
-      sun += s.path.length + features(s);
-    }
-    expect(sun).toBeGreaterThan(mon * 1.4);
-  });
-
-  it("closes every lane with rails (no gaps for the ball to escape)", () => {
-    for (const date of dates) {
-      const h = miniHoleForDate(date, levelForWeekday(weekday(date)));
-      for (let k = 0; k < 12; k++) {
-        const res = simulateShot(h, h.tee, (k / 12) * Math.PI * 2, speedForPower(1), 0, {
-          record: true,
-        });
-        for (const f of res.frames) expect(onFelt(h, f.x, f.y), `${date} shot ${k}`).toBe(true);
+describe("Putty holes", () => {
+  it("is a par 5 of real golf length, longer as the week goes on", () => {
+    const by = (level: number) =>
+      Array.from({ length: 6 }, (_, k) => generateHole(1000 + k, { level }).length);
+    for (const level of [0, 3, 6])
+      for (const L of by(level)) {
+        expect(L).toBeGreaterThanOrEqual(295);
+        expect(L).toBeLessThanOrEqual(455);
       }
+    const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+    expect(avg(by(6))).toBeGreaterThan(avg(by(0)));
+    expect(generateHole(5, { level: 2 }).par).toBe(5);
+  });
+
+  it("is the same hole for everyone on a date", () => {
+    const a = holeFor("2027-01-07");
+    const b = holeFor("2027-01-07");
+    expect(a).toEqual(b);
+    expect(holeFor("2027-01-08").seed).not.toBe(a.seed);
+  });
+
+  it("has the right ground in the right places", () => {
+    const h = holeFor("2027-01-04");
+    expect(lieAt(h, h.tee.x, h.tee.y)).toBe("tee");
+    expect(lieAt(h, h.pin.x, h.pin.y)).toBe("green");
+    // Way off to the side is out of bounds.
+    expect(lieAt(h, h.tee.x + 500, h.tee.y + 100)).toBe("oob");
+    expect(inBounds(h, h.pin.x, h.pin.y)).toBe(true);
+  });
+
+  it("keeps the pin on gentle ground and the green slopes rollable", () => {
+    for (let k = 0; k < 20; k++) {
+      const h = generateHole(300 + k, { level: k % 7 });
+      const [, gx, gy] = groundAt(h, h.pin.x, h.pin.y);
+      expect(Math.hypot(gx, gy)).toBeLessThan(0.06);
+      expect(h.water.some((w) => Math.hypot(w.x - h.pin.x, w.y - h.pin.y) < 2)).toBe(false);
     }
   });
 
-  it("puts sand and water on the line of play, not in side pockets", () => {
-    for (let k = 0; k < 120; k++) {
-      const h = generateMiniHole(500 + k, { level: k % 7 });
-      for (const z of [...h.sand, ...h.water]) {
-        const cx = (z.x0 + z.x1) / 2;
-        const cy = (z.y0 + z.y1) / 2;
-        // On the lane, or guarding the cup.
-        const onLane = h.path.some((c) => inRect(cellRect(c), cx, cy));
-        const byCup = Math.hypot(cx - h.cup.x, cy - h.cup.y) < 0.7;
-        expect(onLane || byCup, `seed ${500 + k}`).toBe(true);
-      }
-    }
-  });
-
-  it("pitches the felt smoothly, and the cup sits where a ball can stop", () => {
-    let tilted = 0;
-    for (let k = 0; k < 60; k++) {
-      const h = generateMiniHole(900 + k, { level: k % 7 });
-      // Continuous across cell edges.
-      for (const c of h.cells) {
-        const r = cellRect(c);
-        const a = feltAt(h, r.x1 - 1e-6, (r.y0 + r.y1) / 2)[0];
-        const b = feltAt(h, r.x1 + 1e-6, (r.y0 + r.y1) / 2)[0];
-        if (h.cells.some((d) => d.i === c.i + 1 && d.j === c.j))
-          expect(Math.abs(a - b)).toBeLessThan(1e-3);
-      }
-      for (const [dx, dy] of [
-        [0.15, 0],
-        [-0.15, 0],
-        [0, 0.15],
-        [0, -0.15],
-      ]) {
-        const g = feltAt(h, h.cup.x + dx, h.cup.y + dy);
-        expect(Math.hypot(g[1], g[2]), `seed ${900 + k}`).toBeLessThan(0.1);
-      }
-      if (Math.max(...h.terrain.h) - Math.min(...h.terrain.h) > 0.03) tilted++;
-    }
-    expect(tilted).toBeGreaterThan(20);
+  it("gets tighter on Sunday: narrower fairways and smaller greens", () => {
+    const mon = Array.from({ length: 8 }, (_, k) => generateHole(k, { level: 0 }));
+    const sun = Array.from({ length: 8 }, (_, k) => generateHole(k, { level: 6 }));
+    const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+    expect(avg(sun.map((h) => h.fairwayHalf))).toBeLessThan(avg(mon.map((h) => h.fairwayHalf)));
+    expect(avg(sun.map((h) => h.green.rx))).toBeLessThan(avg(mon.map((h) => h.green.rx)));
+    expect(sun.some((h) => h.line.length > 2)).toBe(true);
+    expect(mon.every((h) => h.line.length === 2)).toBe(true);
   });
 });
 
-describe("Putty mini golf: physics", () => {
-  it("rolls about v²/2a on flat felt", () => {
-    const h = lane(14);
-    h.cup = { x: 99, y: 99 };
-    const v = 2.5;
-    const res = simulateShot(h, h.tee, Math.PI / 2, v, 0);
-    expect(res.outcome).toBe("rest");
-    const rolled = res.end.y - h.tee.y;
-    expect(rolled).toBeGreaterThan(((v * v) / (2 * FELT_DECEL)) * 0.95);
-    expect(rolled).toBeLessThan(((v * v) / (2 * FELT_DECEL)) * 1.05);
+describe("Putty items", () => {
+  it("carry and roll about as far as the bag says", () => {
+    const h = field();
+    const near = (v: number, want: number, tol: number) =>
+      expect(Math.abs(v - want)).toBeLessThan(tol);
+    near(total(h, "driver"), 250, 12);
+    near(total(h, "iron"), 158, 8);
+    near(total(h, "softball"), 105, 10);
+    near(total(h, "frisbee"), 115, 8);
+    near(total(h, "bow"), 70, 1);
+    near(total(h, "cornhole"), 12.5, 1.5);
+    near(total(h, "soccer", { loft: 0 }), 70, 6);
+    near(total(h, "soccer", { loft: 1 }), 60, 6);
+    near(total(h, "croquet"), 10, 0.6);
   });
 
-  it("drops a firm, centred putt and lips out a far too fast one", () => {
-    const h = lane(4);
-    const from = { x: h.cup.x, y: h.cup.y - 1 };
-    const just = Math.sqrt(2 * FELT_DECEL * 1) + 0.6; // arrives ~0.8 m/s
-    expect(simulateShot(h, from, Math.PI / 2, just, 0).outcome).toBe("holed");
-    const blast = simulateShot(h, from, Math.PI / 2, 4.5, 0, { record: true });
-    expect(blast.outcome).not.toBe("holed");
-    expect(blast.events.some((e) => e.kind === "lip")).toBe(true);
+  it("lose distance from bad lies (driver and iron) but not the rest", () => {
+    const h = field();
+    // A strip of sand and one of rough for the ball to sit in.
+    h.sand = [{ x: 0, y: 0, rx: 3, ry: 3, rot: 0 }];
+    expect(total(h, "driver")).toBeLessThan(130);
+    expect(total(h, "softball")).toBeGreaterThan(95);
+    h.sand = [];
+    h.tee = { x: 1000, y: -1000 };
+    h.fairwayHalf = 1;
+    h.fairwayFrom = 1000;
+    expect(total(h, "driver")).toBeLessThan(200);
+    // The croquet ball barely moves in the rough.
+    expect(total(h, "croquet")).toBeLessThan(4);
   });
 
-  it("bounces off rails and keeps the ball in the lane", () => {
-    const h = lane(3);
-    h.cup = { x: 99, y: 99 };
-    const res = simulateShot(h, { x: 0.7, y: 1 }, 0.2, 3, 0, { record: true });
-    expect(res.events.some((e) => e.kind === "wall")).toBe(true);
-    for (const f of res.frames) {
-      expect(f.x).toBeGreaterThan(0);
-      expect(f.x).toBeLessThan(CELL);
+  it("an arrow sticks where it lands", () => {
+    const h = field();
+    const r = simulate(h, { x: 0, y: 0 }, "bow", swing(UP, 0.5));
+    const land = r.events.find((e) => e.kind === "land");
+    expect(land).toBeDefined();
+    expect(r.duration - (land?.t ?? 0)).toBeLessThan(0.05);
+    expect(r.pose.stuck).toBe(true);
+  });
+
+  it("a tree knocks things down, and an arrow drops at the trunk", () => {
+    const h = field();
+    h.trees = [{ kind: "tree", x: 0, y: 40, s: 5, v: 0 }];
+    const sh = treeShape(h.trees[0]);
+    for (const it of ["driver", "frisbee", "football", "bow"] as ItemId[]) {
+      const r = simulate(h, { x: 0, y: 0 }, it, swing(UP, it === "driver" ? 0.25 : 0.7), {
+        record: false,
+      });
+      expect(
+        r.events.some((e) => e.kind === "canopy" || e.kind === "trunk" || e.kind === "stick"),
+      ).toBe(true);
+      expect(r.stop.y).toBeLessThan(60);
     }
+    const arrow = simulate(h, { x: 0, y: 0 }, "bow", swing(UP, 0.8), { record: false });
+    expect(Math.hypot(arrow.stop.x, arrow.stop.y - 40)).toBeLessThan(sh.trunk + 0.5);
   });
 
-  it("is a splash in water, and slow in sand", () => {
-    const h = lane(6);
-    h.cup = { x: 99, y: 99 };
-    h.water = [{ x0: 0, y0: 3, x1: CELL, y1: 3.5, r: 0 }];
-    expect(simulateShot(h, h.tee, Math.PI / 2, 3, 0).outcome).toBe("water");
-    const sandy = lane(6);
-    sandy.cup = { x: 99, y: 99 };
-    sandy.sand = [{ x0: 0, y0: 1, x1: CELL, y1: 8, r: 0 }];
-    const flat = simulateShot(lane(6), sandy.tee, Math.PI / 2, 2, 0).end.y;
-    expect(simulateShot(sandy, sandy.tee, Math.PI / 2, 2, 0).end.y).toBeLessThan(flat - 1);
+  it("water costs the item and plays again from the same spot", () => {
+    const h = field();
+    h.water = [{ x: 0, y: 60, rx: 50, ry: 8, rot: 0 }];
+    const r = simulate(h, { x: 0, y: 0 }, "bow", swing(UP, 60 / 70), { record: false });
+    expect(r.outcome).toBe("water");
+    expect(r.end).toEqual({ x: 0, y: 0 });
   });
 
-  it("crosses water safely on a bridge, and splashes beside it", () => {
-    const h = lane(6);
-    h.cup = { x: 99, y: 99 };
-    h.water = [{ x0: 0, y0: 3, x1: CELL, y1: 3.6, r: 0 }];
-    h.bridges = [{ rect: { x0: 0.5, y0: 2.95, x1: 0.9, y1: 3.65 }, dir: 0 }];
-    expect(simulateShot(h, { x: 0.7, y: 0.4 }, Math.PI / 2, 3, 0).outcome).toBe("rest");
-    expect(simulateShot(h, { x: 0.3, y: 0.4 }, Math.PI / 2, 3, 0).outcome).toBe("water");
+  it("finishes inside the ring counts as holed, and the cup takes a slow roll", () => {
+    const h = field();
+    h.pin = { x: 0, y: 7 };
+    // Croquet on fairway: full power rolls about 10 m; 0.7 rolls about 7.
+    const r = simulate(h, { x: 0, y: 0 }, "croquet", swing(UP, 0.7));
+    expect(r.outcome).toBe("holed");
+    h.pin = { x: 0, y: 30 };
+    const far = simulate(h, { x: 0, y: 0 }, "croquet", swing(UP, 0.7));
+    expect(far.outcome).toBe("rest");
+    expect(Math.hypot(far.stop.x - h.pin.x, far.stop.y - h.pin.y)).toBeGreaterThan(HOLE_RADIUS);
   });
 
-  it("breaks a putt downhill on a tilted lane", () => {
-    const h = lane(6);
-    h.cup = { x: 99, y: 99 };
-    // Left edge 5 cm higher than the right.
-    h.terrain.h = h.terrain.h.map((_, i) => (i % 2 === 0 ? 0.05 : 0));
-    const res = simulateShot(h, { x: 0.3, y: 0.4 }, Math.PI / 2, 1.8, 0);
-    expect(res.end.x).toBeGreaterThan(0.45);
+  it("wind pushes a frisbee further than a golf ball's iron", () => {
+    const h = field();
+    h.wind = { angle: 0, speed: 6 };
+    const disc = simulate(h, { x: 0, y: 0 }, "frisbee", swing(UP, 1), { record: false }).stop.x;
+    const iron = simulate(h, { x: 0, y: 0 }, "iron", swing(UP, 1), { record: false }).stop.x;
+    expect(disc).toBeGreaterThan(5);
+    expect(disc / 110).toBeGreaterThan(iron / 150);
   });
 
-  it("rolls back off a hump when too soft, and over it when firm", () => {
-    const h = lane(6);
-    h.cup = { x: 99, y: 99 };
-    h.mounds = [{ x: 0.7, y: 2.5, r: 0.55, h: 0.12 }];
-    const soft = simulateShot(h, { x: 0.7, y: 0.4 }, Math.PI / 2, 1.85, 0);
-    expect(soft.end.y).toBeLessThan(2.5);
-    const firm = simulateShot(h, { x: 0.7, y: 0.4 }, Math.PI / 2, 3.2, 0);
-    expect(firm.end.y).toBeGreaterThan(3);
+  it("a chosen bend comes back to the aim line; a mistimed swing curves away", () => {
+    const h = field();
+    const disc = simulate(
+      h,
+      { x: 0, y: 0 },
+      "frisbee",
+      swing(UP, 1, { curve: 1, bendsBack: true }),
+    );
+    const peak = Math.min(...disc.frames.map((f) => f.x));
+    expect(peak).toBeLessThan(-5);
+    expect(Math.abs(disc.stop.x)).toBeLessThan(8);
+    const slice = simulate(h, { x: 0, y: 0 }, "driver", swing(UP, 1, { curve: 1 }), {
+      record: false,
+    });
+    expect(slice.stop.x).toBeGreaterThan(20);
   });
 
-  it("launches off a ramp over a channel when hit hard enough", () => {
-    const h = lane(6);
-    h.cup = { x: 99, y: 99 };
-    h.ramps = [
-      { rect: { x0: 0, y0: 2 * CELL, x1: CELL, y1: 3 * CELL }, dir: 0, height: 0.28, base: 0 },
-    ];
-    h.water = [{ x0: 0, y0: 3 * CELL, x1: CELL, y1: 3 * CELL + 0.6, r: 0 }];
-    const soft = simulateShot(h, h.tee, Math.PI / 2, 2.4, 0);
-    expect(soft.end.y).toBeLessThan(3 * CELL); // rolls back down the ramp
-    const firm = simulateShot(h, h.tee, Math.PI / 2, 4.6, 0, { record: true });
-    expect(firm.events.some((e) => e.kind === "ramp")).toBe(true);
-    expect(firm.outcome).toBe("rest");
-    expect(firm.end.y).toBeGreaterThan(3 * CELL + 0.6);
-    // On the ramp the ball is on its surface, never inside it.
-    for (const f of firm.frames)
-      if (f.y > 2 * CELL && f.y < 3 * CELL)
-        expect(f.z).toBeGreaterThan(((f.y - 2 * CELL) / CELL) * 0.28 - 1e-6);
+  it("a wobbly football bounces wilder than a tight spiral", () => {
+    const h = field();
+    const spread = (spiral: number) => {
+      const xs = Array.from(
+        { length: 12 },
+        (_, k) =>
+          simulate(h, { x: 0, y: 0 }, "football", swing(UP + k * 0.001, 1, { spiral }), {
+            record: false,
+          }).stop.x,
+      );
+      return Math.max(...xs) - Math.min(...xs);
+    };
+    expect(spread(0)).toBeGreaterThan(spread(1));
   });
 
-  it("lets a ball through a castle gate's arch, and stops it at the wall", () => {
-    const h = lane(6);
-    h.cup = { x: 99, y: 99 };
-    h.gates = [
-      {
-        x: 0.7,
-        y: 3.5,
-        dir: 0,
-        width: CELL,
-        depth: 0.3,
-        height: 0.42,
-        arches: [{ at: 0, w: 0.28 }],
-      },
-    ];
-    h.walls = [...h.walls, ...h.gates.flatMap(gateWalls)];
-    expect(simulateShot(h, { x: 0.7, y: 0.4 }, Math.PI / 2, 3, 0).end.y).toBeGreaterThan(3.7);
-    const blocked = simulateShot(h, { x: 0.25, y: 0.4 }, Math.PI / 2, 3, 0);
-    expect(blocked.end.y).toBeLessThan(3.35);
-  });
-
-  it("is knocked by a sweeper's bar and a slider's block", () => {
-    const h = lane(6);
-    h.cup = { x: 99, y: 99 };
-    // A bar lying across the lane, still: the ball bounces back.
-    h.sweepers = [{ x: 0.7, y: 3, arm: 0.48, speed: 0, phase: 0 }];
-    const res = simulateShot(h, { x: 0.45, y: 0.4 }, Math.PI / 2, 2.5, 0, { record: true });
-    expect(res.events.some((e) => e.kind === "blade")).toBe(true);
-    expect(res.end.y).toBeLessThan(3);
-    // A block parked in the middle: a putt down the middle hits it, one down the side passes.
-    const s = lane(6);
-    s.cup = { x: 99, y: 99 };
-    s.sliders = [
-      { x: 0.7, y: 3, dir: 0, across: 0.2, along: 0.11, travel: 0.42, speed: 0, phase: 0 },
-    ];
-    expect(simulateShot(s, { x: 0.7, y: 0.4 }, Math.PI / 2, 3, 0).end.y).toBeLessThan(3);
-    expect(simulateShot(s, { x: 0.25, y: 0.4 }, Math.PI / 2, 3, 0).end.y).toBeGreaterThan(3.2);
-  });
-
-  it("windmill blades block part of the time", () => {
-    const h = generateMiniHole(7, { level: 4 });
-    const w = h.windmills[0] ?? {
+  it("rolls down the green's slope", () => {
+    const h = field();
+    h.green = {
       x: 0,
       y: 0,
-      dir: 0,
-      width: CELL,
-      depth: 0.55,
-      height: 1.1,
-      gap: 0.3,
-      speed: 1,
-      phase: 0,
+      rx: 20,
+      ry: 20,
+      rot: 0,
+      tiltDir: 0,
+      grade: 0.03,
+      tier: null,
+      bumps: [],
     };
-    let blocked = 0;
-    for (let k = 0; k < 1000; k++) if (windmillBlocked(w, k * 0.01)) blocked++;
-    expect(blocked).toBeGreaterThan(100);
-    expect(blocked).toBeLessThan(400);
+    h.pin = { x: 0, y: 500 };
+    // Putt straight up the screen: the slope falls towards +x and takes it there.
+    const r = simulate(h, { x: 0, y: -6 }, "croquet", swing(UP, 0.3));
+    expect(r.stop.x).toBeGreaterThan(0.3);
+  });
+});
+
+describe("Putty controls", () => {
+  it("swing meter: early hooks left, late slices right, on the line is straight", () => {
+    expect(meterSwing(1, 0).curve).toBe(0);
+    expect(meterSwing(1, 0.1).curve).toBeLessThan(0);
+    expect(meterSwing(1, 0.1).aimOff).toBeGreaterThan(0);
+    expect(meterSwing(1, -0.1).curve).toBeGreaterThan(0);
+    // An overswing makes the same miss worse.
+    expect(Math.abs(meterSwing(1.08, 0.05).curve)).toBeGreaterThan(
+      Math.abs(meterSwing(1, 0.05).curve),
+    );
+  });
+
+  it("softball: timing pulls or pushes, contact height sets the launch", () => {
+    expect(softballSwing(-0.1, 0)?.aimOff).toBeGreaterThan(0);
+    expect(softballSwing(0.1, 0)?.aimOff).toBeLessThan(0);
+    expect(softballSwing(0, 1)?.loft).toBeGreaterThan(0.6);
+    expect(softballSwing(0, -1)?.loft).toBeLessThan(0.4);
+    expect(softballSwing(0, 3)).toBeNull();
+  });
+
+  it("frisbee and soccer: the swipe's curve sets the bend", () => {
+    const arc = (bulge: number) =>
+      Array.from({ length: 11 }, (_, k) => ({
+        x: 200 + Math.sin((k / 10) * Math.PI) * bulge,
+        y: 600 - k * 30,
+        t: k * 16,
+      }));
+    expect(discSwing(arc(0), 700)?.curve).toBe(0);
+    expect(discSwing(arc(60), 700)?.curve).toBeLessThan(0);
+    expect(discSwing(arc(-60), 700)?.curve).toBeGreaterThan(0);
+    // Soccer must go through the ball; low contact lofts it.
+    const ball = { x: 200, y: 560, r: 36 };
+    expect(kickSwing(arc(0), { ...ball, x: 50 }, 700)).toBeNull();
+    const low = kickSwing(
+      arc(0).map((p) => ({ ...p, y: p.y + 20 })),
+      ball,
+      700,
+    );
+    const mid = kickSwing(
+      arc(0).map((p) => ({ ...p, y: p.y })),
+      { ...ball, y: 470 },
+      700,
+    );
+    expect(low).not.toBeNull();
+    expect(mid).not.toBeNull();
+  });
+
+  it("football: letting go on the beat throws a tight spiral", () => {
+    expect(spiralNeedle(0)).toBeCloseTo(0);
+    expect(throwSwing(0, 200, 0, 700)?.spiral).toBe(1);
+    expect(throwSwing(0, 200, 0.8, 700)?.spiral).toBeCloseTo(0.2);
+  });
+
+  it("bow: steady at first, wandering the longer it's held", () => {
+    const amp = (held: number) =>
+      Math.max(...Array.from({ length: 200 }, (_, k) => Math.abs(bowSway(held, k * 0.05))));
+    expect(amp(0.5)).toBeLessThan(0.01);
+    expect(amp(4)).toBeGreaterThan(amp(1.5));
+  });
+
+  it("croquet: the longer the hold, the further back the mallet", () => {
+    expect(malletBack(0)).toBe(0);
+    expect(malletBack(1)).toBeGreaterThan(malletBack(0.5));
+    expect(malletBack(10)).toBe(1);
+  });
+});
+
+describe("Putty days", () => {
+  it("rotates parks through the week with no repeats on consecutive days", () => {
+    let monday = "2027-01-04";
+    let before = null as ReturnType<typeof themeWeekOrder>[number] | null;
+    for (let w = 0; w < 6; w++) {
+      const order = themeWeekOrder(monday, before);
+      expect(order).toHaveLength(7);
+      for (let i = 1; i < 7; i++) expect(order[i]).not.toBe(order[i - 1]);
+      if (before) expect(order[0]).not.toBe(before);
+      before = order[6];
+      monday = addDays(monday, 7);
+    }
+    expect(holeFor("2027-01-06").theme).toBe(dayLook("2027-01-06").theme);
+  });
+
+  it("numbers the days and runs Monday to Sunday difficulty", () => {
+    expect(dayPlan("2026-12-15").number).toBe(1);
+    expect(dayPlan("2026-12-16").number).toBe(2);
+    expect(dayPlan("2027-01-04").level).toBe(0);
+    expect(dayPlan("2027-01-10").level).toBe(6);
+  });
+
+  it("shares the items used, in order", () => {
+    const h = holeFor("2027-01-04");
+    const save = {
+      ...freshRound(h),
+      strokes: 4,
+      holed: true,
+      done: true,
+      log: (["driver", "frisbee", "football", "cornhole"] as ItemId[]).map((item) => ({
+        item,
+        from: h.tee,
+        to: h.tee,
+        outcome: "rest" as const,
+      })),
+    };
+    expect(shareText(12, 5, save)).toBe("Putty #12 · Birdie (4) 🏌️🥏🏈🌽");
+    const wet = { ...save, log: [{ ...save.log[0], outcome: "water" as const }, ...save.log] };
+    expect(shareText(3, 5, { ...wet, strokes: 9, holed: false })).toContain("Picked up (9) 🏌️💦");
+  });
+});
+
+describe("Putty bot", () => {
+  it("estimates more strokes from further away and with less in the bag", () => {
+    const h = holeFor("2027-01-04");
+    const far = estimate(h, h.tee, [...ITEMS]);
+    expect(far).toBeGreaterThan(estimate(h, { x: h.pin.x, y: h.pin.y - 40 }, [...ITEMS]));
+    expect(estimate(h, h.tee, ["cornhole", "croquet"])).toBe(9);
+  });
+
+  it("can finish a Monday hole around par with a person's wobble", () => {
+    const h = holeFor("2027-01-04");
+    const r = playHole(h, 1, 7);
+    expect(r.holed).toBe(true);
+    expect(r.strokes).toBeLessThanOrEqual(6);
+    expect(new Set(r.items).size).toBe(r.items.length);
   });
 });

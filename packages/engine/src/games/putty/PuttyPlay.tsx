@@ -6,21 +6,56 @@ import {
   useRef,
   useState,
 } from "react";
-import { PuttyAudio, buzz } from "./audio.js";
-import type { Vec2 } from "./course.js";
-import type { DiscId } from "./disc.js";
-import { drawPreview } from "./draw3d.js";
-import { type Camera, makeProjector } from "./render.js";
+import { PuttyAudio, type Sfx, buzz } from "./audio.js";
+import { MAX_STROKES } from "./bot.js";
 import {
-  type AnyHole,
-  BOWL_LIMITS,
-  DEFAULT_OPTS,
-  DISC_NAMES,
-  type Gesture,
-  type Kit,
-  type Shot,
-  type ShotOpts,
-} from "./sports.js";
+  METER,
+  type Played,
+  type Pt,
+  TOSS,
+  bagSwing,
+  bowSway,
+  bowSwing,
+  croquetSwing,
+  discSwing,
+  kickSwing,
+  malletBack,
+  malletPower,
+  meterBack,
+  meterDown,
+  meterSwing,
+  pullAim,
+  softballSwing,
+  spiralNeedle,
+  throwSwing,
+  tossHeight,
+} from "./controls.js";
+import {
+  type GolfHole,
+  LIE_NAMES,
+  type Vec2,
+  alongLine,
+  groundZ,
+  lieAt,
+  pointAlong,
+} from "./hole.js";
+import { type ItemPose, drawHole, drawPlan } from "./holeRender.js";
+import {
+  CROQUET_GREEN,
+  DECEL,
+  type EventKind,
+  ITEMS,
+  type ItemId,
+  type Outcome,
+  SPECS,
+  type ShotResult,
+  carryFor,
+  frameAt,
+  reach,
+  simulate,
+  swing,
+} from "./items.js";
+import { type Camera, makeProjector } from "./render.js";
 
 /** Storage that never throws (private mode, sandboxed frames). */
 export const safeStore = {
@@ -38,42 +73,38 @@ export const safeStore = {
       // Not available here: the round just isn't kept.
     }
   },
-  remove(k: string): void {
-    try {
-      localStorage.removeItem(k);
-    } catch {
-      // As above.
-    }
-  },
 };
 
-/** Strokes over par where a course is picked up. */
-export const CAP_OVER = 4;
-/** Pull-back for full power, as a share of the stage height. */
-const FULL_PULL = 0.32;
-const FULL_PULL_BOWL = 0.26;
+export interface ShotLog {
+  item: ItemId;
+  from: Vec2;
+  to: Vec2;
+  outcome: Outcome;
+}
 
-export interface HoleSave {
+/** A round in progress (or finished), as kept between visits. */
+export interface RoundSave {
   strokes: number;
   spot: Vec2;
-  state: unknown;
+  /** Items still in the bag. */
+  bag: ItemId[];
+  log: ShotLog[];
   done: boolean;
   holed: boolean;
 }
 
-export const freshHole = (kit: Kit, hole: AnyHole): HoleSave => {
-  const s = kit.start(hole);
-  return { strokes: 0, spot: s.spot, state: s.state, done: false, holed: false };
-};
+export const freshRound = (h: GolfHole): RoundSave => ({
+  strokes: 0,
+  spot: { ...h.tee },
+  bag: [...ITEMS],
+  log: [],
+  done: false,
+  holed: false,
+});
 
-export function scoreName(
-  strokes: number,
-  par: number,
-  holed: boolean,
-  ace = "Hole in one!",
-): string {
+export function scoreName(strokes: number, par: number, holed: boolean): string {
   if (!holed) return "Picked up";
-  if (strokes === 1) return ace;
+  if (strokes === 1) return "Hole in one!";
   const d = strokes - par;
   if (d <= -3) return "Albatross!";
   if (d === -2) return "Eagle!";
@@ -81,10 +112,72 @@ export function scoreName(
   if (d === 0) return "Par";
   if (d === 1) return "Bogey";
   if (d === 2) return "Double bogey";
+  if (d === 3) return "Triple bogey";
   return `+${d}`;
 }
 
-type Phase = "aim" | "play" | "sink" | "splash" | "done";
+const HINTS: Record<ItemId, string> = {
+  driver: "Tap to swing back · tap for power · tap on the line to strike",
+  iron: "Tap to swing back · tap for power · tap on the line to strike",
+  softball: "Tap to toss · tap again to hit it as it drops · hit low on the ball to loft it",
+  frisbee: "Swipe up to throw · curve the swipe to bend it",
+  football: "Pull back to aim and power · let go when the needle is centred",
+  soccer: "Swipe up through the ball · curve it to bend · strike low to loft",
+  bow: "Pull back to draw · let go before your aim wanders",
+  cornhole: "Swipe up to toss the bag",
+  croquet: "Hold to swing the mallet back · let go to strike · slide to fine-aim",
+};
+
+const LAUNCH_SFX: Record<ItemId, Sfx> = {
+  driver: "strike",
+  iron: "strike",
+  softball: "strike",
+  frisbee: "whoosh",
+  football: "whoosh",
+  soccer: "kick",
+  bow: "twang",
+  cornhole: "whoosh",
+  croquet: "tap",
+};
+const EVENT_SFX: Partial<Record<EventKind, Sfx>> = {
+  canopy: "leaves",
+  trunk: "post",
+  stick: "thunk",
+  land: "land",
+  bounce: "land",
+  sand: "sand",
+  splash: "splash",
+  cup: "cup",
+};
+
+type Phase = "intro" | "aim" | "play" | "done";
+
+interface Ctl {
+  stage: "idle" | "back" | "down" | "up" | "drag";
+  t0: number;
+  t1: number;
+  power: number;
+  pts: Pt[];
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+  /** Bow: when the draw first got strong enough to start the clock. */
+  heldFrom: number;
+}
+
+const idleCtl = (): Ctl => ({
+  stage: "idle",
+  t0: 0,
+  t1: 0,
+  power: 0,
+  pts: [],
+  x0: 0,
+  y0: 0,
+  x: 0,
+  y: 0,
+  heldFrom: 0,
+});
 
 interface Confetti {
   x: number;
@@ -96,33 +189,31 @@ interface Confetti {
   a: number;
 }
 
-interface Drag {
-  x0: number;
-  y0: number;
-  pts: { x: number; y: number }[];
-}
-
 export interface PuttyPlayProps {
-  kit: Kit;
-  hole: AnyHole;
-  par: number;
-  save: HoleSave;
-  onSave: (s: HoleSave) => void;
-  /** Called once the course is finished (holed or picked up) and its moment has played. */
+  hole: GolfHole;
+  save: RoundSave;
+  onSave: (s: RoundSave) => void;
+  /** Called once the hole is over and its moment has played. */
   onFinished?: () => void;
+  /** Fly over the hole first. */
+  intro?: boolean;
 }
 
-const TILTS = [-1, -0.5, 0, 0.5, 1];
+const INTRO_TIME = 5.2;
+const PLAY_RATE = 1.35;
 
-export function PuttyPlay({ kit, hole, par, save, onSave, onFinished }: PuttyPlayProps) {
-  const cap = par + CAP_OVER;
-  const [phase, setPhase] = useState<Phase>(() => (save.done ? "done" : "aim"));
+export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: PuttyPlayProps) {
+  const fresh = save.strokes === 0 && !save.done;
+  const [phase, setPhase] = useState<Phase>(() =>
+    save.done ? "done" : intro && fresh ? "intro" : "aim",
+  );
+  const [item, setItem] = useState<ItemId | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
   const [showMap, setShowMap] = useState(false);
   const [muted, setMuted] = useState(() => safeStore.get("putty:muted") === "1");
-  const [power, setPower] = useState(0);
-  const [spinShown, setSpinShown] = useState(0);
-  const [opts, setOpts] = useState<ShotOpts>(() => ({ ...DEFAULT_OPTS }));
+  const [busy, setBusy] = useState(false);
+  /** The item's control is in use (hides its hint). */
+  const [engaged, setEngaged] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mapRef = useRef<HTMLCanvasElement>(null);
@@ -134,24 +225,33 @@ export function PuttyPlay({ kit, hole, par, save, onSave, onFinished }: PuttyPla
   saveRef.current = save;
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
-  const optsRef = useRef(opts);
-  optsRef.current = opts;
+  const itemRef = useRef(item);
+  itemRef.current = item;
 
+  /** Default aim from a spot: the pin when it's in range, else down the fairway. */
+  const toPin = (p: Vec2) => {
+    const d = Math.hypot(hole.pin.x - p.x, hole.pin.y - p.y);
+    if (d < 250) return Math.atan2(hole.pin.y - p.y, hole.pin.x - p.x);
+    const ahead = pointAlong(hole, Math.min(hole.length, alongLine(hole, p.x, p.y).s + 220)).p;
+    return Math.atan2(ahead.y - p.y, ahead.x - p.x);
+  };
   const live = useRef({
-    holeStart: performance.now() / 1000,
-    cam: { x: 0, y: 0, z: 1, yaw: Math.PI / 2, pitch: kit.cam.pitch } as Camera,
-    yawTarget: Math.PI / 2,
+    start: performance.now() / 1000,
+    cam: { x: 0, y: -7, z: 2, yaw: Math.PI / 2, pitch: 0.06 } as Camera,
+    yawTarget: toPin(save.spot),
     yawNudge: 0,
     camPlaced: false,
-    shot: null as null | { shot: Shot; start: number; played: number; fast: boolean; from: Vec2 },
-    pose: null as unknown,
-    drag: null as Drag | null,
-    gesture: null as Gesture | null,
-    preview: null as ReturnType<Kit["preview"]> | null,
-    sinkStart: 0,
+    shot: null as null | {
+      res: ShotResult;
+      item: ItemId;
+      start: number;
+      played: number;
+      rate: number;
+    },
+    pose: null as ItemPose | null,
+    ctl: idleCtl(),
     confetti: [] as Confetti[],
   });
-  const holeTime = () => performance.now() / 1000 - live.current.holeStart;
 
   useEffect(() => {
     audio.setMuted(muted);
@@ -159,17 +259,13 @@ export function PuttyPlay({ kit, hole, par, save, onSave, onFinished }: PuttyPla
   }, [muted, audio]);
   useEffect(() => () => audio.dispose(), [audio]);
 
-  // Face the target from each new spot; pick a sensible disc for the distance.
+  // Face the pin from each new spot.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: toPin reads the hole
   useEffect(() => {
     const L = live.current;
-    L.yawTarget = kit.facing(hole, save.spot, L.cam.yaw);
+    L.yawTarget = toPin(save.spot);
     L.yawNudge = 0;
-    if (!L.camPlaced) L.cam.yaw = L.yawTarget;
-    if (kit.sport === "disc" && "target" in hole) {
-      const d = Math.hypot(hole.target.x - save.spot.x, hole.target.y - save.spot.y);
-      setOpts((o) => ({ ...o, disc: d > 62 ? "driver" : d > 22 ? "mid" : "putter", tilt: 0 }));
-    }
-  }, [save.spot, hole, kit]);
+  }, [save.spot, hole]);
 
   // Size the canvas to its box.
   useEffect(() => {
@@ -208,27 +304,18 @@ export function PuttyPlay({ kit, hole, par, save, onSave, onFinished }: PuttyPla
       });
   }, []);
 
-  const finish = useCallback(
-    (next: HoleSave, delay: number) => {
-      onSave(next);
-      window.setTimeout(() => {
-        setPhase("done");
-        onFinished?.();
-      }, delay);
-    },
-    [onFinished, onSave],
-  );
-
-  /** After a shot's animation: score it and set up the next one. */
+  /** After a shot has played: score it and set up the next one. */
   const settle = useCallback(
-    (shot: Shot) => {
+    (res: ShotResult, used: ItemId) => {
       const s = saveRef.current;
-      if (shot.outcome === "holed") {
+      const bag = s.bag.filter((b) => b !== used);
+      const log = [...s.log, { item: used, from: s.spot, to: res.stop, outcome: res.outcome }];
+      setItem(null);
+      setBusy(false);
+      if (res.outcome === "holed") {
         const strokes = s.strokes + 1;
-        live.current.sinkStart = performance.now();
-        setPhase(kit.sport === "mini" ? "sink" : "done");
-        setBanner(scoreName(strokes, par, true, kit.ace));
-        const d = strokes - par;
+        const d = strokes - hole.par;
+        setBanner(scoreName(strokes, hole.par, true));
         if (strokes === 1 || d <= -2) {
           audio.play("ace");
           celebrate(true);
@@ -238,41 +325,312 @@ export function PuttyPlay({ kit, hole, par, save, onSave, onFinished }: PuttyPla
           celebrate(false);
           buzz([20, 40, 40]);
         } else buzz(25);
-        finish({ ...s, strokes, state: shot.state, done: true, holed: true }, 1500);
+        const next = { ...s, strokes, bag, log, spot: res.stop, done: true, holed: true };
+        onSave(next);
+        setPhase("done");
+        window.setTimeout(() => onFinished?.(), 1800);
         return;
       }
-      if (shot.outcome === "water") {
-        setPhase("splash");
-        setBanner("Splash! +1 stroke");
+      const penalty = res.outcome === "water" || res.outcome === "oob";
+      const strokes = Math.min(MAX_STROKES, s.strokes + 1 + (penalty ? 1 : 0));
+      const spot = penalty ? s.spot : res.end;
+      if (strokes >= MAX_STROKES || bag.length === 0) {
+        setBanner(bag.length === 0 ? "Out of items" : "Picked up");
+        const next = { ...s, strokes: MAX_STROKES, bag, log, spot, done: true, holed: false };
+        onSave(next);
+        setPhase("done");
+        window.setTimeout(() => onFinished?.(), 1500);
+        return;
+      }
+      onSave({ ...s, strokes, bag, log, spot });
+      if (penalty) {
+        setBanner(res.outcome === "water" ? "Splash! +1 stroke" : "Out of bounds! +1 stroke");
         buzz(60);
-        window.setTimeout(() => {
-          const strokes = Math.min(cap, s.strokes + 1 + shot.penalty);
-          if (strokes >= cap) {
-            setBanner("Picked up");
-            finish({ ...s, strokes, done: true }, 900);
-            return;
-          }
-          onSave({ ...s, strokes });
-          setBanner(null);
-          setPhase("aim");
-        }, 1100);
-        return;
-      }
-      const strokes = s.strokes + 1;
-      if (strokes >= cap) {
-        setBanner("Picked up");
-        finish({ ...s, strokes, spot: shot.end, state: shot.state, done: true }, 1200);
-        return;
-      }
-      onSave({ ...s, strokes, spot: shot.end, state: shot.state });
-      if (shot.banner) {
-        setBanner(shot.banner);
-        window.setTimeout(() => setBanner((b) => (b === shot.banner ? null : b)), 1500);
+        window.setTimeout(() => setBanner(null), 1800);
       } else setBanner(null);
       setPhase("aim");
     },
-    [audio, cap, celebrate, finish, kit, onSave, par],
+    [audio, celebrate, hole.par, onFinished, onSave],
   );
+
+  const shoot = (used: ItemId, p: Played) => {
+    const L = live.current;
+    const S = saveRef.current;
+    const aim = L.yawTarget + L.yawNudge + p.aimOff;
+    const sw = swing(aim, p.power, {
+      curve: p.curve,
+      loft: p.loft,
+      spiral: p.spiral,
+      bendsBack: p.bendsBack,
+    });
+    const res = simulate(hole, S.spot, used, sw);
+    audio.play(LAUNCH_SFX[used], Math.min(1, p.power));
+    buzz(12);
+    L.ctl = idleCtl();
+    setEngaged(false);
+    L.shot = {
+      res,
+      item: used,
+      start: performance.now(),
+      played: 0,
+      rate: used === "croquet" ? 1 : PLAY_RATE,
+    };
+    setBanner(null);
+    setBusy(true);
+    setPhase("play");
+  };
+
+  // ── drawing ─────────────────────────────────────────────────────────────
+
+  /** Where the selected item would come down if played now, roughly. */
+  const aimRing = (): { to: Vec2; r: number; strong: boolean } | null => {
+    const it = itemRef.current;
+    if (!it || phaseRef.current !== "aim") return null;
+    const L = live.current;
+    const S = saveRef.current;
+    const c = L.ctl;
+    const lie = lieAt(hole, S.spot.x, S.spot.y);
+    const { h } = size.current;
+    let power = 1;
+    let off = 0;
+    let strong = false;
+    const now = performance.now() / 1000;
+    if (it === "driver" || it === "iron") {
+      if (c.stage === "back") power = meterBack(now - c.t0);
+      else if (c.stage === "down") power = c.power;
+      strong = c.stage !== "idle";
+    } else if ((it === "football" || it === "bow") && c.stage === "drag") {
+      const p = pullAim(c.x - c.x0, c.y - c.y0, h);
+      if (!p) return null;
+      power = p.power;
+      off = p.aimOff;
+      if (it === "bow" && c.heldFrom) off += bowSway(now - c.heldFrom, now);
+      strong = true;
+    } else if (it === "croquet") return null;
+    const d = carryFor(it, lie, { power, loft: it === "soccer" ? 1 : 0.5, spiral: 1 });
+    const a = L.yawTarget + L.yawNudge + off;
+    return {
+      to: { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d },
+      r: Math.max(1.2, d * 0.035),
+      strong,
+    };
+  };
+
+  /** Croquet's line along the ground, as long as the putt would roll on the flat. */
+  const guide = () => {
+    if (itemRef.current !== "croquet" || phaseRef.current !== "aim") return null;
+    const L = live.current;
+    const S = saveRef.current;
+    const c = L.ctl;
+    const lie = lieAt(hole, S.spot.x, S.spot.y);
+    const back = c.stage === "drag" ? malletBack(performance.now() / 1000 - c.t0) : 0;
+    const p = c.stage === "drag" ? croquetSwing(back, c.x - c.x0, size.current.w) : null;
+    const roll = (CROQUET_GREEN * DECEL.green) / DECEL[lie];
+    return {
+      from: S.spot,
+      angle: L.yawTarget + L.yawNudge + (p?.aimOff ?? 0),
+      length: Math.max(1.5, roll * (p ? malletPower(back) : 0.25)),
+    };
+  };
+
+  /** The selected item's own little game, drawn over the bottom of the view. */
+  const drawControl = (ctx: CanvasRenderingContext2D, w: number, h: number, now: number) => {
+    const it = itemRef.current;
+    if (!it || phaseRef.current !== "aim") return;
+    const c = live.current.ctl;
+    ctx.save();
+    const spec = SPECS[it];
+    if (spec.control === "meter") {
+      // Bar: the strike line near the left, full power near the right.
+      const x0 = w * 0.08;
+      const x1 = w * 0.92;
+      const y = h - 46;
+      const zero = x0 + (x1 - x0) * 0.16;
+      const X = (m: number) => zero + (m / METER.over) * (x1 - zero) * 0.97;
+      ctx.fillStyle = "rgba(15,23,42,0.55)";
+      ctx.beginPath();
+      ctx.roundRect(x0 - 6, y - 14, x1 - x0 + 12, 28, 14);
+      ctx.fill();
+      const g = ctx.createLinearGradient(zero, 0, X(1), 0);
+      g.addColorStop(0, "#22c55e");
+      g.addColorStop(0.7, "#facc15");
+      g.addColorStop(1, "#ef4444");
+      ctx.fillStyle = g;
+      ctx.fillRect(zero, y - 6, X(1) - zero, 12);
+      ctx.fillStyle = "#dc2626";
+      ctx.fillRect(X(1), y - 6, X(METER.over) - X(1), 12);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(zero - 1.5, y - 12, 3, 24);
+      ctx.fillStyle = "rgba(255,255,255,0.35)";
+      ctx.fillRect(X(-METER.sweet), y - 9, X(METER.sweet) - X(-METER.sweet), 18);
+      let m = 0;
+      if (c.stage === "back") m = meterBack(now - c.t0);
+      else if (c.stage === "down") {
+        m = meterDown(c.power, now - c.t1);
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(X(c.power) - 1, y - 12, 2, 24);
+      }
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "#fff";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(X(m), y + 13);
+      ctx.lineTo(X(m) - 6, y + 22);
+      ctx.lineTo(X(m) + 6, y + 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillRect(X(m) - 1.5, y - 12, 3, 24);
+    } else if (spec.control === "toss") {
+      const bx = w * 0.5;
+      const top = h * 0.3;
+      const hand = h - 60;
+      const r = 24;
+      if (c.stage === "up") {
+        const s = now - c.t0;
+        const by = hand - (hand - top) * tossHeight(s);
+        // The best place to hit it.
+        const ideal = hand - (hand - top) * tossHeight(TOSS.ideal * TOSS.time);
+        ctx.strokeStyle = "rgba(255,255,255,0.5)";
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(bx - 70, ideal);
+        ctx.lineTo(bx + 70, ideal);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#e6f24a";
+        ctx.beginPath();
+        ctx.arc(bx, by, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#ef4444";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(bx - r * 0.9, by, r * 0.7, -0.9, 0.9);
+        ctx.arc(bx + r * 0.9, by, r * 0.7, Math.PI - 0.9, Math.PI + 0.9);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "#e6f24a";
+        ctx.beginPath();
+        ctx.arc(bx, hand, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (spec.control === "kick") {
+      const b = kickBall();
+      ctx.fillStyle = "#fff";
+      ctx.strokeStyle = "#111827";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#111827";
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
+        ctx.beginPath();
+        ctx.arc(
+          b.x + Math.cos(a) * b.r * 0.62,
+          b.y + Math.sin(a) * b.r * 0.62,
+          b.r * 0.16,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (spec.control === "throw" && c.stage === "drag") {
+      const n = spiralNeedle(now - c.t0);
+      const cx = w / 2;
+      const cy = h - 40;
+      ctx.fillStyle = "rgba(15,23,42,0.55)";
+      ctx.beginPath();
+      ctx.roundRect(cx - 110, cy - 16, 220, 32, 16);
+      ctx.fill();
+      ctx.fillStyle = "rgba(34,197,94,0.85)";
+      ctx.fillRect(cx - 14, cy - 8, 28, 16);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(cx + n * 96 - 2, cy - 12, 4, 24);
+      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Spiral", cx, cy - 20);
+    } else if (spec.control === "bow" && c.stage === "drag" && c.heldFrom) {
+      const held = now - c.heldFrom;
+      const cx = w / 2;
+      const cy = h - 40;
+      const left = Math.max(0, 1 - held / 1.1);
+      ctx.fillStyle = "rgba(15,23,42,0.55)";
+      ctx.beginPath();
+      ctx.roundRect(cx - 80, cy - 10, 160, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = left > 0 ? "#22c55e" : "#ef4444";
+      ctx.fillRect(cx - 74, cy - 5, 148 * Math.max(0.03, left), 10);
+      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fff";
+      ctx.fillText(left > 0 ? "Steady" : "Wobbling", cx, cy - 14);
+    } else if (spec.control === "pendulum") {
+      const back = c.stage === "drag" ? malletBack(now - c.t0) : 0;
+      const px = w - 70;
+      const py = h - 170;
+      const a = back * 1.25;
+      const L = 110;
+      const hx = px - Math.sin(a) * L;
+      const hy = py + Math.cos(a) * L;
+      ctx.strokeStyle = "#7a5230";
+      ctx.lineWidth = 5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(a);
+      ctx.fillStyle = "#b45309";
+      ctx.fillRect(-20, -9, 40, 18);
+      ctx.restore();
+      if (c.stage === "drag") {
+        ctx.font = "800 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#fff";
+        ctx.fillText(`${Math.round(malletPower(back) * 100)}%`, px, py - 12);
+      }
+    }
+    // Swipes leave a trail.
+    if (
+      (spec.control === "disc" || spec.control === "swipe" || spec.control === "kick") &&
+      c.pts.length > 1
+    ) {
+      ctx.strokeStyle = "rgba(255,255,255,0.8)";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      c.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.stroke();
+    }
+    if ((spec.control === "throw" || spec.control === "bow") && c.stage === "drag") {
+      ctx.strokeStyle = "rgba(255,255,255,0.75)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(c.x0, c.y0);
+      ctx.lineTo(c.x, c.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.beginPath();
+      ctx.arc(c.x0, c.y0, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  const kickBall = () => {
+    const { w, h } = size.current;
+    return { x: w / 2, y: h - 80, r: 36 };
+  };
 
   // The render loop.
   // biome-ignore lint/correctness/useExhaustiveDependencies: refs carry the live state
@@ -285,113 +643,180 @@ export function PuttyPlay({ kit, hole, par, save, onSave, onFinished }: PuttyPla
       if (!cv || !ctx) return;
       const L = live.current;
       const { w, h, dpr } = size.current;
-      const now = performance.now() / 1000;
-      const t = holeTime();
+      const nowS = performance.now() / 1000;
       const S = saveRef.current;
+      const ph = phaseRef.current;
+      const it = itemRef.current;
 
+      // Mini-game timeouts.
+      const c = L.ctl;
+      if (ph === "aim" && it) {
+        if (SPECS[it].control === "meter") {
+          if (c.stage === "back" && meterBack(nowS - c.t0) >= METER.over) {
+            c.power = METER.over;
+            c.stage = "down";
+            c.t1 = nowS;
+          } else if (c.stage === "down" && meterDown(c.power, nowS - c.t1) <= METER.end)
+            shoot(it, meterSwing(c.power, METER.end));
+        }
+        if (SPECS[it].control === "toss" && c.stage === "up" && nowS - c.t0 > TOSS.time * 1.15) {
+          L.ctl = idleCtl();
+          setEngaged(false);
+          setBanner("Too late · toss again");
+          window.setTimeout(() => setBanner(null), 1100);
+        }
+      }
+
+      let pose: ItemPose | null = null;
       if (L.shot) {
-        const { shot, start } = L.shot;
-        const el = (performance.now() - start) / 1000;
-        while (L.shot.played < shot.events.length && shot.events[L.shot.played].t <= el) {
-          const ev = shot.events[L.shot.played];
-          const sfx = kit.sfx[ev.kind];
-          if (sfx) audio.play(sfx, Math.min(1, ev.speed / 3));
-          if (
-            ev.kind === "wall" ||
-            ev.kind === "post" ||
-            ev.kind === "blade" ||
-            ev.kind === "blocker" ||
-            ev.kind === "board"
-          )
-            buzz(Math.round(8 + ev.speed * 6));
-          if (ev.kind === "pin" && ev.speed > 1) buzz(18);
+        const { res, start, rate } = L.shot;
+        const el = ((performance.now() - start) / 1000) * rate;
+        while (L.shot.played < res.events.length && res.events[L.shot.played].t <= el) {
+          const ev = res.events[L.shot.played];
+          const sfx = EVENT_SFX[ev.kind];
+          if (sfx) audio.play(sfx, Math.min(1, ev.speed / 12));
+          if (ev.kind === "trunk" || ev.kind === "stick") buzz(14);
           L.shot.played++;
         }
-        L.pose = shot.at(Math.min(el, shot.duration));
-        const hold = kit.sport === "bowling" ? 0.8 : 0;
-        if (el >= shot.duration + hold) {
+        const f = frameAt(res, Math.min(el, res.duration));
+        const f0 = frameAt(res, Math.max(0, Math.min(el, res.duration) - 0.05));
+        const dist = Math.hypot(f.x - f0.x, f.y - f0.y);
+        pose = {
+          item: L.shot.item,
+          x: f.x,
+          y: f.y,
+          z: f.z,
+          h: f.h,
+          pitch: Math.atan2(f.z - f0.z, Math.max(1e-3, dist)),
+          spin: el * 6,
+          stuck: res.pose.stuck && el >= res.duration,
+        };
+        if (el >= res.duration + 0.5) {
+          const used = L.shot.item;
           L.shot = null;
-          settle(shot);
+          settle(res, used);
         }
-      } else if (phaseRef.current === "aim" || !L.pose) {
-        L.pose = kit.restPose(hole, S.spot, S.state, optsRef.current);
+      } else if (it && it !== "soccer" && it !== "softball") {
+        pose = {
+          item: it,
+          x: S.spot.x,
+          y: S.spot.y,
+          z: groundZ(hole, S.spot.x, S.spot.y) + (it === "driver" ? 0.04 : 0),
+          h: L.yawTarget + L.yawNudge,
+          pitch: 0,
+          spin: 0,
+          stuck: false,
+        };
+      } else if (S.done && S.log.length) {
+        const last = S.log[S.log.length - 1];
+        pose = {
+          item: last.item,
+          x: last.to.x,
+          y: last.to.y,
+          z: groundZ(hole, last.to.x, last.to.y),
+          h: 0,
+          pitch: 0,
+          spin: 0,
+          stuck: last.item === "bow",
+        };
       }
+      L.pose = pose;
 
-      // Camera: behind the focus, easing towards its heading.
-      if (!L.shot && phaseRef.current === "aim") {
-        let d = L.yawTarget + L.yawNudge - L.cam.yaw;
-        d = Math.atan2(Math.sin(d), Math.cos(d));
-        L.cam.yaw += d * 0.08;
+      // Camera.
+      const cam = L.cam;
+      if (ph === "intro") {
+        const u = Math.min(1, (nowS - L.start) / INTRO_TIME);
+        const e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+        const s = -30 + (hole.length - 20) * e;
+        const { p, a } = pointAlong(hole, Math.max(0, s));
+        const ahead = pointAlong(hole, Math.min(hole.length, Math.max(0, s) + 40)).p;
+        cam.x = p.x - Math.cos(a) * 25 * (1 - e);
+        cam.y = p.y - Math.sin(a) * 25 * (1 - e);
+        cam.z = 38 - 18 * e;
+        cam.yaw = Math.atan2(ahead.y - cam.y, ahead.x - cam.x) || a;
+        cam.pitch = 0.42 + 0.25 * e;
+        if (u >= 1 && nowS - L.start > INTRO_TIME + 0.6) {
+          L.camPlaced = false;
+          setPhase("aim");
+        }
+      } else if (pose && L.shot) {
+        // Chase the item.
+        const close = pose.item === "croquet" || pose.item === "cornhole";
+        const back = close ? 4 : 11;
+        const up = close ? 1.4 : 3;
+        const gz = groundZ(hole, pose.x, pose.y);
+        let dy = pose.h - cam.yaw;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        cam.yaw += dy * 0.06;
+        const tx = pose.x - Math.cos(cam.yaw) * back;
+        const ty = pose.y - Math.sin(cam.yaw) * back;
+        const tz = Math.max(gz + up, pose.z * 0.75 + up);
+        cam.x += (tx - cam.x) * 0.1;
+        cam.y += (ty - cam.y) * 0.1;
+        cam.z += (tz - cam.z) * 0.1;
+        const want = Math.atan2(
+          cam.z - pose.z,
+          Math.max(2, Math.hypot(pose.x - cam.x, pose.y - cam.y)),
+        );
+        cam.pitch += (Math.max(-0.1, Math.min(0.5, want)) - cam.pitch) * 0.1;
+      } else {
+        // Behind the spot and above it, looking down the shot.
+        const close = it === "croquet" || it === "cornhole";
+        const pinD = Math.hypot(hole.pin.x - S.spot.x, hole.pin.y - S.spot.y);
+        const near = close || pinD < 30;
+        const back = near ? 3.4 : 9;
+        const up = near ? 1.6 : 4.2;
+        const yaw = L.yawTarget + L.yawNudge;
+        let dy = yaw - cam.yaw;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        const k = L.camPlaced ? 0.1 : 1;
+        cam.yaw += dy * (L.camPlaced ? 0.12 : 1);
+        const gz = groundZ(hole, S.spot.x, S.spot.y);
+        cam.x += (S.spot.x - Math.cos(cam.yaw) * back - cam.x) * k;
+        cam.y += (S.spot.y - Math.sin(cam.yaw) * back - cam.y) * k;
+        cam.z += (gz + up - cam.z) * k;
+        // Look at a point down the shot: the pin if it's close, else well ahead.
+        const look = Math.min(pinD, near ? 14 : 110) + back;
+        const want = Math.atan2(up, look);
+        cam.pitch += (want - cam.pitch) * k;
+        L.camPlaced = true;
       }
-      const f = kit.focus(hole, L.pose);
-      const cx = f.x - Math.cos(L.cam.yaw) * kit.cam.back;
-      const cy = f.y - Math.sin(L.cam.yaw) * kit.cam.back;
-      const follow = L.camPlaced ? (L.shot ? 0.1 : 0.12) : 1;
-      L.cam.x += (cx - L.cam.x) * follow;
-      L.cam.y += (cy - L.cam.y) * follow;
-      L.cam.z += (kit.cam.height + f.z - L.cam.z) * (L.camPlaced ? 0.1 : 1);
-      L.camPlaced = true;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const P = makeProjector(L.cam, { w, h, focal: h * kit.cam.focal, cx: w / 2, cy: h * 0.5 });
-      let sinking = 0;
-      if (
-        kit.sport === "mini" &&
-        S.holed &&
-        (phaseRef.current === "sink" || phaseRef.current === "done")
-      )
-        sinking =
-          phaseRef.current === "done" ? 1 : Math.min(1, (performance.now() - L.sinkStart) / 450);
-      kit.draw(ctx, hole, P, { t, now, pose: L.pose, spot: S.spot, sinking });
-      if (L.preview && phaseRef.current === "aim")
-        drawPreview(ctx, P, L.preview, (L.gesture?.power ?? 0) > 0.85);
-
-      // The finger's path while dragging.
-      if (L.drag && phaseRef.current === "aim") {
-        const { x0, y0, pts } = L.drag;
-        ctx.save();
-        ctx.strokeStyle = "rgba(255,255,255,0.75)";
-        ctx.lineWidth = 3;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
-        if (kit.sport !== "bowling") ctx.setLineDash([6, 6]);
-        ctx.beginPath();
-        ctx.moveTo(x0, y0);
-        if (kit.sport === "bowling") for (const p of pts) ctx.lineTo(p.x, p.y);
-        else if (pts.length) ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.fillStyle = "rgba(255,255,255,0.9)";
-        ctx.beginPath();
-        ctx.arc(x0, y0, 6, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
+      const P = makeProjector(cam, { w, h, focal: h * 1.05, cx: w / 2, cy: h * 0.44 });
+      drawHole(ctx, hole, P, {
+        now: nowS,
+        obj: pose,
+        spot: S.spot,
+        aim: aimRing(),
+        guide: guide(),
+        trail: S.log.map((l) => l.from),
+      });
+      drawControl(ctx, w, h, nowS);
 
       if (L.confetti.length) {
         const dt = 1 / 60;
-        for (const c of L.confetti) {
-          c.vy += 900 * dt;
-          c.vx *= 0.99;
-          c.x += c.vx * dt;
-          c.y += c.vy * dt;
-          c.a += 0.2;
+        for (const cf of L.confetti) {
+          cf.vy += 900 * dt;
+          cf.vx *= 0.99;
+          cf.x += cf.vx * dt;
+          cf.y += cf.vy * dt;
+          cf.a += 0.2;
           ctx.save();
-          ctx.translate(c.x, c.y);
-          ctx.rotate(c.a);
-          ctx.fillStyle = c.c;
-          ctx.fillRect(-c.r, -c.r / 2, c.r * 2, c.r);
+          ctx.translate(cf.x, cf.y);
+          ctx.rotate(cf.a);
+          ctx.fillStyle = cf.c;
+          ctx.fillRect(-cf.r, -cf.r / 2, cf.r * 2, cf.r);
           ctx.restore();
         }
-        L.confetti = L.confetti.filter((c) => c.y < h + 20);
+        L.confetti = L.confetti.filter((cf) => cf.y < h + 20);
       }
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [hole, kit, settle]);
+  }, [hole, settle]);
 
-  // Overview map, live while open.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: holeTime reads a ref
+  // Map, live while open.
   useEffect(() => {
     if (!showMap) return;
     let raf = 0;
@@ -408,121 +833,164 @@ export function PuttyPlay({ kit, hole, par, save, onSave, onFinished }: PuttyPla
         cv.height = Math.round(h * dpr);
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      kit.plan(ctx, hole, w, h, live.current.pose, holeTime());
+      const S = saveRef.current;
+      const L = live.current;
+      const a = L.yawTarget + L.yawNudge;
+      const it = itemRef.current;
+      const lie = lieAt(hole, S.spot.x, S.spot.y);
+      const d = it ? reach(it, lie) : 0;
+      drawPlan(ctx, hole, w, h, {
+        ball: L.pose ? { x: L.pose.x, y: L.pose.y } : S.spot,
+        trail: S.log.map((l) => l.from),
+        aim:
+          it && !L.shot ? { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d } : null,
+      });
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [showMap, hole, kit]);
+  }, [showMap, hole]);
 
   // ── input ───────────────────────────────────────────────────────────────
 
-  /** Mini golf, cornhole and disc golf: pull back, the shot goes the other way. */
-  const pullGesture = (d: Drag): Gesture | null => {
-    const last = d.pts[d.pts.length - 1] ?? { x: d.x0, y: d.y0 };
-    const dx = last.x - d.x0;
-    const dy = last.y - d.y0;
-    const pull = Math.hypot(dx, dy);
-    if (pull < 10 || dy < -pull * 0.2) return null;
-    const angle = live.current.cam.yaw + Math.atan2(dx * 0.55, dy);
-    const power = Math.min(1, pull / (size.current.h * FULL_PULL)) ** 1.15;
-    return { angle, power, aim: 0, spin: 0 };
+  const local = (e: RPointerEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() };
   };
-
-  /**
-   * Bowling: pull back for power, then swipe up. The swipe's direction aims
-   * the ball; its curve sets the spin (a "C"-shaped swipe, bulging left,
-   * spins the ball to hook right).
-   */
-  const bowlGesture = (d: Drag): Gesture | null => {
-    if (!d.pts.length) return null;
-    let low = 0;
-    for (let i = 1; i < d.pts.length; i++) if (d.pts[i].y > d.pts[low].y) low = i;
-    const bottom = d.pts[low];
-    const pull = bottom.y - d.y0;
-    if (pull < 12) return null;
-    const power = Math.min(1, pull / (size.current.h * FULL_PULL_BOWL)) ** 1.1;
-    const up = d.pts.slice(low);
-    const end = up[up.length - 1];
-    const cx = end.x - bottom.x;
-    const cy = end.y - bottom.y;
-    const chord = Math.hypot(cx, cy);
-    let aim: number;
-    let spin = 0;
-    if (chord > 24 && cy < 0) {
-      aim = Math.atan2(cx, -cy) * 0.3;
-      const ux = cx / chord;
-      const uy = cy / chord;
-      let bulge = 0;
-      for (const p of up) {
-        const c = ux * (p.y - bottom.y) - uy * (p.x - bottom.x);
-        if (Math.abs(c) > Math.abs(bulge)) bulge = c;
-      }
-      spin = Math.max(-1, Math.min(1, (-bulge / chord) * 3.2));
-      if (Math.abs(spin) < 0.08) spin = 0;
-    } else aim = Math.atan2(-(bottom.x - d.x0), pull) * 0.3;
-    aim = Math.max(-BOWL_LIMITS.maxAngle, Math.min(BOWL_LIMITS.maxAngle, aim));
-    return { angle: Math.PI / 2, power, aim, spin };
-  };
-
-  const gestureOf = (d: Drag) => (kit.sport === "bowling" ? bowlGesture(d) : pullGesture(d));
 
   const onDown = (e: RPointerEvent<HTMLCanvasElement>) => {
     audio.unlock();
-    if (phase !== "aim") {
-      const s = live.current.shot;
-      if (s && !s.fast) {
-        s.fast = true;
-        s.start -=
-          Math.max(0, s.shot.duration - ((performance.now() - s.start) / 1000 + 0.25)) * 1000;
+    const L = live.current;
+    if (phase === "intro") {
+      L.start = performance.now() / 1000 - INTRO_TIME - 1;
+      return;
+    }
+    if (phase === "play") {
+      // Hurry the shot along.
+      const s = L.shot;
+      if (s) s.rate = Math.max(s.rate, 4);
+      return;
+    }
+    if (phase !== "aim" || !item) return;
+    setEngaged(true);
+    const p = local(e);
+    const now = p.t / 1000;
+    const c = L.ctl;
+    const ctl = SPECS[item].control;
+    if (ctl === "meter") {
+      if (c.stage === "idle") {
+        c.stage = "back";
+        c.t0 = now;
+        audio.play("tap", 0.2);
+      } else if (c.stage === "back") {
+        c.power = meterBack(now - c.t0);
+        c.stage = "down";
+        c.t1 = now;
+      } else if (c.stage === "down")
+        shoot(item, meterSwing(c.power, meterDown(c.power, now - c.t1)));
+      return;
+    }
+    if (ctl === "toss") {
+      if (c.stage === "idle") {
+        c.stage = "up";
+        c.t0 = now;
+        audio.play("whoosh", 0.2);
+        return;
+      }
+      if (c.stage === "up") {
+        const { h } = size.current;
+        const s = now - c.t0;
+        const top = h * 0.3;
+        const hand = h - 60;
+        const by = hand - (hand - top) * tossHeight(s);
+        const res = softballSwing(s - TOSS.ideal * TOSS.time, (p.y - by) / 24);
+        if (!res) {
+          L.ctl = idleCtl();
+          setEngaged(false);
+          setBanner("Swing and a miss · toss again");
+          window.setTimeout(() => setBanner(null), 1100);
+          return;
+        }
+        shoot(item, res);
       }
       return;
     }
-    const r = e.currentTarget.getBoundingClientRect();
-    live.current.drag = { x0: e.clientX - r.left, y0: e.clientY - r.top, pts: [] };
+    L.ctl = { ...idleCtl(), stage: "drag", t0: now, x0: p.x, y0: p.y, x: p.x, y: p.y, pts: [p] };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const onMove = (e: RPointerEvent<HTMLCanvasElement>) => {
     const L = live.current;
-    if (!L.drag) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    L.drag.pts.push({ x: e.clientX - r.left, y: e.clientY - r.top });
-    const g = gestureOf(L.drag);
-    L.gesture = g;
-    const S = saveRef.current;
-    L.preview = g ? kit.preview(hole, S.spot, S.state, g, optsRef.current) : null;
-    setPower(g?.power ?? 0);
-    setSpinShown(g?.spin ?? 0);
+    const c = L.ctl;
+    if (c.stage !== "drag" || !item) return;
+    const p = local(e);
+    c.x = p.x;
+    c.y = p.y;
+    c.pts.push(p);
+    if (item === "bow" && !c.heldFrom) {
+      const pa = pullAim(c.x - c.x0, c.y - c.y0, size.current.h);
+      if (pa && pa.power > 0.3) c.heldFrom = p.t / 1000;
+    }
   };
 
-  const clearDrag = () => {
+  const onUp = (e: RPointerEvent<HTMLCanvasElement>) => {
     const L = live.current;
-    L.drag = null;
-    L.gesture = null;
-    L.preview = null;
-    setPower(0);
-    setSpinShown(0);
+    const c = L.ctl;
+    if (c.stage !== "drag" || !item || phase !== "aim") return;
+    const p = local(e);
+    c.pts.push(p);
+    const now = p.t / 1000;
+    const { w, h } = size.current;
+    const dx = p.x - c.x0;
+    const dy = p.y - c.y0;
+    let res: Played | null = null;
+    let miss = "";
+    switch (SPECS[item].control) {
+      case "disc":
+        res = discSwing(c.pts, h);
+        miss = "Swipe up to throw";
+        break;
+      case "swipe":
+        res = bagSwing(c.pts, h);
+        miss = "Swipe up to toss";
+        break;
+      case "kick":
+        res = kickSwing(c.pts, kickBall(), h);
+        miss = "Swipe up through the ball";
+        break;
+      case "throw":
+        res = throwSwing(dx, dy, spiralNeedle(now - c.t0), h);
+        miss = "Pull back, then let go";
+        break;
+      case "bow":
+        res = bowSwing(dx, dy, c.heldFrom ? bowSway(now - c.heldFrom, now) : 0, h);
+        miss = "Pull back to draw";
+        break;
+      case "pendulum":
+        res = croquetSwing(malletBack(now - c.t0), dx, w);
+        miss = "Hold longer to swing back";
+        break;
+      default:
+        break;
+    }
+    L.ctl = idleCtl();
+    setEngaged(false);
+    if (!res) {
+      setBanner(miss);
+      window.setTimeout(() => setBanner((b) => (b === miss ? null : b)), 1200);
+      return;
+    }
+    shoot(item, res);
   };
 
-  const onUp = () => {
-    const d = live.current.drag;
-    const g = d ? gestureOf(d) : null;
-    clearDrag();
-    if (!g || phase !== "aim") return;
-    const S = saveRef.current;
-    const t0 = holeTime();
-    const shot = kit.shoot(hole, S.spot, S.state, g, optsRef.current, t0);
-    audio.play(kit.sport === "mini" ? "tap" : "whoosh", g.power);
-    buzz(12);
-    live.current.shot = { shot, start: performance.now(), played: 0, fast: false, from: S.spot };
-    setBanner(null);
-    setPhase("play");
+  const cancel = () => {
+    live.current.ctl = idleCtl();
+    setEngaged(false);
   };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowLeft") live.current.yawNudge += 0.12;
-      else if (e.key === "ArrowRight") live.current.yawNudge -= 0.12;
+      if (e.key === "ArrowLeft") live.current.yawNudge += 0.03;
+      else if (e.key === "ArrowRight") live.current.yawNudge -= 0.03;
       else if (e.key === "m" || e.key === "M") setShowMap((v) => !v);
       else return;
       e.preventDefault();
@@ -538,232 +1006,184 @@ export function PuttyPlay({ kit, hole, par, save, onSave, onFinished }: PuttyPla
     return () => audio.stopAmbient();
   }, [ambient, audio, hole.weather]);
 
-  const aiming = phase === "aim";
-  const spinLabel =
-    spinShown > 0.08
-      ? `Hook right ${Math.round(spinShown * 100)}%`
-      : spinShown < -0.08
-        ? `Hook left ${Math.round(-spinShown * 100)}%`
-        : "Straight";
+  // Holding a turn button keeps turning.
+  const turning = useRef(0);
+  const turn = (dir: number) => {
+    window.clearInterval(turning.current);
+    if (!dir) return;
+    live.current.yawNudge += dir * 0.02;
+    turning.current = window.setInterval(() => {
+      live.current.yawNudge += dir * 0.012;
+    }, 40);
+  };
+  useEffect(() => () => window.clearInterval(turning.current), []);
+
+  const lie = lieAt(hole, save.spot.x, save.spot.y);
+  const pinDist = Math.hypot(hole.pin.x - save.spot.x, hole.pin.y - save.spot.y);
+  const aiming = phase === "aim" && !save.done;
+  const pick = (id: ItemId) => {
+    if (!aiming || live.current.ctl.stage !== "idle") return;
+    audio.unlock();
+    setItem((cur) => (cur === id ? null : id));
+  };
+  const yawShown = live.current.cam.yaw;
 
   return (
-    <div className="pt-stage" ref={wrapRef}>
-      <canvas
-        ref={canvasRef}
-        className="pt-canvas"
-        onPointerDown={(e) => {
-          if (!ambient) setAmbient(true);
-          onDown(e);
-        }}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={clearDrag}
-        aria-label={`Putty course. ${kit.hint}.`}
-      />
-      <div className="pt-tools">
-        <button
-          type="button"
-          className="pt-tool"
-          onClick={() => setShowMap(true)}
-          aria-label="Course map"
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-            <path d="M9 4v14M15 6v14" stroke="currentColor" strokeWidth="2" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          className="pt-tool"
-          onClick={() => {
-            audio.unlock();
-            setMuted((m) => !m);
+    <div className="pt-play">
+      <div className="pt-stage" ref={wrapRef}>
+        <canvas
+          ref={canvasRef}
+          className="pt-canvas"
+          onPointerDown={(e) => {
+            if (!ambient) setAmbient(true);
+            onDown(e);
           }}
-          aria-label={muted ? "Sound on" : "Sound off"}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" />
-            {muted ? (
-              <path
-                d="m16 9 5 6M21 9l-5 6"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            ) : (
-              <path
-                d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            )}
-          </svg>
-        </button>
-      </div>
-      {kit.sport !== "bowling" && (
-        <div className="pt-turn">
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={cancel}
+          aria-label="Putty hole. Pick an item from the bag, then play it."
+        />
+        {phase !== "intro" && (
+          <div className="pt-info">
+            <b>{Math.round(pinDist)} m</b> to the pin · {LIE_NAMES[lie]}
+          </div>
+        )}
+        <div className="pt-tools">
           <button
             type="button"
             className="pt-tool"
-            onClick={() => {
-              live.current.yawNudge += 0.2;
-            }}
-            aria-label="Look left"
+            onClick={() => setShowMap(true)}
+            aria-label="Hole map"
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
-                d="M15 5 8 12l7 7"
+                d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
+                strokeWidth="2"
                 strokeLinejoin="round"
               />
+              <path d="M9 4v14M15 6v14" stroke="currentColor" strokeWidth="2" />
             </svg>
           </button>
           <button
             type="button"
             className="pt-tool"
             onClick={() => {
-              live.current.yawNudge -= 0.2;
+              audio.unlock();
+              setMuted((m) => !m);
             }}
-            aria-label="Look right"
+            aria-label={muted ? "Sound on" : "Sound off"}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="m9 5 7 7-7 7"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+              <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" />
+              {muted ? (
+                <path
+                  d="m16 9 5 6M21 9l-5 6"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              ) : (
+                <path
+                  d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              )}
             </svg>
           </button>
         </div>
-      )}
-      {hole.wind.speed > 0 && kit.sport !== "mini" && kit.sport !== "bowling" && (
-        <div className="pt-wind" aria-label={`Wind ${hole.wind.speed} metres per second`}>
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            style={{
-              transform: `rotate(${180 - ((hole.wind.angle - live.current.cam.yaw) * 180) / Math.PI}deg)`,
-            }}
-          >
-            <path
-              d="M12 3v15M6 12l6 7 6-7"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span>{hole.wind.speed} m/s</span>
-        </div>
-      )}
-      {aiming && kit.sport === "cornhole" && (
-        <fieldset className="pt-opts" aria-label="Throw">
-          {(["lob", "slider"] as const).map((a) => (
-            <button
-              key={a}
-              type="button"
-              className={`pt-opt${opts.arc === a ? " on" : ""}`}
-              onClick={() => setOpts((o) => ({ ...o, arc: a }))}
-            >
-              {a === "lob" ? "Lob" : "Slider"}
-            </button>
-          ))}
-        </fieldset>
-      )}
-      {aiming && kit.sport === "disc" && (
-        <div className="pt-opts pt-opts-col">
-          <fieldset className="pt-opts-row" aria-label="Disc">
-            {(["driver", "mid", "putter"] as DiscId[]).map((d) => (
+        {aiming && (
+          <div className="pt-turn">
+            {[1, -1].map((dir) => (
               <button
-                key={d}
+                key={dir}
                 type="button"
-                className={`pt-opt${opts.disc === d ? " on" : ""}`}
-                onClick={() => setOpts((o) => ({ ...o, disc: d }))}
+                className="pt-tool"
+                onPointerDown={() => turn(dir)}
+                onPointerUp={() => turn(0)}
+                onPointerLeave={() => turn(0)}
+                onPointerCancel={() => turn(0)}
+                aria-label={dir > 0 ? "Aim left" : "Aim right"}
               >
-                {DISC_NAMES[d]}
-              </button>
-            ))}
-          </fieldset>
-          <fieldset className="pt-opts-row pt-tilt" aria-label="Tilt">
-            <span>Hyzer</span>
-            {TILTS.map((t) => (
-              <button
-                key={t}
-                type="button"
-                className={`pt-opt pt-opt-tilt${opts.tilt === t ? " on" : ""}`}
-                onClick={() => setOpts((o) => ({ ...o, tilt: t }))}
-                aria-label={t === 0 ? "Flat" : t < 0 ? `Hyzer ${-t * 100}%` : `Anhyzer ${t * 100}%`}
-              >
-                <svg viewBox="0 0 24 12" aria-hidden="true">
-                  <line
-                    x1="3"
-                    y1="6"
-                    x2="21"
-                    y2="6"
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d={dir > 0 ? "M15 5 8 12l7 7" : "m9 5 7 7-7 7"}
+                    fill="none"
                     stroke="currentColor"
-                    strokeWidth="3"
+                    strokeWidth="2.5"
                     strokeLinecap="round"
-                    transform={`rotate(${t * 25} 12 6)`}
+                    strokeLinejoin="round"
                   />
                 </svg>
               </button>
             ))}
-            <span>Anhyzer</span>
-          </fieldset>
-        </div>
-      )}
-      {aiming && kit.sport === "bowling" && (
-        <div className="pt-opts">
-          <label className="pt-slide">
-            <span>Spot</span>
-            <input
-              type="range"
-              min={-BOWL_LIMITS.maxX}
-              max={BOWL_LIMITS.maxX}
-              step={0.01}
-              value={opts.laneX}
-              onChange={(e) => setOpts((o) => ({ ...o, laneX: Number(e.currentTarget.value) }))}
-              aria-label="Where to stand on the foul line"
-            />
-          </label>
-        </div>
-      )}
-      {aiming && save.strokes === 0 && power === 0 && <div className="pt-hint">{kit.hint}</div>}
-      {power > 0 && (
-        <div className="pt-power" aria-hidden="true">
-          <div className="pt-power-fill" style={{ width: `${Math.round(power * 100)}%` }} />
-          <span>
-            {Math.round(power * 100)}%{kit.sport === "bowling" ? ` · ${spinLabel}` : ""}
-          </span>
-        </div>
-      )}
-      {banner && <div className="pt-banner">{banner}</div>}
-      {showMap && (
-        <button
-          type="button"
-          className="pt-map"
-          onClick={() => setShowMap(false)}
-          aria-label="Close the map"
-        >
-          <canvas ref={mapRef} className="pt-map-canvas" />
-          <span className="pt-map-close">Tap to close</span>
-        </button>
-      )}
+          </div>
+        )}
+        {hole.wind.speed > 0 && phase !== "intro" && (
+          <div className="pt-wind" aria-label={`Wind ${hole.wind.speed} metres per second`}>
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              style={{
+                transform: `rotate(${180 - ((hole.wind.angle - yawShown) * 180) / Math.PI}deg)`,
+              }}
+            >
+              <path
+                d="M12 3v15M6 12l6 7 6-7"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span>{hole.wind.speed} m/s</span>
+          </div>
+        )}
+        {phase === "intro" && <div className="pt-hint">Tap to skip the flyover</div>}
+        {aiming && !item && <div className="pt-hint">Pick something from the bag</div>}
+        {aiming && item && !engaged && <div className="pt-hint pt-hint-low">{HINTS[item]}</div>}
+        {banner && <div className="pt-banner">{banner}</div>}
+        {showMap && (
+          <button
+            type="button"
+            className="pt-map"
+            onClick={() => setShowMap(false)}
+            aria-label="Close the map"
+          >
+            <canvas ref={mapRef} className="pt-map-canvas" />
+            <span className="pt-map-close">Tap to close</span>
+          </button>
+        )}
+      </div>
+      <div className="pt-bag" aria-label="Bag">
+        {ITEMS.map((id) => {
+          const left = save.bag.includes(id);
+          const spec = SPECS[id];
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`pt-item${item === id ? " on" : ""}${left ? "" : " used"}`}
+              disabled={!left || !aiming || busy}
+              onClick={() => pick(id)}
+              aria-pressed={item === id}
+              aria-label={`${spec.name}, about ${reach(id, lie)} metres${left ? "" : ", used"}`}
+              title={`${spec.name}: ${spec.blurb}`}
+            >
+              <span className="pt-item-emoji" aria-hidden="true">
+                {spec.emoji}
+              </span>
+              <span className="pt-item-name">{spec.name.split(" ")[0]}</span>
+              <span className="pt-item-range">{reach(id, lie)}m</span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

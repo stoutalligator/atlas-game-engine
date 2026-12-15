@@ -1,73 +1,21 @@
-// A Putty day: three courses of one sport. Each week the four sports are
-// shuffled across the seven days (every sport gets one or two days, and no
-// sport is played two days running, across week boundaries too). Difficulty
-// follows the weekday: Monday is easiest, Sunday hardest.
+// A Putty day: one par-5 hole, played with the bag. Difficulty follows the
+// weekday (Monday wide open, Sunday doglegs, water carries and small greens);
+// the park rotates through the week, never the same two days running.
 
-import { addDays, weekday } from "../../core/daily.js";
+import { addDays, dayIndex, weekday } from "../../core/daily.js";
 import { hashString, mulberry32 } from "../../core/rng.js";
-import { levelForWeekday } from "./course.js";
+import { type GolfHole, generateHole } from "./hole.js";
 import { type DayLook, THEMES, type ThemeId, pickWeather } from "./themes.js";
 
-export type Sport = "mini" | "bowling" | "cornhole" | "disc";
-export const SPORTS: readonly Sport[] = ["mini", "bowling", "cornhole", "disc"];
+/** 0 = Monday … 6 = Sunday, from a JS weekday (0 = Sunday). */
+export const levelForWeekday = (wd: number) => (wd + 6) % 7;
 
-export const SPORT_NAMES: Record<Sport, string> = {
-  mini: "Mini golf",
-  bowling: "Bowling",
-  cornhole: "Cornhole",
-  disc: "Disc golf",
-};
-export const SPORT_EMOJI: Record<Sport, string> = {
-  mini: "⛳",
-  bowling: "🎳",
-  cornhole: "🌽",
-  disc: "🥏",
-};
-
-/** Courses in a day. */
-export const HOLES_PER_DAY = 3;
-
-/** The first Monday of the schedule; weeks before it are shuffled without the cross-week rule. */
+/** The first Monday of the park schedule; weeks before it don't look back a week. */
 const SCHEDULE_EPOCH = "2026-01-05";
+/** Putty #1. */
+export const PUTTY_EPOCH = "2026-12-15";
 
 const mondayOf = (date: string) => addDays(date, -levelForWeekday(weekday(date)));
-
-/** One week's order, Monday first, given the sport played the day before that Monday. */
-export function weekOrder(monday: string, before: Sport | null): Sport[] {
-  const rng = mulberry32(hashString(`putty:week:${monday}`));
-  for (let k = 0; k < 4; k++) rng();
-  // Three sports get two days and one gets a single day.
-  const single = SPORTS[Math.floor(rng() * SPORTS.length)];
-  for (let attempt = 0; attempt < 200; attempt++) {
-    const bag: Sport[] = SPORTS.flatMap((s) => (s === single ? [s] : [s, s]));
-    for (let i = bag.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      [bag[i], bag[j]] = [bag[j], bag[i]];
-    }
-    if (bag[0] === before) continue;
-    if (bag.every((s, i) => i === 0 || s !== bag[i - 1])) return bag;
-  }
-  // Always reachable in practice; a fixed safe order otherwise.
-  const fallback: Sport[] = ["mini", "bowling", "cornhole", "disc", "mini", "bowling", "cornhole"];
-  return fallback[0] === before ? [...fallback.slice(1), "disc"] : fallback;
-}
-
-const weeks = new Map<string, Sport[]>();
-
-/** The week's order for the week holding `date`. */
-export function weekFor(date: string): Sport[] {
-  const monday = mondayOf(date);
-  const hit = weeks.get(monday);
-  if (hit) return hit;
-  let order: Sport[];
-  if (monday <= SCHEDULE_EPOCH) order = weekOrder(monday, null);
-  else {
-    const prev = weekFor(addDays(monday, -7));
-    order = weekOrder(monday, prev[6]);
-  }
-  weeks.set(monday, order);
-  return order;
-}
 
 // ── looks ─────────────────────────────────────────────────────────────────
 
@@ -105,7 +53,7 @@ function parksFor(date: string): ThemeId[] {
   return order;
 }
 
-/** The park and weather for a day: all three of its courses share them. */
+/** The park and weather for a day: the hole is played in them. */
 export function dayLook(date: string): DayLook {
   const theme = parksFor(date)[levelForWeekday(weekday(date))];
   const rng = mulberry32(hashString(`putty:weather:${date}`));
@@ -115,7 +63,8 @@ export function dayLook(date: string): DayLook {
 
 export interface DayPlan {
   date: string;
-  sport: Sport;
+  /** Putty #n. */
+  number: number;
   /** 0 = Monday (easiest) … 6 = Sunday (hardest). */
   level: number;
   look: DayLook;
@@ -123,9 +72,20 @@ export interface DayPlan {
 
 export function dayPlan(date: string): DayPlan {
   const level = levelForWeekday(weekday(date));
-  return { date, sport: weekFor(date)[level], level, look: dayLook(date) };
+  return {
+    date,
+    number: Math.max(1, dayIndex(date) - dayIndex(PUTTY_EPOCH) + 1),
+    level,
+    look: dayLook(date),
+  };
 }
 
-/** Seed for one course of a day; `variant` moves to the next candidate when one is rejected. */
-export const courseSeed = (sport: Sport, date: string, index: number, variant = 0) =>
-  hashString(`putty:${sport}:${date}:${index}${variant ? `:${variant}` : ""}`);
+/** Seed for a day's hole; `variant` moves to the next candidate when one is rejected. */
+export const holeSeed = (date: string, variant = 0) =>
+  hashString(`putty:hole:${date}${variant ? `:${variant}` : ""}`);
+
+/** The day's hole. */
+export function holeFor(date: string, variant = 0): GolfHole {
+  const plan = dayPlan(date);
+  return generateHole(holeSeed(date, variant), { level: plan.level, look: plan.look });
+}

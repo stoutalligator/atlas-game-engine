@@ -1,0 +1,700 @@
+// The bag: nine things to get from the tee to the pin, each used once. Every
+// item flies (or rolls) its own way: a carry, a height, a hang time, how much
+// it rolls out, how much the wind takes it and how the lie it's played from
+// changes it. A shot is simulated in fixed steps through the air (trees knock
+// it down) and along the ground (the lie slows it, the green's slopes turn it)
+// until it stops, sinks, splashes or runs out of bounds.
+
+import { hashString, mulberry32 } from "../../core/rng.js";
+import {
+  CUP_RADIUS,
+  type GolfHole,
+  HOLE_RADIUS,
+  type Lie,
+  type Vec2,
+  groundAt,
+  groundZ,
+  lieAt,
+  treeAt,
+  treeShape,
+} from "./hole.js";
+
+export type ItemId =
+  | "driver"
+  | "iron"
+  | "softball"
+  | "frisbee"
+  | "football"
+  | "soccer"
+  | "bow"
+  | "cornhole"
+  | "croquet";
+
+/** The bag, longest first. */
+export const ITEMS: readonly ItemId[] = [
+  "driver",
+  "iron",
+  "softball",
+  "frisbee",
+  "football",
+  "soccer",
+  "bow",
+  "cornhole",
+  "croquet",
+];
+
+export type Control = "meter" | "toss" | "disc" | "throw" | "kick" | "bow" | "swipe" | "pendulum";
+
+export interface ItemSpec {
+  id: ItemId;
+  name: string;
+  emoji: string;
+  control: Control;
+  /** Carry at full power from a clean lie, metres. */
+  carry: number;
+  /** Highest point and hang time at full power. */
+  apex: number;
+  time: number;
+  /** Speed it rolls away at on landing on fairway at full power, m/s. */
+  roll: number;
+  /** Bounce off the ground (share of the falling speed kept). */
+  bounce: number;
+  /** How far the wind moves it, per m/s of wind per second in the air. */
+  wind: number;
+  /** Sideways bend at full curve, as a share of the carry. */
+  bend: number;
+  /** Radius for hitting trees. */
+  radius: number;
+  /** Carry kept from each lie (missing: all of it). */
+  lie: Partial<Record<Lie, number>>;
+  /** One line for the bag. */
+  blurb: string;
+}
+
+export const SPECS: Record<ItemId, ItemSpec> = {
+  driver: {
+    id: "driver",
+    name: "Driver",
+    emoji: "🏌️",
+    control: "meter",
+    carry: 230,
+    apex: 30,
+    time: 6.2,
+    roll: 7.6,
+    bounce: 0.32,
+    wind: 0.32,
+    bend: 0.14,
+    radius: 0.03,
+    lie: { rough: 0.65, sand: 0.4, fringe: 0.9, green: 0.9 },
+    blurb: "Longest. Hooks or slices if mistimed",
+  },
+  iron: {
+    id: "iron",
+    name: "Iron",
+    emoji: "⛳",
+    control: "meter",
+    carry: 150,
+    apex: 26,
+    time: 5.2,
+    roll: 4.4,
+    bounce: 0.25,
+    wind: 0.28,
+    bend: 0.08,
+    radius: 0.03,
+    lie: { rough: 0.8, sand: 0.65 },
+    blurb: "Accurate, stops quickly",
+  },
+  softball: {
+    id: "softball",
+    name: "Softball",
+    emoji: "🥎",
+    control: "toss",
+    carry: 90,
+    apex: 18,
+    time: 3.9,
+    roll: 6.6,
+    bounce: 0.3,
+    wind: 0.18,
+    bend: 0.12,
+    radius: 0.05,
+    lie: {},
+    blurb: "Toss and hit. Good from any lie",
+  },
+  frisbee: {
+    id: "frisbee",
+    name: "Frisbee",
+    emoji: "🥏",
+    control: "disc",
+    carry: 110,
+    apex: 9,
+    time: 4.8,
+    roll: 3.4,
+    bounce: 0,
+    wind: 0.55,
+    bend: 0.22,
+    radius: 0.12,
+    lie: {},
+    blurb: "Bends round trees. Wind takes it",
+  },
+  football: {
+    id: "football",
+    name: "Football",
+    emoji: "🏈",
+    control: "throw",
+    carry: 60,
+    apex: 13,
+    time: 3.3,
+    roll: 4.2,
+    bounce: 0.45,
+    wind: 0.2,
+    bend: 0,
+    radius: 0.12,
+    lie: {},
+    blurb: "Throw a spiral. Bounces wild",
+  },
+  soccer: {
+    id: "soccer",
+    name: "Soccer ball",
+    emoji: "⚽",
+    control: "kick",
+    carry: 55,
+    apex: 11,
+    time: 3.1,
+    roll: 3.2,
+    bounce: 0.45,
+    wind: 0.25,
+    bend: 0.2,
+    radius: 0.11,
+    lie: {},
+    blurb: "Bends. Rolls far on the fairway",
+  },
+  bow: {
+    id: "bow",
+    name: "Bow",
+    emoji: "🏹",
+    control: "bow",
+    carry: 70,
+    apex: 7,
+    time: 1.9,
+    roll: 0,
+    bounce: 0,
+    wind: 0.12,
+    bend: 0,
+    radius: 0.02,
+    lie: {},
+    blurb: "Sticks where it lands",
+  },
+  cornhole: {
+    id: "cornhole",
+    name: "Cornhole bag",
+    emoji: "🌽",
+    control: "swipe",
+    carry: 12,
+    apex: 2.6,
+    time: 1.4,
+    roll: 0.5,
+    bounce: 0,
+    wind: 0.15,
+    bend: 0,
+    radius: 0.08,
+    lie: {},
+    blurb: "Short, lands dead",
+  },
+  croquet: {
+    id: "croquet",
+    name: "Croquet",
+    emoji: "🔨",
+    control: "pendulum",
+    carry: 0,
+    apex: 0,
+    time: 0,
+    roll: 0,
+    bounce: 0,
+    wind: 0,
+    bend: 0,
+    radius: 0.045,
+    lie: {},
+    blurb: "The putter: rolls true, reads slopes",
+  },
+};
+
+/** How fast each lie slows something rolling on it, m/s². */
+export const DECEL: Record<Lie, number> = {
+  green: 0.6,
+  fringe: 1.1,
+  fairway: 1.5,
+  tee: 1.5,
+  rough: 5,
+  sand: 9,
+  water: 20,
+  oob: 5,
+};
+/** Share of the roll kept when landing on each lie (soft ground and sand take it). */
+const LANDING: Record<Lie, number> = {
+  green: 0.55,
+  fringe: 0.8,
+  fairway: 1,
+  tee: 1,
+  rough: 0.4,
+  sand: 0.04,
+  water: 0,
+  oob: 0.4,
+};
+/** Bounce kept on each lie. */
+const SPRING: Record<Lie, number> = {
+  green: 0.7,
+  fringe: 0.8,
+  fairway: 1,
+  tee: 1,
+  rough: 0.4,
+  sand: 0,
+  water: 0,
+  oob: 0.5,
+};
+/** Croquet: full power rolls this far on the green (10 m on fairway, 3 m in the rough). */
+export const CROQUET_GREEN = 25;
+const CROQUET_SPEED = Math.sqrt(2 * DECEL.green * CROQUET_GREEN);
+/** Rolling gravity on a slope (a ball rolling without slipping). */
+const ROLL_G = (9.81 * 5) / 7;
+/** Most power a swing can carry (golf overswing). */
+export const MAX_POWER = 1.08;
+
+/** What the player did, already turned into numbers by the item's control. */
+export interface Swing {
+  /** Direction, world radians. */
+  aim: number;
+  /** 0 … 1 (a little over on an overswing). */
+  power: number;
+  /** −1 … 1: positive bends right, negative left. */
+  curve: number;
+  /** Softball and soccer: 0 low and running … 1 high and soft. */
+  loft: number;
+  /** Football: how tight the spiral is, 0 … 1. */
+  spiral: number;
+  /**
+   * When a bend is chosen (frisbee, soccer) the item starts out to the side
+   * and bends back to the aim line; a mistimed golf swing just curves away.
+   */
+  bendsBack: boolean;
+}
+
+export const swing = (aim: number, power: number, more: Partial<Swing> = {}): Swing => ({
+  aim,
+  power,
+  curve: 0,
+  loft: 0.5,
+  spiral: 1,
+  bendsBack: false,
+  ...more,
+});
+
+export type Outcome = "rest" | "holed" | "water" | "oob";
+export type EventKind =
+  | "launch"
+  | "canopy"
+  | "trunk"
+  | "stick"
+  | "land"
+  | "bounce"
+  | "sand"
+  | "splash"
+  | "cup"
+  | "oob";
+
+export interface ShotEvent {
+  t: number;
+  kind: EventKind;
+  speed: number;
+}
+
+export interface Frame {
+  t: number;
+  x: number;
+  y: number;
+  z: number;
+  /** Heading of travel. */
+  h: number;
+}
+
+export interface ShotResult {
+  item: ItemId;
+  outcome: Outcome;
+  /** Where it ended up (the spot played from again after water or out of bounds). */
+  end: Vec2;
+  /** Where it actually came to rest or went in, for drawing. */
+  stop: Vec2;
+  lie: Lie;
+  frames: Frame[];
+  events: ShotEvent[];
+  duration: number;
+  /** An arrow stuck in a tree, or the bag's final turn, for drawing. */
+  pose: { stuck: boolean; spin: number };
+}
+
+/** Carry for an item and swing from a lie. */
+export function carryFor(
+  item: ItemId,
+  lie: Lie,
+  s: Pick<Swing, "power" | "loft" | "spiral">,
+): number {
+  const S = SPECS[item];
+  const p = Math.max(0, s.power);
+  let c = S.carry * p * (S.lie[lie] ?? 1);
+  if (item === "softball") c *= 1 - 2.6 * (s.loft - 0.5) ** 2;
+  if (item === "soccer") c = lerp(6 * p, c, s.loft);
+  if (item === "football") c *= 0.72 + 0.28 * s.spiral;
+  return c;
+}
+
+/** Roughly how far an item goes in total on a fairway at full power (for the bag and bots). */
+export function reach(item: ItemId, lie: Lie = "fairway"): number {
+  if (item === "croquet")
+    return (CROQUET_SPEED ** 2 / (2 * DECEL[lie === "green" ? "green" : lie])) | 0;
+  const S = SPECS[item];
+  const roll = (S.roll * (LANDING[lie] ?? 1)) ** 2 / (2 * DECEL.fairway);
+  if (item === "soccer") return Math.round(6 + 13.6 ** 2 / (2 * DECEL.fairway));
+  return Math.round(S.carry * (S.lie[lie] ?? 1) + roll);
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+export interface SimOptions {
+  /** Keep frames for playback (60 a second). */
+  record?: boolean;
+  /** Step, seconds. */
+  dt?: number;
+}
+
+/** Play one shot from a spot. */
+export function simulate(
+  h: GolfHole,
+  from: Vec2,
+  item: ItemId,
+  sw: Swing,
+  opts: SimOptions = {},
+): ShotResult {
+  const dt = opts.dt ?? 1 / 240;
+  const record = opts.record ?? true;
+  const S = SPECS[item];
+  const startLie = lieAt(h, from.x, from.y);
+  const frames: Frame[] = [];
+  const events: ShotEvent[] = [];
+  let t = 0;
+  let nextFrame = 0;
+  const p = { x: from.x, y: from.y, z: groundZ(h, from.x, from.y) };
+  const v = { x: 0, y: 0, z: 0 };
+  let heading = sw.aim;
+  const push = (force = false) => {
+    if (!record) return;
+    if (force || t >= nextFrame) {
+      frames.push({ t, x: p.x, y: p.y, z: p.z, h: heading });
+      nextFrame = t + 1 / 60;
+    }
+  };
+  const ev = (kind: EventKind, speed: number) => events.push({ t, kind, speed });
+  const pose = { stuck: false, spin: 0 };
+  // Each shot's luck (a football's bounce) is fixed by the shot itself.
+  const luck = mulberry32(
+    hashString(
+      `${item}:${from.x.toFixed(2)}:${from.y.toFixed(2)}:${sw.aim.toFixed(4)}:${sw.power.toFixed(4)}`,
+    ),
+  );
+  const power = Math.max(0, Math.min(MAX_POWER, sw.power));
+  const done = (outcome: Outcome, stop: Vec2): ShotResult => {
+    push(true);
+    const lie = outcome === "water" || outcome === "oob" ? startLie : lieAt(h, stop.x, stop.y);
+    return {
+      item,
+      outcome,
+      end: outcome === "water" || outcome === "oob" ? { ...from } : stop,
+      stop,
+      lie,
+      frames,
+      events,
+      duration: t,
+      pose,
+    };
+  };
+
+  // ── air ──
+  let rollSpeed = 0;
+  if (item !== "croquet") {
+    const carry = carryFor(item, startLie, { ...sw, power });
+    const loftH =
+      item === "softball"
+        ? lerp(0.25, 1.7, sw.loft)
+        : item === "soccer"
+          ? lerp(0.05, 1, sw.loft)
+          : 1;
+    const loftT =
+      item === "softball"
+        ? lerp(0.55, 1.35, sw.loft)
+        : item === "soccer"
+          ? lerp(0.35, 1, sw.loft)
+          : 1;
+    const frac = Math.max(0.02, power);
+    const T = Math.max(0.25, S.time * Math.sqrt(frac) * loftT);
+    const H = Math.max(0.15, S.apex * frac * loftH);
+    const gEff = (8 * H) / (T * T);
+    // Sideways pull for a curve, and the wind's push.
+    const bendM = S.bend * carry * Math.max(-1, Math.min(1, sw.curve));
+    const latA = (2 * bendM) / (T * T);
+    let aim = sw.aim;
+    if (sw.bendsBack && carry > 1) aim += Math.atan2(bendM, carry) * 1.0;
+    heading = aim;
+    const fx = Math.cos(aim);
+    const fy = Math.sin(aim);
+    // Right of the aim: (fy, -fx).
+    const ax = fy * latA + h.wind.speed * Math.cos(h.wind.angle) * S.wind;
+    const ay = -fx * latA + h.wind.speed * Math.sin(h.wind.angle) * S.wind;
+    const vh = carry / T;
+    v.x = fx * vh;
+    v.y = fy * vh;
+    v.z = (4 * H) / T;
+    p.z += item === "cornhole" || item === "football" || item === "frisbee" ? 1.1 : 0.03;
+    ev("launch", vh);
+    push(true);
+    let g = gEff;
+    let knocked = false;
+    let airTime = 0;
+    for (;;) {
+      t += dt;
+      airTime += dt;
+      if (!knocked) {
+        v.x += ax * dt;
+        v.y += ay * dt;
+      }
+      v.z -= g * dt;
+      p.x += v.x * dt;
+      p.y += v.y * dt;
+      p.z += v.z * dt;
+      heading = Math.atan2(v.y, v.x);
+      const hit = treeAt(h, p.x, p.y, p.z, S.radius);
+      if (hit) {
+        const sp = Math.hypot(v.x, v.y);
+        if (item === "bow") {
+          // An arrow stays in the wood (or the branches) and drops at the trunk.
+          ev("stick", sp);
+          pose.stuck = true;
+          const r = treeShape(hit.tree).trunk + 0.3;
+          const away = Math.atan2(from.y - hit.tree.y, from.x - hit.tree.x);
+          const stop = { x: hit.tree.x + Math.cos(away) * r, y: hit.tree.y + Math.sin(away) * r };
+          if (hit.kind === "trunk") {
+            push(true);
+            // A moment stuck in the trunk, then it drops.
+            const z0 = p.z;
+            for (let k = 0; k < 40; k++) {
+              t += 1 / 60;
+              p.z = Math.max(groundZ(h, stop.x, stop.y), z0 - (k / 40) ** 2 * z0);
+              p.x = stop.x;
+              p.y = stop.y;
+              push(true);
+            }
+          }
+          if (hit.kind === "canopy") {
+            p.x = stop.x;
+            p.y = stop.y;
+            while (p.z > groundZ(h, p.x, p.y)) {
+              t += 1 / 60;
+              p.z -= 6 / 60;
+              push(true);
+            }
+          }
+          p.z = groundZ(h, stop.x, stop.y);
+          return done(outcomeAt(h, stop), stop);
+        }
+        if (hit.kind === "trunk") {
+          ev("trunk", sp);
+          const dot = v.x * hit.nx + v.y * hit.ny;
+          v.x = (v.x - 2 * dot * hit.nx) * 0.35;
+          v.y = (v.y - 2 * dot * hit.ny) * 0.35;
+          p.x += hit.nx * 0.05;
+          p.y += hit.ny * 0.05;
+        } else if (!knocked) {
+          ev("canopy", sp);
+          v.x *= 0.12;
+          v.y *= 0.12;
+          v.z = Math.min(v.z, 0) * 0.3;
+        }
+        knocked = true;
+        g = 9.81;
+      }
+      push();
+      const gz = groundZ(h, p.x, p.y);
+      if (p.z <= gz) {
+        p.z = gz;
+        break;
+      }
+      if (airTime > 20) break;
+    }
+    const landLie = lieAt(h, p.x, p.y);
+    const landSpeed = Math.hypot(v.x, v.y);
+    ev(landLie === "sand" ? "sand" : landLie === "water" ? "splash" : "land", landSpeed);
+    if (landLie === "water") return done("water", { x: p.x, y: p.y });
+    if (landLie === "oob") {
+      ev("oob", 0);
+      return done("oob", { x: p.x, y: p.y });
+    }
+    if (item === "bow") {
+      pose.stuck = true;
+      return done(outcomeAt(h, p), { x: p.x, y: p.y });
+    }
+    // Speed it runs on with: the item's own roll, scaled by power and the ground it lands on.
+    if (knocked) rollSpeed = Math.min(landSpeed, 2.5) * LANDING[landLie];
+    else if (item === "soccer")
+      rollSpeed = lerp(13.6, S.roll, sw.loft) * Math.sqrt(power) * LANDING[landLie];
+    else if (item === "softball")
+      rollSpeed = S.roll * lerp(1.6, 0.4, sw.loft) * Math.sqrt(power) * LANDING[landLie];
+    else rollSpeed = S.roll * Math.sqrt(power) * LANDING[landLie];
+    if (item === "football") {
+      // A wobbly ball kicks off sideways and runs on unpredictably.
+      const wobble = 1 - sw.spiral;
+      heading += (luck() - 0.5) * (0.5 + wobble * 2.4);
+      rollSpeed *= 0.25 + luck() * (0.9 + wobble * 1.2);
+    }
+    if (item === "cornhole") rollSpeed = Math.min(rollSpeed, 1.2) * (0.5 + luck() * 0.5);
+    // Hops before it settles.
+    let vz = Math.abs(v.z) * S.bounce * SPRING[landLie];
+    if (knocked) vz *= 0.5;
+    while (vz > 1.2) {
+      let z = 0;
+      let vzz = vz;
+      ev("bounce", vz);
+      const hx = Math.cos(heading) * rollSpeed;
+      const hy = Math.sin(heading) * rollSpeed;
+      do {
+        t += dt;
+        vzz -= 9.81 * dt;
+        z += vzz * dt;
+        p.x += hx * dt;
+        p.y += hy * dt;
+        p.z = groundZ(h, p.x, p.y) + Math.max(0, z);
+        push();
+        const hit = treeAt(h, p.x, p.y, p.z, S.radius);
+        if (hit?.kind === "trunk") {
+          heading = Math.atan2(hit.ny, hit.nx);
+          rollSpeed *= 0.3;
+          p.x += hit.nx * 0.05;
+          p.y += hit.ny * 0.05;
+          ev("trunk", rollSpeed);
+          break;
+        }
+      } while (z > 0);
+      const lie = lieAt(h, p.x, p.y);
+      if (lie === "water") {
+        ev("splash", rollSpeed);
+        return done("water", { x: p.x, y: p.y });
+      }
+      if (lie === "oob") {
+        ev("oob", 0);
+        return done("oob", { x: p.x, y: p.y });
+      }
+      vz *= S.bounce * SPRING[lie];
+      rollSpeed *= 0.85;
+    }
+  } else {
+    rollSpeed = CROQUET_SPEED * Math.sqrt(Math.max(0, power));
+    heading = sw.aim;
+    ev("launch", rollSpeed);
+    push(true);
+  }
+
+  // ── ground ──
+  v.x = Math.cos(heading) * rollSpeed;
+  v.y = Math.sin(heading) * rollSpeed;
+  // Soccer keeps bending a little as it runs.
+  let spinA = item === "soccer" ? sw.curve * 1.4 : 0;
+  const rollDt = Math.max(dt, 1 / 240);
+  for (let steps = 0; steps < 240 * 40; steps++) {
+    const [gz, gx, gy] = groundAt(h, p.x, p.y);
+    const lie = lieAt(h, p.x, p.y);
+    const sp = Math.hypot(v.x, v.y);
+    const slope = Math.hypot(gx, gy) * ROLL_G;
+    const dec = DECEL[lie];
+    if (sp < 0.04 && slope < dec * 0.9) break;
+    t += rollDt;
+    // Friction against the direction of travel, gravity down the slope.
+    if (sp > 1e-6) {
+      const f = Math.min(sp, dec * rollDt);
+      v.x -= (v.x / sp) * f;
+      v.y -= (v.y / sp) * f;
+      if (spinA && sp > 0.5) {
+        const vx = v.x;
+        v.x += (v.y / sp) * spinA * rollDt;
+        v.y += (-vx / sp) * spinA * rollDt;
+        spinA *= 1 - 0.6 * rollDt;
+      }
+    }
+    v.x -= gx * ROLL_G * rollDt;
+    v.y -= gy * ROLL_G * rollDt;
+    p.x += v.x * rollDt;
+    p.y += v.y * rollDt;
+    p.z = gz;
+    if (Math.hypot(v.x, v.y) > 0.05) heading = Math.atan2(v.y, v.x);
+    pose.spin += Math.hypot(v.x, v.y) * rollDt;
+    push();
+    // Over the cup slowly enough: in it goes.
+    const dc = Math.hypot(p.x - h.pin.x, p.y - h.pin.y);
+    if (dc < CUP_RADIUS && Math.hypot(v.x, v.y) < 1.6) {
+      ev("cup", Math.hypot(v.x, v.y));
+      p.x = h.pin.x;
+      p.y = h.pin.y;
+      for (let k = 0; k < 12; k++) {
+        t += 1 / 60;
+        p.z = gz - (k / 11) * 0.08;
+        push(true);
+      }
+      return done("holed", { x: h.pin.x, y: h.pin.y });
+    }
+    const hit = treeAt(h, p.x, p.y, 0.1, S.radius);
+    if (hit?.kind === "trunk") {
+      const dot = v.x * hit.nx + v.y * hit.ny;
+      if (dot < 0) {
+        v.x = (v.x - 2 * dot * hit.nx) * 0.4;
+        v.y = (v.y - 2 * dot * hit.ny) * 0.4;
+        ev("trunk", Math.abs(dot));
+      }
+    }
+    if (lie === "water") {
+      ev("splash", sp);
+      return done("water", { x: p.x, y: p.y });
+    }
+    if (lie === "oob" && sp < 0.1) {
+      ev("oob", 0);
+      return done("oob", { x: p.x, y: p.y });
+    }
+  }
+  return done(outcomeAt(h, p), { x: p.x, y: p.y });
+}
+
+function outcomeAt(h: GolfHole, p: Vec2): Outcome {
+  const lie = lieAt(h, p.x, p.y);
+  if (lie === "water") return "water";
+  if (lie === "oob") return "oob";
+  return Math.hypot(p.x - h.pin.x, p.y - h.pin.y) <= HOLE_RADIUS ? "holed" : "rest";
+}
+
+/** Where the item is at time t of a shot (frames interpolated). */
+export function frameAt(r: ShotResult, t: number): Frame {
+  const f = r.frames;
+  if (!f.length) return { t, x: r.stop.x, y: r.stop.y, z: 0, h: 0 };
+  if (t <= f[0].t) return f[0];
+  if (t >= f[f.length - 1].t) return f[f.length - 1];
+  let lo = 0;
+  let hi = f.length - 1;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (f[mid].t <= t) lo = mid;
+    else hi = mid;
+  }
+  const a = f[lo];
+  const b = f[hi];
+  const u = (t - a.t) / (b.t - a.t || 1);
+  return {
+    t,
+    x: a.x + (b.x - a.x) * u,
+    y: a.y + (b.y - a.y) * u,
+    z: a.z + (b.z - a.z) * u,
+    h: b.h,
+  };
+}

@@ -14,12 +14,8 @@ export interface Theme {
   /** Ground around the course. */
   ground: string;
   groundFar: string;
-  /** Putting surface (felt) and its darker mowing stripe. */
+  /** The green (and the base of the fairway's colour). */
   felt: string;
-  feltStripe: string;
-  /** Rails along the lanes: top and inside face. */
-  railTop: string;
-  railFace: string;
   sand: string;
   water: string;
   waterHi: string;
@@ -42,9 +38,6 @@ export const THEMES: Record<ThemeId, Theme> = {
     ground: "#7cc35f",
     groundFar: "#93cf73",
     felt: "#2f9e5a",
-    feltStripe: "#2a9152",
-    railTop: "#f4efe4",
-    railFace: "#c9bfa8",
     sand: "#ecd9a0",
     water: "#3f9be0",
     waterHi: "#8fd0ff",
@@ -71,9 +64,6 @@ export const THEMES: Record<ThemeId, Theme> = {
     ground: "#f0dca6",
     groundFar: "#f4e4b8",
     felt: "#1f9d8b",
-    feltStripe: "#1a8f7e",
-    railTop: "#ffffff",
-    railFace: "#cfd8dc",
     sand: "#fff1c4",
     water: "#2aa7d6",
     waterHi: "#a5ecff",
@@ -98,9 +88,6 @@ export const THEMES: Record<ThemeId, Theme> = {
     ground: "#e2a86b",
     groundFar: "#e9b985",
     felt: "#3d8f63",
-    feltStripe: "#378357",
-    railTop: "#f6e7d2",
-    railFace: "#c99c70",
     sand: "#f3d29c",
     water: "#38a3c9",
     waterHi: "#97def0",
@@ -124,9 +111,6 @@ export const THEMES: Record<ThemeId, Theme> = {
     ground: "#a7b45b",
     groundFar: "#b8bf75",
     felt: "#3f8f4f",
-    feltStripe: "#378246",
-    railTop: "#f3e9dc",
-    railFace: "#b08a64",
     sand: "#e8d3a1",
     water: "#4a8fc4",
     waterHi: "#9cc8ec",
@@ -152,9 +136,6 @@ export const THEMES: Record<ThemeId, Theme> = {
     ground: "#eef3f8",
     groundFar: "#f6f9fc",
     felt: "#2f8f6f",
-    feltStripe: "#2a8264",
-    railTop: "#ffffff",
-    railFace: "#a9bccc",
     sand: "#e6dcc4",
     water: "#5aa8d8",
     waterHi: "#c8ecff",
@@ -178,9 +159,6 @@ export const THEMES: Record<ThemeId, Theme> = {
     ground: "#5f8f4e",
     groundFar: "#76a067",
     felt: "#2f8a55",
-    feltStripe: "#2a7d4d",
-    railTop: "#b07a4c",
-    railFace: "#7d5233",
     sand: "#dcc79a",
     water: "#3a84ad",
     waterHi: "#93cde8",

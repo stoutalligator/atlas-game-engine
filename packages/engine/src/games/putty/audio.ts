@@ -1,24 +1,20 @@
-// Putty's sounds, synthesised with Web Audio (no files to load): the putter
-// tap, rails, the cup's rattle, a splash, the windmill's blade knock, a
-// celebration chime and a little birdsong (or rain) in the background.
+// Putty's sounds, synthesised with Web Audio (no files to load): a club's
+// strike, a kick, a bowstring, a knock off a tree, the cup's rattle, a
+// splash, a celebration chime and a little birdsong (or rain) behind it all.
 
 export type Sfx =
   | "tap"
-  | "wall"
+  | "strike"
+  | "kick"
+  | "twang"
   | "post"
-  | "blade"
-  | "lip"
   | "cup"
   | "splash"
-  | "ramp"
   | "land"
   | "sand"
   | "cheer"
   | "ace"
-  | "rumble"
-  | "pins"
   | "thunk"
-  | "chains"
   | "whoosh"
   | "leaves";
 
@@ -147,20 +143,21 @@ export class PuttyAudio {
         this.click(1400, 0.05, 0.35 * (0.4 + k), "triangle");
         this.burst(3000, 2, 0.04, 0.2 * (0.4 + k));
         break;
-      case "wall":
-        this.click(380, 0.09, 0.45 * k, "square");
-        this.burst(900, 3, 0.06, 0.25 * k);
+      case "strike":
+        // A club through the ball: a crisp click and a rush of air.
+        this.click(1900, 0.04, 0.4 * (0.4 + k), "square");
+        this.burst(1400, 0.8, 0.22, 0.3 * (0.4 + k), 0.01, 3200);
+        break;
+      case "kick":
+        this.click(120, 0.1, 0.55 * (0.4 + k), "sine");
+        this.burst(700, 1.2, 0.06, 0.3 * (0.4 + k));
+        break;
+      case "twang":
+        this.click(220, 0.22, 0.35, "sawtooth");
+        this.click(330, 0.16, 0.2, "triangle", 0.01);
         break;
       case "post":
         this.click(620, 0.12, 0.4 * k, "triangle");
-        break;
-      case "blade":
-        this.click(180, 0.14, 0.5 * k, "square");
-        this.burst(500, 2, 0.1, 0.3 * k);
-        break;
-      case "lip":
-        this.click(900, 0.06, 0.3, "triangle");
-        this.click(700, 0.06, 0.25, "triangle", 0.07);
         break;
       case "cup":
         // Rattle, then the drop.
@@ -171,9 +168,6 @@ export class PuttyAudio {
       case "splash":
         this.burst(1200, 0.8, 0.5, 0.6, 0, 300);
         this.burst(2500, 1.2, 0.25, 0.3, 0.05);
-        break;
-      case "ramp":
-        this.burst(600, 1, 0.25, 0.25 * k, 0, 1600);
         break;
       case "land":
         this.click(260, 0.08, 0.35 * k, "triangle");
@@ -186,36 +180,9 @@ export class PuttyAudio {
         notes.forEach((f, i) => this.click(f, 0.35, 0.22, "triangle", i * 0.09));
         break;
       }
-      case "rumble":
-        // A bowling ball's roll down the wood.
-        this.burst(160, 0.7, 1.6, 0.35 * (0.5 + k), 0, 90);
-        this.click(70, 1.2, 0.25 * (0.5 + k), "sine");
-        break;
-      case "pins":
-        for (let i = 0; i < 3 + Math.round(k * 4); i++) {
-          this.click(
-            700 + Math.random() * 900,
-            0.07,
-            0.3 * k,
-            "triangle",
-            i * 0.025 + Math.random() * 0.02,
-          );
-          this.burst(2200 + Math.random() * 1500, 2, 0.05, 0.25 * k, i * 0.03);
-        }
-        break;
       case "thunk":
         this.click(150, 0.12, 0.5 * (0.4 + k), "sine");
         this.burst(400, 1.5, 0.08, 0.3 * (0.4 + k));
-        break;
-      case "chains":
-        for (let i = 0; i < 9; i++)
-          this.click(
-            2200 + Math.random() * 2600,
-            0.12,
-            0.12 * (0.4 + k),
-            "triangle",
-            i * 0.035 + Math.random() * 0.03,
-          );
         break;
       case "whoosh":
         this.burst(700, 0.8, 0.3, 0.3 * (0.4 + k), 0, 2400);

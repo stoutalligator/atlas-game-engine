@@ -2,38 +2,23 @@ import { useMemo, useState } from "react";
 import { formatDateLabel, localDateKey } from "../../../../packages/engine/src/core/daily";
 import { PuttyDay } from "../../../../packages/engine/src/games/putty/PuttyDay";
 import { safeStore } from "../../../../packages/engine/src/games/putty/PuttyPlay";
-import { courseFor } from "../../../../packages/engine/src/games/putty/courses";
-import {
-  HOLES_PER_DAY,
-  SPORT_EMOJI,
-  SPORT_NAMES,
-  dayPlan,
-} from "../../../../packages/engine/src/games/putty/day";
-import parsJson from "./pars.json";
+import { dayPlan, holeFor } from "../../../../packages/engine/src/games/putty/day";
+import holesJson from "./holes.json";
 
-type Rated = { sport: string; courses: { par: number; mean: number; variant: number }[] };
-const PARS = parsJson as unknown as Record<string, Rated>;
-const DATES = Object.keys(PARS).sort();
+type Checked = { variant: number; best: number; mean: number };
+const HOLES = holesJson as Record<string, Checked>;
+const DATES = Object.keys(HOLES).sort();
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-/** A test page for Putty: today's hole, or any rated day, on a phone. Not the real site. */
+/** A test page for Putty: today's hole, or any checked day, on a phone. Not the real site. */
 export function PuttySandbox() {
   const today = localDateKey();
-  const [date, setDate] = useState(() => (PARS[today] ? today : DATES[DATES.length - 1]));
+  const [date, setDate] = useState(() => (HOLES[today] ? today : DATES[0]));
   const [round, setRound] = useState(0);
   const plan = dayPlan(date);
-  const level = plan.level;
-  const courses = useMemo(() => {
-    const rated = PARS[date]?.sport === plan.sport ? PARS[date].courses : [];
-    return Array.from({ length: HOLES_PER_DAY }, (_, k) => {
-      const r = rated[k] ?? { par: 3, variant: 0 };
-      const hole = courseFor(plan.sport, date, k, level, r.variant);
-      hole.par = r.par;
-      return { hole, par: r.par };
-    });
-  }, [date, plan.sport, level]);
+  const hole = useMemo(() => holeFor(date, HOLES[date]?.variant ?? 0), [date]);
   const i = DATES.indexOf(date);
-  const key = `putty:sandbox2:${date}`;
+  const key = `putty:sandbox3:${date}`;
 
   return (
     <div
@@ -61,8 +46,7 @@ export function PuttySandbox() {
             {date === today ? " · today" : ""}
           </div>
           <div style={{ fontSize: 11, opacity: 0.75 }}>
-            {SPORT_EMOJI[plan.sport]} {SPORT_NAMES[plan.sport]} · {DAY_NAMES[level]} difficulty ·
-            sandbox
+            {DAY_NAMES[plan.level]} difficulty · sandbox
           </div>
         </div>
         <button
@@ -78,21 +62,15 @@ export function PuttySandbox() {
           type="button"
           style={{ ...btn, width: "auto", padding: "0 10px", fontSize: 12 }}
           onClick={() => {
-            safeStore.remove(key);
+            safeStore.set(key, "");
             setRound((r) => r + 1);
           }}
         >
-          Reset day
+          Reset
         </button>
       </div>
       <div style={{ flex: 1, minHeight: 0 }}>
-        <PuttyDay
-          key={`${date}:${round}`}
-          date={date}
-          sport={plan.sport}
-          courses={courses}
-          storageKey={key}
-        />
+        <PuttyDay key={`${date}:${round}`} date={date} hole={hole} storageKey={key} />
       </div>
     </div>
   );

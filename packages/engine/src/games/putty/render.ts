@@ -1,10 +1,9 @@
-// Putty's shared renderer: a hand-rolled perspective camera standing behind
-// the player (like Outlier's starfield, no 3D engine), polygon and colour
-// helpers with simple sun shading, the sky, hills and weather every park
-// shares, and the trees and rocks around it. Each sport draws its own course
-// over this (miniRender.ts, bowlingRender.ts, fieldRender.ts), far to near.
+// Putty's renderer basics: a hand-rolled perspective camera (like Outlier's
+// starfield, no 3D engine), polygon and colour helpers with simple sun
+// shading, the sky, hills and weather every park shares, and the trees and
+// rocks around it. The hole itself is drawn over this in holeRender.ts.
 
-import type { Decor } from "./course.js";
+import type { Decor } from "./hole.js";
 import {
   THEMES,
   type Theme,
@@ -157,7 +156,15 @@ export const circlePts = (x: number, y: number, r: number, z = 0, n = 20): V3[] 
 
 // ── colour helpers ────────────────────────────────────────────────────────
 
+/** "#rrggbb" or "rgb(r,g,b)" → [r, g, b]. */
 function hexToRgb(hex: string): [number, number, number] {
+  if (hex.startsWith("rgb")) {
+    const [r, g, b] = hex
+      .slice(hex.indexOf("(") + 1, -1)
+      .split(",")
+      .map(Number);
+    return [r, g, b];
+  }
   const h = hex.replace("#", "");
   return [
     Number.parseInt(h.slice(0, 2), 16),
