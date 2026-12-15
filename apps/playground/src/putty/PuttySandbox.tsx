@@ -2,11 +2,28 @@ import { useMemo, useState } from "react";
 import { addDays, formatDateLabel, localDateKey } from "../../../../packages/engine/src/core/daily";
 import { PuttyDay } from "../../../../packages/engine/src/games/putty/PuttyDay";
 import { safeStore } from "../../../../packages/engine/src/games/putty/PuttyPlay";
-import { dayPlan, holeFor } from "../../../../packages/engine/src/games/putty/day";
+import { dayPlan, featureFor, holeFor } from "../../../../packages/engine/src/games/putty/day";
+import { FEATURES, type HoleFeature } from "../../../../packages/engine/src/games/putty/hole";
 import holesJson from "./holes.json";
 
 type Checked = { variant: number; best: number; mean: number };
 const HOLES = holesJson as Record<string, Checked>;
+
+/** The first day from `from` on (checked days first) that plays each kind of hole. */
+function firstOfEach(from: string): [HoleFeature, string][] {
+  const checked = Object.keys(HOLES)
+    .filter((d) => d >= from)
+    .sort();
+  const out = new Map<HoleFeature, string>();
+  for (const d of checked) if (!out.has(featureFor(d))) out.set(featureFor(d), d);
+  for (let k = 0; k < 730 && out.size < Object.keys(FEATURES).length; k++) {
+    const d = addDays(from, k);
+    if (!out.has(featureFor(d))) out.set(featureFor(d), d);
+  }
+  return (Object.keys(FEATURES) as HoleFeature[])
+    .filter((f) => out.has(f))
+    .map((f) => [f, out.get(f) as string]);
+}
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /**
@@ -21,6 +38,7 @@ export function PuttySandbox() {
   const plan = dayPlan(date);
   const hole = useMemo(() => holeFor(date, HOLES[date]?.variant ?? 0), [date]);
   const key = `putty:sandbox3:${date}`;
+  const jumps = useMemo(() => firstOfEach(today), [today]);
 
   return (
     <div
@@ -68,6 +86,22 @@ export function PuttySandbox() {
         >
           Reset
         </button>
+      </div>
+      <div style={{ ...bar, padding: "0 10px 8px", justifyContent: "center" }}>
+        <select
+          aria-label="Jump to a kind of hole"
+          value=""
+          onChange={(e) => e.target.value && setDate(e.target.value)}
+          style={{ ...btn, width: "100%", height: 30, fontSize: 13, padding: "0 8px" }}
+        >
+          <option value="">Jump to a kind of hole…</option>
+          {jumps.map(([f, d]) => (
+            <option key={f} value={d}>
+              {FEATURES[f].name}
+              {FEATURES[f].rare ? " (rare)" : ""} · {formatDateLabel(d)}
+            </option>
+          ))}
+        </select>
       </div>
       <div style={{ flex: 1, minHeight: 0 }}>
         <PuttyDay

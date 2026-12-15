@@ -1,6 +1,6 @@
 // Putty's sounds, synthesised with Web Audio (no files to load): a club's
 // strike, a kick, a bowstring, a knock off a tree, the cup's rattle, a
-// splash, a celebration chime and a little birdsong (or rain) behind it all.
+// splash (or a hiss of lava), a celebration chime and a little birdsong (or rain) behind it all.
 
 export type Sfx =
   | "tap"
@@ -10,6 +10,7 @@ export type Sfx =
   | "post"
   | "cup"
   | "splash"
+  | "sizzle"
   | "land"
   | "sand"
   | "cheer"
@@ -168,6 +169,11 @@ export class PuttyAudio {
       case "splash":
         this.burst(1200, 0.8, 0.5, 0.6, 0, 300);
         this.burst(2500, 1.2, 0.25, 0.3, 0.05);
+        break;
+      case "sizzle":
+        // Lava: a low gulp, then a long hiss of steam.
+        this.click(90, 0.25, 0.4, "sine");
+        this.burst(5000, 0.6, 1.1, 0.35, 0.04, 2500);
         break;
       case "land":
         this.click(260, 0.08, 0.35 * k, "triangle");

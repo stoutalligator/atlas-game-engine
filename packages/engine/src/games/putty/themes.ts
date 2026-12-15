@@ -4,8 +4,8 @@
 
 import type { Rng } from "../../core/rng.js";
 
-export type ThemeId = "meadow" | "seaside" | "canyon" | "autumn" | "alpine" | "forest";
-export type WeatherId = "sunny" | "overcast" | "sunset" | "rain" | "snow";
+export type ThemeId = "meadow" | "seaside" | "canyon" | "autumn" | "alpine" | "forest" | "volcano";
+export type WeatherId = "sunny" | "overcast" | "sunset" | "rain" | "snow" | "ash";
 export type DecorKind = "tree" | "pine" | "palm" | "cactus" | "rock" | "bush" | "flowers";
 
 export interface Theme {
@@ -22,6 +22,10 @@ export interface Theme {
   /** Distant hills on the horizon. */
   hills: string;
   hillsFar: string;
+  /** Bare rock: cliffs, canyon walls and the rocks scattered about. */
+  rock: string;
+  /** Only for the hole that calls for it (a volcano): never in the weekly rotation. */
+  special?: boolean;
   /** Decorations scattered around the course, by weight. */
   decor: [DecorKind, number][];
   /** Canopy colours for trees. */
@@ -43,6 +47,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     waterHi: "#8fd0ff",
     hills: "#5fae4c",
     hillsFar: "#9bc9a0",
+    rock: "#9aa3ab",
     decor: [
       ["tree", 6],
       ["bush", 3],
@@ -69,6 +74,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     waterHi: "#a5ecff",
     hills: "#4fb3d9",
     hillsFar: "#9ad9ee",
+    rock: "#c9b18c",
     decor: [
       ["palm", 6],
       ["rock", 2],
@@ -93,6 +99,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     waterHi: "#97def0",
     hills: "#c46a3e",
     hillsFar: "#dc9a6b",
+    rock: "#b5653b",
     decor: [
       ["cactus", 6],
       ["rock", 4],
@@ -116,6 +123,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     waterHi: "#9cc8ec",
     hills: "#9a6a3c",
     hillsFar: "#c7a27a",
+    rock: "#9b8b78",
     decor: [
       ["tree", 7],
       ["bush", 2],
@@ -141,6 +149,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     waterHi: "#c8ecff",
     hills: "#9fb4c8",
     hillsFar: "#d4e0ec",
+    rock: "#8f9aa6",
     decor: [
       ["pine", 8],
       ["rock", 2],
@@ -164,6 +173,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     waterHi: "#93cde8",
     hills: "#3d6b48",
     hillsFar: "#86a593",
+    rock: "#7f8781",
     decor: [
       ["pine", 7],
       ["tree", 3],
@@ -177,6 +187,28 @@ export const THEMES: Record<ThemeId, Theme> = {
       ["overcast", 3],
       ["sunny", 2],
     ],
+  },
+  volcano: {
+    id: "volcano",
+    name: "Volcano",
+    special: true,
+    ground: "#4a403b",
+    groundFar: "#3e322e",
+    felt: "#2f8a55",
+    sand: "#3b3634",
+    water: "#ff5a1f",
+    waterHi: "#ffd166",
+    hills: "#2c2422",
+    hillsFar: "#6b4436",
+    rock: "#2f2725",
+    decor: [
+      ["rock", 6],
+      ["palm", 2],
+      ["bush", 1],
+    ],
+    leaves: ["#3f7f3a", "#4d8f40"],
+    flag: "#facc15",
+    weathers: [["ash", 1]],
   },
 };
 
@@ -243,6 +275,16 @@ export const WEATHER: Record<WeatherId, Weather> = {
     sun: false,
     clouds: 8,
   },
+  ash: {
+    id: "ash",
+    name: "Ash and embers",
+    skyTop: "#2e2430",
+    skyBottom: "#d0683a",
+    tint: "#ff7a3c",
+    tintAlpha: 0.12,
+    sun: false,
+    clouds: 7,
+  },
 };
 
 export interface Wind {
@@ -280,7 +322,7 @@ export function pickLook(
   level: number,
   day?: DayLook,
 ): { theme: ThemeId; weather: WeatherId; wind: Wind } {
-  const themes = Object.keys(THEMES) as ThemeId[];
+  const themes = (Object.keys(THEMES) as ThemeId[]).filter((t) => !THEMES[t].special);
   const theme = day?.theme ?? themes[Math.floor(rng() * themes.length)];
   if (day) rng();
   const roll = rng();

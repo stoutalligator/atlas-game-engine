@@ -4,7 +4,7 @@ import { ItemIcon } from "./ItemIcon.js";
 import { PuttyPlay, type RoundSave, freshRound, safeStore, scoreName } from "./PuttyPlay.js";
 import { maxStrokes } from "./bot.js";
 import { dayPlan } from "./day.js";
-import { FEATURES, type GolfHole } from "./hole.js";
+import { type GolfHole, featureName } from "./hole.js";
 import { SPECS } from "./items.js";
 import { THEMES } from "./themes.js";
 import "./putty.css";
@@ -54,20 +54,21 @@ function useCountdown(): string {
 
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-/** The items played, in order, with a mark after any that went in the water or out. */
-export function itemTrail(save: RoundSave): string {
+/** The items played, in order, with a mark after any that went in the water (or lava) or out. */
+export function itemTrail(save: RoundSave, lava = false): string {
+  const wet = lava ? "🔥" : "💦";
   return save.log
     .map(
       (l) =>
-        `${SPECS[l.item].emoji}${l.outcome === "water" ? "💦" : l.outcome === "oob" ? "🚫" : ""}`,
+        `${SPECS[l.item].emoji}${l.outcome === "water" ? wet : l.outcome === "oob" ? "🚫" : ""}`,
     )
     .join("");
 }
 
 /** e.g. "Putty #12 · Birdie (4) 🏌️🥏🏈🌽". */
-export function shareText(number: number, par: number, save: RoundSave): string {
+export function shareText(number: number, par: number, save: RoundSave, lava = false): string {
   const name = scoreName(save.strokes, par, save.holed).replace(/!$/, "");
-  return `Putty #${number} · ${name} (${save.holed ? save.strokes : maxStrokes(par)}) ${itemTrail(save)}`;
+  return `Putty #${number} · ${name} (${save.holed ? save.strokes : maxStrokes(par)}) ${itemTrail(save, lava)}`;
 }
 
 export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) {
@@ -105,7 +106,7 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
 
   const save = practice ? practice.save : round;
   const theme = THEMES[hole.theme];
-  const share = round.done ? shareText(plan.number, hole.par, round) : null;
+  const share = round.done ? shareText(plan.number, hole.par, round, hole.liquid === "lava") : null;
 
   const onSave = (s: RoundSave) => {
     if (practice) setPractice((p) => (p ? { ...p, save: s } : p));
@@ -141,7 +142,7 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
             Putty <span className="pt-num">#{plan.number}</span>
           </span>
           <span className="pt-sub">
-            {DAY_NAMES[plan.level]} · {FEATURES[hole.feature].name} · {theme.name}
+            {DAY_NAMES[plan.level]} · {featureName(hole)} · {theme.name}
             {practice ? " · practice" : ""}
           </span>
         </div>
@@ -183,7 +184,7 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
                     </span>
                     <span>
                       {l.outcome === "water"
-                        ? "Water +1"
+                        ? `${hole.liquid === "lava" ? "Lava" : "Water"} +1`
                         : l.outcome === "oob"
                           ? "Out +1"
                           : l.outcome === "holed"
@@ -228,7 +229,7 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
               </div>
               <div className="pt-result-line">
                 Practice · {practice.save.holed ? practice.save.strokes : maxStrokes(hole.par)}{" "}
-                strokes · {itemTrail(practice.save)}
+                strokes · {itemTrail(practice.save, hole.liquid === "lava")}
               </div>
               <div className="pt-result-actions">
                 <button type="button" className="pt-btn pt-btn-primary" onClick={newPractice}>

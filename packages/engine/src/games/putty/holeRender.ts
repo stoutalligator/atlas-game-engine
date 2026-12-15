@@ -4,6 +4,7 @@
 
 import { drawTargetMarker, groundShadow } from "./draw3d.js";
 import {
+  BLUFF,
   FRINGE,
   type GolfHole,
   HOLE_RADIUS,
@@ -15,6 +16,8 @@ import {
   inPatch,
   lieNear,
   pointAlong,
+  seaOn,
+  shoreAt,
 } from "./hole.js";
 import { type ItemId, type ShotResult, frameAt, sticks } from "./items.js";
 import {
@@ -189,7 +192,7 @@ export function drawHole(
   st: HoleScene,
 ): void {
   const theme = THEMES[h.theme];
-  drawBackdrop(ctx, P, { seed: h.seed, theme: h.theme, weather: h.weather });
+  drawBackdrop(ctx, P, lookOf(h));
   const items: Item[] = terrainItems(ctx, P, h);
   /**
    * Flat patches on the ground. Each sorts by its nearest point so the grass
@@ -251,8 +254,18 @@ export function drawHole(
     onGround(
       shore,
       () => {
-        fillPoly(ctx, P, shore, shade(theme.sand, -0.1));
+        const lava = h.liquid === "lava";
+        fillPoly(ctx, P, shore, lava ? "#241b18" : shade(theme.sand, -0.1));
         fillPoly(ctx, P, surface, theme.water);
+        if (lava) {
+          // A glowing rim where the crust breaks, pulsing slowly.
+          ctx.save();
+          ctx.strokeStyle = theme.waterHi;
+          ctx.globalAlpha = 0.35 + 0.25 * Math.sin(st.now * 1.7 + i);
+          ctx.lineWidth = Math.max(1, P.view.focal * 0.004);
+          if (tracePoly(ctx, P, surface)) ctx.stroke();
+          ctx.restore();
+        }
         ctx.save();
         ctx.strokeStyle = theme.waterHi;
         ctx.globalAlpha = 0.6;
@@ -302,6 +315,8 @@ export function drawHole(
     );
 
   grassTufts(ctx, P, h, theme, st.now, items);
+  surf(ctx, P, h, st.now, items);
+  lavaSmoke(ctx, P, h, st.now, items);
   // Objects, far to near, among the ground.
   for (const d of h.decor) {
     const it = decorItem(ctx, P, d, theme, st.now);
@@ -402,7 +417,113 @@ export function drawHole(
       theme.flag,
       st.obj ? (P.project([st.obj.x, st.obj.y, st.obj.z])?.slice(0, 2) as [number, number]) : null,
     );
-  drawWeatherOverlay(ctx, P, { seed: h.seed, theme: h.theme, weather: h.weather }, st.now);
+  drawWeatherOverlay(ctx, P, lookOf(h), st.now);
+}
+
+/** The hole's look for the backdrop: its park, its weather, and which way the sea lies. */
+const lookOf = (h: GolfHole) =>
+  once(h, "look", () => ({
+    seed: h.seed,
+    theme: h.theme,
+    weather: h.weather,
+    sea: !h.sea
+      ? undefined
+      : h.sea.side === 0
+        ? ("all" as const)
+        : Math.atan2(h.pin.y - h.tee.y, h.pin.x - h.tee.x) + (h.sea.side * Math.PI) / 2,
+  }));
+
+/** Surf running up the shore: short stretches, each sorted on its own among the ground. */
+function surf(
+  ctx: CanvasRenderingContext2D,
+  P: Projector,
+  h: GolfHole,
+  now: number,
+  items: Item[],
+) {
+  const sea = h.sea;
+  if (!sea) return;
+  for (const side of [1, -1] as const) {
+    if (seaOn(sea, side)) surfSide(ctx, P, h, sea.z, side, now, items);
+  }
+}
+
+function surfSide(
+  ctx: CanvasRenderingContext2D,
+  P: Projector,
+  h: GolfHole,
+  z: number,
+  side: 1 | -1,
+  now: number,
+  items: Item[],
+) {
+  const STEP = 8;
+  for (let s = -40; s < h.length + 80; s += STEP) {
+    const a = offsetAt(h, s, side * shoreAt(h, s, side));
+    if (Math.hypot(a.x - P.cam.x, a.y - P.cam.y) > 420) continue;
+    const depth = depthOf(P, a.x, a.y, z);
+    if (depth < 0.5) continue;
+    items.push({
+      depth: depth + 0.5,
+      draw: () => {
+        ctx.save();
+        ctx.lineCap = "round";
+        for (const [k, out] of [
+          [0, 0.6],
+          [1, 2.2],
+        ] as const) {
+          const wave = 0.5 + 0.5 * Math.sin(now * 1.3 + s * 0.09 + k * 2.1);
+          const pts: V3[] = [];
+          for (let u = 0; u <= STEP; u += 2) {
+            const p = offsetAt(
+              h,
+              s + u,
+              side * (shoreAt(h, s + u, side) + out + wave * (k ? 1.6 : 0.4)),
+            );
+            pts.push([p.x, p.y, z + 0.02]);
+          }
+          ctx.strokeStyle = `rgba(255,255,255,${k ? 0.25 + 0.3 * wave : 0.75})`;
+          ctx.lineWidth = Math.max(1, (P.view.focal * (k ? 0.35 : 0.5)) / depth);
+          tracePolyline(ctx, P, pts);
+          ctx.stroke();
+        }
+        ctx.restore();
+      },
+    });
+  }
+}
+
+/** Smoke curling up off lava: a few puffs over each pool, rising and fading. */
+function lavaSmoke(
+  ctx: CanvasRenderingContext2D,
+  P: Projector,
+  h: GolfHole,
+  now: number,
+  items: Item[],
+) {
+  if (h.liquid !== "lava") return;
+  h.water.forEach((w, i) => {
+    for (let k = 0; k < 4; k++) {
+      const u = (((now / 5 + k / 4 + i * 0.37) % 1) + 1) % 1;
+      const ang = k * 2.4 + i;
+      const r0 = 0.45 * Math.min(w.rx, w.ry);
+      const x = w.x + Math.cos(ang) * r0 * Math.cos(w.rot) - Math.sin(ang) * r0 * Math.sin(w.rot);
+      const y = w.y + Math.cos(ang) * r0 * Math.sin(w.rot) + Math.sin(ang) * r0 * Math.cos(w.rot);
+      const z = (w.z ?? 0) + 1 + u * 14;
+      const c = P.project([x + u * 3, y, z]);
+      if (!c || c[2] > 500) continue;
+      items.push({
+        depth: c[2],
+        draw: () => {
+          const rad = (P.view.focal * (1.2 + u * 4)) / c[2];
+          ctx.fillStyle = `rgba(90,80,80,${0.32 * (1 - u)})`;
+          ctx.beginPath();
+          ctx.arc(c[0], c[1], rad, 0, Math.PI * 2);
+          ctx.fill();
+        },
+      });
+    }
+  });
 }
 
 /** The green's shading: small quads lit by their slope, worked out once per detail level. */
@@ -590,7 +711,8 @@ function grassTufts(
 /** White stakes along the boundary every so often. */
 function stakes(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, items: Item[]) {
   for (let s = 0; s < h.length + 30; s += 30) {
-    for (const side of [-1, 1]) {
+    for (const side of [-1, 1] as const) {
+      if (seaOn(h.sea, side)) continue;
       const p = offsetAt(h, s, side * h.corridor);
       const gz = groundZ(h, p.x, p.y);
       const base = P.project([p.x, p.y, gz]);
@@ -905,8 +1027,42 @@ export function drawPlan(
     ctx.closePath();
     ctx.fill();
   };
+  const sea = h.sea;
+  if (h.terrain.wall) {
+    // Canyon walls round the boundary.
+    band(-30, h.length + 50, () => h.corridor + 14, shade(theme.rock, -0.1));
+    band(-26, h.length + 46, () => h.corridor + 5, theme.rock);
+  }
   band(-18, h.length + 38, () => h.corridor, roughColor(theme));
   band(h.fairwayFrom, h.length, (s) => fairwayHalfAt(h, s), fairColor(theme));
+  for (const side of [1, -1] as const) {
+    if (!seaOn(sea, side)) continue;
+    // From a line along the shore out to the map's edge on that side (the
+    // map has the hole running up it, so the sea's side is left or right).
+    const out = side > 0 ? -w : 2 * w;
+    const toEdge = (back: number, color: string) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      let first: [number, number] | null = null;
+      let last: [number, number] = [0, 0];
+      for (let s = -60; s <= h.length + 80; s += 4) {
+        const p = offsetAt(h, s, side * (shoreAt(h, s, side) - back));
+        last = [X(p), Y(p)];
+        if (!first) {
+          first = last;
+          ctx.moveTo(last[0], 2 * hh);
+          ctx.lineTo(...last);
+        } else ctx.lineTo(...last);
+      }
+      ctx.lineTo(last[0], -hh);
+      ctx.lineTo(out, -hh);
+      ctx.lineTo(out, 2 * hh);
+      ctx.closePath();
+      ctx.fill();
+    };
+    toEdge(BLUFF, shade(theme.sand, -0.05));
+    toEdge(0, theme.water);
+  }
   for (const s of h.sand) ellipse(s, theme.sand);
   for (const wt of h.water) {
     ellipse(wt, theme.water);

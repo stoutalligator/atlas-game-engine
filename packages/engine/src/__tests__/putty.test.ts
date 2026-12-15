@@ -35,17 +35,21 @@ import {
   themeWeekOrder,
 } from "../games/putty/day.js";
 import {
+  BLUFF,
   FEATURES,
   FRINGE,
   type GolfHole,
   HOLE_RADIUS,
   type HoleFeature,
+  featureName,
   generateHole,
   groundAt,
   groundZ,
   inBounds,
   lieAt,
+  lieName,
   pointAlong,
+  shoreAt,
   treeShape,
 } from "../games/putty/hole.js";
 import {
@@ -90,6 +94,7 @@ function field(): GolfHole {
       valley: 0,
       greenFlat: 0,
       forms: [],
+      wall: 0,
     },
   };
 }
@@ -125,6 +130,104 @@ describe("Putty holes", () => {
       }
     // A feature that doesn't suit the par falls back to a plain hole.
     expect(generateHole(77, { level: 3, par: 3, feature: "sBend" }).feature).toBe("classic");
+  });
+
+  it("runs a sea along one side (or both, on a causeway), falling to it over a bluff", () => {
+    for (let k = 0; k < 12; k++) {
+      const feature = k % 3 === 2 ? "causeway" : "coast";
+      const par = feature === "causeway" ? [4, 5][k % 2] : [3, 4, 5][k % 3];
+      const h = generateHole(400 + k, { level: k % 7, par, feature });
+      const sea = h.sea;
+      expect(sea).not.toBeNull();
+      if (!sea) continue;
+      expect(sea.side === 0).toBe(feature === "causeway");
+      for (const side of [1, -1] as const) {
+        if (!(sea.side === 0 || sea.side === side)) continue;
+        for (let s = 0; s <= h.length; s += 25) {
+          const shore = shoreAt(h, s, side);
+          const { p, a } = pointAlong(h, s);
+          const at = (d: number) => ({
+            x: p.x - Math.sin(a) * side * d,
+            y: p.y + Math.cos(a) * side * d,
+          });
+          const wet = at(shore + 3);
+          const dry = at(shore - BLUFF - 1);
+          expect(lieAt(h, wet.x, wet.y)).toBe("water");
+          expect(lieAt(h, dry.x, dry.y)).not.toBe("water");
+          // The water is below the land, and the bed below the water.
+          expect(groundZ(h, dry.x, dry.y)).toBeGreaterThan(sea.z + 1.5);
+          expect(groundZ(h, wet.x, wet.y)).toBeLessThan(sea.z + 0.11);
+          // Out past the boundary on the sea's side is the sea, never out of bounds.
+          const far = at(h.corridor + 30);
+          expect(lieAt(h, far.x, far.y)).toBe("water");
+        }
+        // A bag tossed off the bluff lands in the water and is lost there.
+        const s = h.length * 0.5;
+        const { p, a } = pointAlong(h, s);
+        const shore = shoreAt(h, s, side);
+        const from = {
+          x: p.x - Math.sin(a) * side * (shore - BLUFF - 2),
+          y: p.y + Math.cos(a) * side * (shore - BLUFF - 2),
+        };
+        const r = simulate(h, from, "cornhole", swing(a + (side * Math.PI) / 2, 0.5), {
+          record: false,
+        });
+        expect(r.outcome).toBe("water");
+        expect(r.end).toEqual(from);
+      }
+      // The tee, the green and the pin are on dry land, and nothing grows in the sea.
+      expect(lieAt(h, h.tee.x, h.tee.y)).toBe("tee");
+      expect(lieAt(h, h.pin.x, h.pin.y)).toBe("green");
+      for (const t of [...h.trees, ...h.decor]) expect(lieAt(h, t.x, t.y)).not.toBe("water");
+      for (const b of h.sand) expect(lieAt(h, b.x, b.y)).toBe("sand");
+    }
+    const ocean = Array.from({ length: 40 }, (_, k) =>
+      generateHole(500 + k, { level: 2, par: 4, feature: "coast" }),
+    );
+    for (const h of ocean)
+      expect(featureName(h)).toBe(h.theme === "seaside" ? "Ocean Cliffs" : "Lakeshore");
+  });
+
+  it("walls a canyon in on both sides and at both ends", () => {
+    for (const feature of ["canyon", "volcano"] as const) {
+      for (let k = 0; k < 6; k++) {
+        const h = generateHole(600 + k, { level: 4, par: k % 2 ? 4 : 5, feature });
+        expect(h.terrain.wall).toBeGreaterThan(25);
+        for (let s = 0; s <= h.length; s += 40) {
+          const { p, a } = pointAlong(h, s);
+          const floor = groundZ(h, p.x, p.y);
+          for (const side of [-1, 1]) {
+            const d = side * (h.corridor + 26);
+            const x = p.x - Math.sin(a) * d;
+            const y = p.y + Math.cos(a) * d;
+            expect(groundZ(h, x, y) - floor).toBeGreaterThan(h.terrain.wall * 0.6);
+            expect(lieAt(h, x, y)).toBe("oob");
+          }
+        }
+        // Closed behind the tee and past the green.
+        const behind = groundZ(h, h.tee.x, h.tee.y - 50) - groundZ(h, h.tee.x, h.tee.y);
+        expect(behind).toBeGreaterThan(h.terrain.wall * 0.6);
+        // Nothing scenic perched on the walls' faces.
+        for (const d of h.decor) {
+          const g = groundAt(h, d.x, d.y);
+          expect(Math.hypot(g[1], g[2])).toBeLessThan(1.2);
+        }
+      }
+    }
+  });
+
+  it("fills a volcano's pools and flows with lava", () => {
+    for (let k = 0; k < 6; k++) {
+      const h = generateHole(700 + k, { level: 5, par: 5, feature: "volcano" });
+      expect(h.theme).toBe("volcano");
+      expect(h.weather).toBe("ash");
+      expect(h.liquid).toBe("lava");
+      expect(h.water.length).toBeGreaterThan(0);
+      const w = h.water[0];
+      expect(lieAt(h, w.x, w.y)).toBe("water");
+      expect(lieName(h, "water")).toBe("Lava");
+    }
+    expect(lieName(generateHole(1, { level: 3 }), "water")).toBe("Water");
   });
 
   it("puts an island green in the middle of a pond", () => {
@@ -727,6 +830,37 @@ describe("Putty days", () => {
       expect(new Set(fs).size).toBe(7);
       week.forEach((date, d) => expect(FEATURES[fs[d]].pars).toContain(parFor(date)));
       expect(holeFor(week[0]).feature).toBe(fs[0]);
+    }
+  });
+
+  it("brings a rare hole now and then, at a weekend, never two weeks running, in its own park", () => {
+    let weeks = 0;
+    let rare = 0;
+    let lastRare = -9;
+    for (let w = 0; w < 52; w++) {
+      const week = Array.from({ length: 7 }, (_, d) => addDays("2027-01-04", w * 7 + d));
+      const fs = week.map(featureFor);
+      weeks++;
+      fs.forEach((f, d) => {
+        if (!FEATURES[f].rare) return;
+        rare++;
+        expect(d).toBeGreaterThanOrEqual(4);
+        expect(w - lastRare).toBeGreaterThan(1);
+        lastRare = w;
+        const theme = FEATURES[f].theme;
+        if (theme) {
+          expect(dayLook(week[d]).theme).toBe(theme);
+          expect(holeFor(week[d]).theme).toBe(theme);
+        }
+      });
+    }
+    // About one week in six or seven: special, but not so rare it never comes.
+    expect(rare).toBeGreaterThan(weeks / 12);
+    expect(rare).toBeLessThan(weeks / 4);
+    // The volcano's park never turns up in the ordinary rotation.
+    for (let k = 0; k < 120; k++) {
+      const date = addDays("2027-01-04", k);
+      if (!FEATURES[featureFor(date)].rare) expect(dayLook(date).theme).not.toBe("volcano");
     }
   });
 

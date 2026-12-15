@@ -34,13 +34,13 @@ import {
   tossHeight,
 } from "./controls.js";
 import {
-  FEATURES,
   type GolfHole,
-  LIE_NAMES,
   type Vec2,
   alongLine,
+  featureName,
   groundZ,
   lieAt,
+  lieName,
   pointAlong,
 } from "./hole.js";
 import { type ItemPose, drawHole, drawPlan, tracerOf } from "./holeRender.js";
@@ -463,7 +463,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
             ? "On the green"
             : lie === "fringe"
               ? "Just off the green"
-              : LIE_NAMES[lie];
+              : lieName(hole, lie);
         const toGo = left < 5 ? `${left.toFixed(1)} m to the pin` : `${Math.round(left)} m to go`;
         const cheer = res.events.some((e) => e.kind === "stick")
           ? "Stuck in a tree!"
@@ -487,7 +487,13 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         toastTimer.current = window.setTimeout(() => setToast(null), 2600);
       }
       if (penalty) {
-        setBanner(res.outcome === "water" ? "Splash! +1 stroke" : "Out of bounds! +1 stroke");
+        setBanner(
+          res.outcome === "oob"
+            ? "Out of bounds! +1 stroke"
+            : hole.liquid === "lava"
+              ? "Into the lava! +1 stroke"
+              : "Splash! +1 stroke",
+        );
         buzz(60);
         window.setTimeout(() => setBanner(null), 1800);
       } else setBanner(null);
@@ -784,6 +790,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
   const drawFx = (ctx: CanvasRenderingContext2D, P: Projector, now: number) => {
     const L = live.current;
     L.fx = L.fx.filter((f) => now - f.t0 < 1.4);
+    const lava = hole.liquid === "lava";
     for (const f of L.fx) {
       const u = (now - f.t0) / 1.4;
       ctx.save();
@@ -796,7 +803,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
             const t = (a / 24) * Math.PI * 2;
             pts.push([f.x + Math.cos(t) * v * 3.2, f.y + Math.sin(t) * v * 3.2, f.z + 0.01]);
           }
-          ctx.strokeStyle = `rgba(255,255,255,${(0.85 * (1 - v)).toFixed(3)})`;
+          ctx.strokeStyle = `rgba(${lava ? "255,170,60" : "255,255,255"},${(0.85 * (1 - v)).toFixed(3)})`;
           ctx.lineWidth = 2;
           ctx.beginPath();
           let started = false;
@@ -810,7 +817,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           ctx.stroke();
         }
         // Droplets thrown up and falling back.
-        ctx.fillStyle = `rgba(235,248,255,${(1 - u).toFixed(3)})`;
+        ctx.fillStyle = `rgba(${lava ? "255,120,40" : "235,248,255"},${(1 - u).toFixed(3)})`;
         for (let k = 0; k < 10; k++) {
           const a = k * 2.4;
           const t = u * 1.4;
@@ -925,7 +932,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         const el = L.shot.el;
         while (L.shot.played < res.events.length && res.events[L.shot.played].t <= el) {
           const ev = res.events[L.shot.played];
-          const sfx = EVENT_SFX[ev.kind];
+          const sfx =
+            ev.kind === "splash" && hole.liquid === "lava" ? "sizzle" : EVENT_SFX[ev.kind];
           if (sfx) audio.play(sfx, Math.min(1, ev.speed / 12));
           if (ev.kind === "trunk" || ev.kind === "stick") buzz(14);
           const at = frameAt(res, ev.t);
@@ -1023,8 +1031,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         pose && L.shot
           ? pose.z - groundZ(hole, pose.x, pose.y) > 0.15
             ? "In the air"
-            : LIE_NAMES[lieAt(hole, pose.x, pose.y)]
-          : LIE_NAMES[lieAt(hole, S.spot.x, S.spot.y)];
+            : lieName(hole, lieAt(hole, pose.x, pose.y))
+          : lieName(hole, lieAt(hole, S.spot.x, S.spot.y));
       if (distRef.current && distRef.current.textContent !== distText)
         distRef.current.textContent = distText;
       if (lieRef.current && lieRef.current.textContent !== lieText)
@@ -1559,7 +1567,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           <>
             <div className="pt-title-card">
               {title && <span className="pt-title-kicker">{title}</span>}
-              <b>{FEATURES[hole.feature].name}</b>
+              <b>{featureName(hole)}</b>
               <span className="pt-title-par">
                 Par {hole.par} · {Math.round(hole.length)} m
               </span>

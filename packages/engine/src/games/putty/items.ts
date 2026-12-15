@@ -474,10 +474,19 @@ export function simulate(
     v.x = fx * vh;
     v.y = fy * vh;
     v.z = (4 * H) / T;
+    // Thrown things (and an arrow) leave the hand at shoulder height; balls are
+    // struck or kicked off the ground.
     p.z +=
-      item === "cornhole" || item === "football" || item === "frisbee" || item === "javelin"
+      item === "cornhole" ||
+      item === "football" ||
+      item === "frisbee" ||
+      item === "javelin" ||
+      item === "bow"
         ? 1.1
         : 0.03;
+    // An arrow keeps its flight time (and so its carry) from up there: it
+    // leaves a little flatter instead, so it still lands where the sight says.
+    if (item === "bow") v.z -= 1.07 / T;
     ev("launch", vh);
     push(true);
     let g = gEff;

@@ -2,7 +2,8 @@
 // Monday a short, open par 3, working up through par 4s to long par 5s with
 // doglegs, water carries and small greens at the weekend. The park and the
 // hole's feature (an island green, a valley…) rotate through the week, never
-// the same two days running.
+// the same two days running. Some weekends bring a rare hole (a volcano, a
+// causeway).
 
 import { addDays, dayIndex, weekday } from "../../core/daily.js";
 import { hashString, mulberry32 } from "../../core/rng.js";
@@ -25,7 +26,7 @@ const mondayOf = (date: string) => addDays(date, -levelForWeekday(weekday(date))
 export function themeWeekOrder(monday: string, before: ThemeId | null): ThemeId[] {
   const rng = mulberry32(hashString(`putty:parks:${monday}`));
   for (let k = 0; k < 4; k++) rng();
-  const all = Object.keys(THEMES) as ThemeId[];
+  const all = (Object.keys(THEMES) as ThemeId[]).filter((t) => !THEMES[t].special);
   for (let attempt = 0; attempt < 200; attempt++) {
     const bag = [...all];
     for (let i = bag.length - 1; i > 0; i--) {
@@ -55,9 +56,9 @@ function parksFor(date: string): ThemeId[] {
   return order;
 }
 
-/** The park and weather for a day: the hole is played in them. */
+/** The park and weather for a day: the hole is played in them (a volcano brings its own). */
 export function dayLook(date: string): DayLook {
-  const theme = parksFor(date)[levelForWeekday(weekday(date))];
+  const theme = FEATURES[featureFor(date)].theme ?? parksFor(date)[levelForWeekday(weekday(date))];
   const rng = mulberry32(hashString(`putty:weather:${date}`));
   for (let k = 0; k < 4; k++) rng();
   return { theme, weather: pickWeather(theme, rng()) };
@@ -80,6 +81,9 @@ export function parFor(date: string): number {
 
 const featureWeeks = new Map<string, HoleFeature[]>();
 
+/** Share of weeks with a rare hole (a volcano…) on one of their weekend days, never two running. */
+const RARE_WEEKS = 0.2;
+
 /**
  * One week's features, Monday first: each fits its day's par, none twice in a
  * week, two days running, or on the same weekday as the week before.
@@ -91,14 +95,30 @@ function featuresFor(date: string): HoleFeature[] {
   const last = monday <= SCHEDULE_EPOCH ? null : featuresFor(addDays(monday, -7));
   const rng = mulberry32(hashString(`putty:features:${monday}`));
   for (let k = 0; k < 4; k++) rng();
-  const all = Object.keys(FEATURES) as HoleFeature[];
+  const all = (Object.keys(FEATURES) as HoleFeature[]).filter((f) => !FEATURES[f].rare);
   for (let i = all.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [all[i], all[j]] = [all[j], all[i]];
   }
+  // Now and then a rare hole, on Friday, Saturday or Sunday.
+  const rare = (Object.keys(FEATURES) as HoleFeature[]).filter((f) => FEATURES[f].rare);
+  const rareRoll = rng();
+  const rareFeature = rare[Math.floor(rng() * rare.length)];
+  const rareDay = 4 + Math.floor(rng() * 3);
   const week: HoleFeature[] = [];
   for (let d = 0; d < 7; d++) {
     const par = parFor(addDays(monday, d));
+    if (
+      d === rareDay &&
+      rareRoll < RARE_WEEKS &&
+      rareFeature &&
+      // Never two weeks running.
+      !last?.some((f) => FEATURES[f].rare) &&
+      FEATURES[rareFeature].pars.includes(par)
+    ) {
+      week.push(rareFeature);
+      continue;
+    }
     const fits = (f: HoleFeature) =>
       FEATURES[f].pars.includes(par) && !week.includes(f) && !(d === 0 && f === last?.[6]);
     week.push(all.find((f) => fits(f) && f !== last?.[d]) ?? all.find(fits) ?? "classic");

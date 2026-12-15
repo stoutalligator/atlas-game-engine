@@ -4,7 +4,16 @@
 // shaded by the sun and hazed with distance, and each face is sorted with the
 // trees and the ball so hills hide what's behind them.
 
-import { type GolfHole, fairwayHalfAt, groundZ, pointAlong } from "./hole.js";
+import {
+  BLUFF,
+  type GolfHole,
+  fairwayHalfAt,
+  groundZ,
+  pastShore,
+  pointAlong,
+  seaOn,
+  shoreAt,
+} from "./hole.js";
 import { type Item, type Projector, type V3, hexToRgb, mix, tracePoly } from "./render.js";
 
 /**
@@ -26,6 +35,8 @@ interface Mesh {
   /** Each quad's colour as an index into `rgb`. */
   color: Uint16Array;
   rgb: [number, number, number][];
+  /** Colours that are open water: they haze towards the sky, not the land. */
+  wet: Set<number>;
 }
 
 const ROW = 5.5;
@@ -60,6 +71,9 @@ function makeGroundColors(t: Theme) {
     out: shadeRgb(ground, -0.03),
     rough: shadeRgb(mixRgb(felt, ground, 0.28), -0.08),
     fairway: shadeRgb(mixRgb(felt, ground, 0.12), 0.2),
+    rock: hexToRgb(t.rock),
+    beach: hexToRgb(t.sand),
+    sea: hexToRgb(t.water),
   };
 }
 
@@ -69,20 +83,42 @@ const jitter = (i: number, j: number) => {
   return n - Math.floor(n);
 };
 
+/** On a side with sea, the index of the column at the water's edge. */
+const SHORE_COL = 5;
+
+/**
+ * Offsets of the mesh's columns from the centre line on one side, inner to
+ * outer: the fairway's edge, the boundary, and past it; a canyon's walls; or
+ * the top of the bluff and the water's edge on the side the sea is on.
+ */
+function columns(h: GolfHole, s: number, side: 1 | -1): number[] {
+  const c = h.corridor;
+  if (seaOn(h.sea, side)) {
+    const shore = shoreAt(h, s, side);
+    const top = shore - BLUFF;
+    const fw = Math.min(fairwayHalfAt(h, s), top - 2);
+    // Not far out: wider faces fold over on the inside of a bend. The
+    // backdrop carries the sea on to the horizon.
+    return [0, fw * 0.5, fw, (fw + top) / 2, top, shore, shore + 30, shore + 110];
+  }
+  const fw = Math.min(fairwayHalfAt(h, s), c - 4);
+  if (h.terrain.wall)
+    return [0, fw * 0.5, fw, (fw + c) / 2, c, c + 4, c + 9, c + 15, c + 22, c + 50];
+  return [0, fw * 0.5, fw, c - (c - fw) * (2 / 3), c - (c - fw) / 3, c, c + 30, c + 75];
+}
+
 function buildMesh(h: GolfHole): Mesh {
   const theme = THEMES[h.theme];
   const C = groundColors(theme);
   const from = -40;
   const to = h.length + 80;
   const rows = Math.ceil((to - from) / ROW) + 1;
-  const halves = (s: number) => {
-    const fw = Math.min(fairwayHalfAt(h, s), h.corridor - 4);
-    const c = h.corridor;
-    const W = c + 75;
-    return [W, c + 30, c, c - (c - fw) / 3, c - ((c - fw) * 2) / 3, fw, fw * 0.5, 0];
-  };
-  const cols = halves(0).length * 2 - 1;
+  const per = columns(h, 0, 1).length;
+  const cols = per * 2 - 1;
+  const sea = h.sea;
   const v = new Float64Array(rows * cols * 3);
+  // Signed offset of every column, row by row (left positive).
+  const offs = new Float64Array(rows * cols);
   for (let r = 0; r < rows; r++) {
     const s = from + r * ROW;
     const p = pointAlong(h, s).p;
@@ -90,8 +126,9 @@ function buildMesh(h: GolfHole): Mesh {
     const a0 = pointAlong(h, s - 3).p;
     const a1 = pointAlong(h, s + 3).p;
     const a = Math.atan2(a1.y - a0.y, a1.x - a0.x);
-    const hs = halves(s);
-    const ds = [...hs.map((d) => -d), ...hs.slice(0, -1).reverse()];
+    const right = columns(h, s, -1);
+    const left = columns(h, s, 1);
+    const ds = [...right.map((d) => -d).reverse(), ...left.slice(1)];
     for (let c = 0; c < cols; c++) {
       const d = ds[c];
       const x = p.x - Math.sin(a) * d;
@@ -99,30 +136,47 @@ function buildMesh(h: GolfHole): Mesh {
       const k = (r * cols + c) * 3;
       v[k] = x;
       v[k + 1] = y;
-      v[k + 2] = groundZ(h, x, y);
+      // Open water lies flat at its level.
+      v[k + 2] = sea && pastShore(h, s, d) >= -0.01 ? sea.z : groundZ(h, x, y);
+      offs[r * cols + c] = d;
     }
   }
   const nq = (rows - 1) * (cols - 1);
   const q = new Uint32Array(nq * 4);
   const color = new Uint16Array(nq);
   const rgb: [number, number, number][] = [];
+  const wet = new Set<number>();
   const index = new Map<string, number>();
-  const mid = (cols - 1) / 2;
   let n = 0;
+  const mid = per - 1;
   // The hole's middle height, so high ground can catch more light than low.
   let zMid = 0;
   for (let r = 0; r < rows; r++) zMid += v[(r * cols + (cols - 1) / 2) * 3 + 2];
   zMid /= rows;
   for (let r = 0; r + 1 < rows; r++) {
     const s = from + (r + 0.5) * ROW;
+    const fw = fairwayHalfAt(h, s);
     for (let c = 0; c + 1 < cols; c++) {
       const i0 = r * cols + c;
       const quad = [i0, i0 + 1, i0 + cols + 1, i0 + cols];
       q.set(quad, n * 4);
-      // Which band across the hole: 0 at the centre line out to 7 at the edge.
-      const band = Math.min(Math.abs(c - mid), Math.abs(c + 1 - mid));
-      const fairway = band < 2 && s >= h.fairwayFrom && s <= h.length;
-      const zone = band >= 5 ? "out" : fairway ? "fairway" : "rough";
+      // Which zone the face is in, from its columns' offsets.
+      const da = offs[i0];
+      const db = offs[i0 + 1];
+      const inner = Math.min(Math.abs(da), Math.abs(db));
+      const outer = Math.max(Math.abs(da), Math.abs(db));
+      // On a side with sea, the faces from the shore column out are water and
+      // the one inside it is the bluff (see `columns`).
+      const side = c >= mid ? 1 : -1;
+      const j = side > 0 ? c - mid : mid - c - 1;
+      const wetSide = seaOn(sea, side);
+      const isSea = wetSide && j >= SHORE_COL;
+      const bluff = wetSide && j === SHORE_COL - 1;
+      const fairway =
+        !bluff &&
+        outer <= Math.min(fw, h.corridor - 4) + 0.01 &&
+        s >= h.fairwayFrom &&
+        s <= h.length;
       // Sunlight on the face, from the normal of its diagonals.
       const P = (i: number) => [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]];
       const A = P(quad[0]);
@@ -140,14 +194,33 @@ function buildMesh(h: GolfHole): Mesh {
         nz = -nz;
       }
       const len = Math.hypot(nx, ny, nz) || 1;
+      // Steep ground is bare rock: cliffs, a bluff, a canyon's walls.
+      const steep = nz / len < 0.72;
+      const zone: keyof typeof C = isSea
+        ? "sea"
+        : steep && (bluff || inner >= h.corridor - 0.01)
+          ? "rock"
+          : bluff
+            ? "beach"
+            : inner >= h.corridor - 0.01
+              ? "out"
+              : fairway
+                ? "fairway"
+                : "rough";
       const lit = (nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) / len;
-      let amt = Math.max(-0.4, Math.min(0.3, (lit - SUN[2]) * 4.2));
+      let amt = isSea ? 0 : Math.max(-0.4, Math.min(0.3, (lit - SUN[2]) * 4.2));
+      // Rock takes the light more softly, so a dark stone stays dark.
+      if (zone === "rock") amt *= 0.55;
       const zq = (A[2] + B[2] + Cq[2] + D[2]) / 4;
-      amt += Math.max(-0.07, Math.min(0.07, (zq - zMid) * 0.012));
+      if (!isSea) amt += Math.max(-0.07, Math.min(0.07, (zq - zMid) * 0.012));
       if (zone === "fairway") amt += Math.floor(s / (ROW * 2)) % 2 ? -0.035 : 0.02;
       else if (zone === "rough")
         // Fainter, wider mowing stripes: they bunch and spread over the slopes.
         amt += (Math.floor(s / (ROW * 3)) % 2 ? -0.03 : 0.015) + (jitter(r, c) - 0.5) * 0.02;
+      else if (zone === "rock")
+        // Bands of strata across the rock.
+        amt += (Math.floor(zq / 3.2) % 2 ? -0.07 : 0.05) + (jitter(r, c) - 0.5) * 0.05;
+      else if (zone === "sea") amt += (jitter(r, c) - 0.5) * 0.03;
       else amt += (jitter(r, c) - 0.5) * 0.035;
       const base = C[zone];
       const shaded = shadeRgb(base, Math.round(amt * 100) / 100);
@@ -157,12 +230,13 @@ function buildMesh(h: GolfHole): Mesh {
         ci = rgb.length;
         rgb.push(shaded);
         index.set(key, ci);
+        if (isSea) wet.add(ci);
       }
       color[n] = ci;
       n++;
     }
   }
-  return { v, q, color, rgb };
+  return { v, q, color, rgb, wet };
 }
 
 function meshFor(h: GolfHole): Mesh {
@@ -185,6 +259,7 @@ export function terrainItems(ctx: CanvasRenderingContext2D, P: Projector, h: Gol
   const M = meshFor(h);
   const theme = THEMES[h.theme];
   const haze = hexToRgb(mix(theme.groundFar, WEATHER[h.weather].skyBottom, 0.45));
+  const seaHaze = hexToRgb(mix(theme.water, WEATHER[h.weather].skyBottom, 0.55));
   let cache = fills.get(M);
   if (!cache) {
     cache = new Map();
@@ -194,7 +269,7 @@ export function terrainItems(ctx: CanvasRenderingContext2D, P: Projector, h: Gol
     const key = ci * 64 + step;
     let f = cache.get(key);
     if (!f) {
-      const c = mixRgb(M.rgb[ci], haze, (step / HAZE_STEPS) * 0.5);
+      const c = mixRgb(M.rgb[ci], M.wet.has(ci) ? seaHaze : haze, (step / HAZE_STEPS) * 0.5);
       f = `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
       cache.set(key, f);
     }

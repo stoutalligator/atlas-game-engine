@@ -177,6 +177,8 @@ export interface Look {
   seed: number;
   theme: ThemeId;
   weather: WeatherId;
+  /** Which way the open sea lies (world radians), if there is one, or "all" round: water to the horizon there. */
+  sea?: number | "all";
 }
 
 interface Scenery {
@@ -221,7 +223,8 @@ export function drawBackdrop(ctx: CanvasRenderingContext2D, P: Projector, look: 
   const { w, h } = P.view;
   const horizon = P.view.cy - P.view.focal * Math.tan(P.cam.pitch);
   drawSky(ctx, P, weather, S, horizon);
-  drawHills(ctx, P, theme, S, horizon);
+  const land = landToward(P, look.sea);
+  drawHills(ctx, P, theme, S, horizon, land);
   // Ground below the horizon, hazier towards it.
   const g = ctx.createLinearGradient(0, horizon, 0, h);
   g.addColorStop(0, mix(theme.groundFar, weather.skyBottom, 0.35));
@@ -229,6 +232,35 @@ export function drawBackdrop(ctx: CanvasRenderingContext2D, P: Projector, look: 
   g.addColorStop(1, theme.ground);
   ctx.fillStyle = g;
   ctx.fillRect(0, horizon, w, h - horizon);
+  if (look.sea !== undefined) {
+    // The sea out to the horizon, in strips where it lies that way.
+    const sg = ctx.createLinearGradient(0, horizon, 0, h);
+    sg.addColorStop(0, mix(theme.water, weather.skyBottom, 0.55));
+    sg.addColorStop(0.3, mix(theme.water, weather.skyBottom, 0.2));
+    sg.addColorStop(1, theme.water);
+    ctx.fillStyle = sg;
+    // One run of columns where the sea is: a headland's edge far off.
+    let x0 = -1;
+    for (let px = 0; px < w + 4; px += 4) {
+      const wet = px < w && land(px) < 0.5;
+      if (wet && x0 < 0) x0 = px;
+      if (!wet && x0 >= 0) {
+        ctx.fillRect(x0, horizon, Math.min(px, w) - x0, h - horizon);
+        x0 = -1;
+      }
+    }
+  }
+}
+
+/** For each screen column, 1 where land lies on the horizon and 0 where the sea does. */
+function landToward(P: Projector, sea: number | "all" | undefined): (px: number) => number {
+  if (sea === undefined) return () => 1;
+  if (sea === "all") return () => 0;
+  return (px) => {
+    const az = P.cam.yaw + Math.atan((P.view.cx - px) / P.view.focal);
+    const c = Math.cos(az - sea);
+    return 1 - Math.max(0, Math.min(1, (c + 0.1) / 0.35));
+  };
 }
 
 /** The weather's light over everything, and rain. */
@@ -289,9 +321,11 @@ function drawSky(
     ctx.fill();
   }
   const cloudColor =
-    weather.id === "rain" || weather.id === "overcast" || weather.id === "snow"
-      ? "rgba(235,240,245,0.85)"
-      : "rgba(255,255,255,0.92)";
+    weather.id === "ash"
+      ? "rgba(62,48,50,0.85)"
+      : weather.id === "rain" || weather.id === "overcast" || weather.id === "snow"
+        ? "rgba(235,240,245,0.85)"
+        : "rgba(255,255,255,0.92)";
   for (const cl of C.clouds.slice(0, weather.clouds)) {
     let d = cl.az - P.cam.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -314,6 +348,7 @@ function drawHills(
   theme: Theme,
   C: Scenery,
   horizon: number,
+  land: (px: number) => number,
 ) {
   const { w } = P.view;
   C.hills.forEach((heights, layer) => {
@@ -329,7 +364,7 @@ function drawHills(
       const t = u - k;
       const s = (1 - Math.cos(t * Math.PI)) / 2;
       const hh = heights[k % n] * (1 - s) + heights[(k + 1) % n] * s;
-      ctx.lineTo(px, horizon - P.view.focal * (layer === 0 ? 0.07 : 0.035) * hh);
+      ctx.lineTo(px, horizon - P.view.focal * (layer === 0 ? 0.07 : 0.035) * hh * land(px));
     }
     ctx.lineTo(w, horizon + 1);
     ctx.closePath();
@@ -477,7 +512,7 @@ export function decorItem(
           break;
         }
         case "rock": {
-          ctx.fillStyle = theme.id === "canyon" ? "#b5653b" : "#9aa3ab";
+          ctx.fillStyle = theme.rock;
           ctx.beginPath();
           ctx.ellipse(bx, by - px * 0.12 * s, px * 0.32 * s, px * 0.2 * s, 0, Math.PI, 0);
           ctx.lineTo(bx + px * 0.32 * s, by);
@@ -559,6 +594,23 @@ function drawWeather(
       ctx.lineTo(x - 3, y + 14 * d.l);
     }
     ctx.stroke();
+    ctx.restore();
+  }
+  if (weather.id === "ash") {
+    // Embers drifting up and flakes of ash drifting down.
+    ctx.save();
+    for (const [i, d] of C.drops.entries()) {
+      const ember = i % 3 === 0;
+      const y = ember
+        ? (1 - ((d.y + now * 0.05 * d.s) % 1)) * h
+        : ((d.y + now * 0.03 * d.s * d.l) % 1) * h;
+      const x = (((d.x + Math.sin(now * 0.7 + d.y * 17) * 0.015) % 1) + 1) % 1;
+      ctx.globalAlpha = ember ? 0.55 + 0.4 * Math.sin(now * 5 + i) ** 2 : 0.5;
+      ctx.fillStyle = ember ? "#ffb347" : "#8a7f7a";
+      ctx.beginPath();
+      ctx.arc(x * w, y, ember ? 0.8 + d.l : 0.7 + d.l * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
   if (weather.id === "snow") {

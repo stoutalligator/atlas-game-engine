@@ -4,7 +4,9 @@
 // either side out to the out-of-bounds line, trees, sand and water, and a
 // pitched green whose slopes roll a croquet ball or a soccer ball. Each hole
 // has a feature that gives it its character: an island green, a valley, a
-// green up on a plateau, and so on.
+// green up on a plateau, the sea (or a big lake) along one side, a canyon's
+// floor between rock walls, and now and then something rarer: a crater with
+// lava in it, or a causeway with water on both sides.
 
 import { type Rng, mulberry32 } from "../../core/rng.js";
 import {
@@ -15,6 +17,7 @@ import {
   type WeatherId,
   type Wind,
   pickLook,
+  pickWeather,
 } from "./themes.js";
 
 export interface Vec2 {
@@ -87,6 +90,28 @@ export interface Terrain {
   greenFlat: number;
   /** Landforms laid on top of the levelled land: a raised tee, a plateau, a bowl's rim. */
   forms: Landform[];
+  /**
+   * Rock walls this high just past the boundary, closing behind the tee and
+   * past the green too: the hole lies on a canyon's (or a crater's) floor.
+   */
+  wall: number;
+}
+
+/**
+ * Open water along one side of the hole (or both): a sea or a big lake. Its shore runs
+ * with the hole, `at` metres out from the centre line (wandering a little, and
+ * closing in by the green), the land dropping to it over a bluff.
+ */
+export interface Sea {
+  /** Which side: 1 left of the line looking from the tee, -1 right, 0 both (a causeway). */
+  side: 1 | -1 | 0;
+  at: number;
+  /** Where the shore closes in round the green, and how far out it comes there. */
+  greenS: number;
+  greenAt: number;
+  wobble: number;
+  /** Level of the water. */
+  z: number;
 }
 
 /**
@@ -114,9 +139,22 @@ export type HoleFeature =
   | "lakeDogleg"
   | "sBend"
   | "chute"
-  | "links";
+  | "links"
+  | "coast"
+  | "canyon"
+  | "volcano"
+  | "causeway";
 
-export const FEATURES: Record<HoleFeature, { name: string; pars: number[] }> = {
+export interface FeatureSpec {
+  name: string;
+  pars: number[];
+  /** Turns up now and then, not every week, and always at the weekend. */
+  rare?: boolean;
+  /** Played in this park whatever the day's park would have been. */
+  theme?: ThemeId;
+}
+
+export const FEATURES: Record<HoleFeature, FeatureSpec> = {
   classic: { name: "Parkland", pars: [3, 4, 5] },
   island: { name: "Island Green", pars: [3, 4] },
   valley: { name: "The Valley", pars: [3, 4, 5] },
@@ -128,7 +166,17 @@ export const FEATURES: Record<HoleFeature, { name: string; pars: number[] }> = {
   sBend: { name: "S-Bend", pars: [5] },
   chute: { name: "Tree Chute", pars: [3, 4, 5] },
   links: { name: "Links", pars: [3, 4, 5] },
+  coast: { name: "Coastline", pars: [3, 4, 5] },
+  canyon: { name: "Canyon Floor", pars: [3, 4, 5] },
+  volcano: { name: "Volcano Crater", pars: [4, 5], rare: true, theme: "volcano" },
+  causeway: { name: "The Causeway", pars: [4, 5], rare: true },
 };
+
+/** A hole's name: a coastline in a park without a sea is on a lake. */
+export function featureName(h: Pick<GolfHole, "feature" | "theme">): string {
+  if (h.feature === "coast") return h.theme === "seaside" ? "Ocean Cliffs" : "Lakeshore";
+  return FEATURES[h.feature].name;
+}
 
 export interface GolfHole {
   seed: number;
@@ -154,6 +202,9 @@ export interface GolfHole {
   terrain: Terrain;
   sand: Patch[];
   water: Patch[];
+  /** What the ponds hold: water, or on a volcano, lava. It plays the same. */
+  liquid: "water" | "lava";
+  sea: Sea | null;
   trees: Tree[];
   decor: Decor[];
   theme: ThemeId;
@@ -173,6 +224,10 @@ export const LIE_NAMES: Record<Lie, string> = {
   water: "Water",
   oob: "Out of bounds",
 };
+
+/** What a lie is called on this hole (its water may be lava). */
+export const lieName = (h: Pick<GolfHole, "liquid">, lie: Lie): string =>
+  lie === "water" && h.liquid === "lava" ? "Lava" : LIE_NAMES[lie];
 
 /** Holed: at rest within this distance of the pin. */
 export const HOLE_RADIUS = 1;
@@ -284,14 +339,47 @@ export function lieAt(h: GolfHole, x: number, y: number): Lie {
   for (const w of h.water) if (inWater(w, x, y)) return "water";
   // One look along the line serves both the bounds and the fairway.
   const { s, d } = alongLine(h, x, y);
+  const past = pastShore(h, s, d);
+  if (past > 0) return "water";
   if (s < -18 || s > h.length + PAST_PIN || Math.abs(d) > h.corridor) return "oob";
   for (const p of h.sand) if (inPatch(p, x, y)) return "sand";
   const g = patchRadius(h.green, x, y);
   if (g <= 1) return "green";
   if (inPatch(h.green, x, y, FRINGE)) return "fringe";
   if (inTeeBox(h, x, y)) return "tee";
-  if (s >= h.fairwayFrom && s <= h.length && Math.abs(d) <= fairwayHalfAt(h, s)) return "fairway";
+  if (s >= h.fairwayFrom && s <= h.length && Math.abs(d) <= fairwayHalfAt(h, s)) {
+    // The mowing stops short of the bluff above the water.
+    if (past <= -BLUFF - 2) return "fairway";
+  }
   return "rough";
+}
+
+/** How wide the bluff is that the land falls to the sea over, metres. */
+export const BLUFF = 7;
+
+/** Whether the sea lies on this side of the line (1 left, -1 right). */
+export const seaOn = (sea: Sea | null, side: 1 | -1): sea is Sea =>
+  sea !== null && (sea.side === 0 || sea.side === side);
+
+/** How far out from the centre line the shore is at a distance along it, on a side the sea is on. */
+export function shoreAt(h: Pick<GolfHole, "sea">, s: number, side: 1 | -1 = 1): number {
+  const sea = h.sea;
+  if (!sea) return Number.POSITIVE_INFINITY;
+  // Each shore of a causeway wanders on its own.
+  const w = sea.wobble + (side < 0 ? 2.3 : 0);
+  const wander = 1 + 0.12 * Math.sin(s / 47 + w) + 0.07 * Math.sin(s / 19 + w * 2);
+  const near = 1 - smooth(Math.abs(s - sea.greenS) / 70);
+  return lerp(sea.at * wander, sea.greenAt, near);
+}
+
+/**
+ * How far past the shore a point is (s along the line, d off it): positive in
+ * the water, negative on land; -Infinity on a side with no sea.
+ */
+export function pastShore(h: Pick<GolfHole, "sea">, s: number, d: number): number {
+  const side = d >= 0 ? 1 : -1;
+  if (!seaOn(h.sea, side)) return Number.NEGATIVE_INFINITY;
+  return side * d - shoreAt(h, s, side);
 }
 
 /** Lies looked up on a fine grid, for drawing (play always uses `lieAt`). */
@@ -350,9 +438,10 @@ function landRaw(h: GolfHole, x: number, y: number): number {
     const d = Math.hypot(x - b.x, y - b.y);
     if (d < b.r) z += (b.h * (1 + Math.cos((Math.PI * d) / b.r))) / 2;
   }
-  // Banks rising past the boundary, so the hole sits in its own valley.
-  const { d } = alongLine(h, x, y);
-  z += T.bank * smooth((Math.abs(d) - h.corridor + 8) / 40);
+  // Banks rising past the boundary, so the hole sits in its own valley
+  // (not on the side running down to the sea).
+  const { s, d } = alongLine(h, x, y);
+  if (!seaOn(h.sea, d >= 0 ? 1 : -1)) z += T.bank * smooth((Math.abs(d) - h.corridor + 8) / 40);
   // A valley: the rough climbs away from the fairway on both sides.
   if (T.valley)
     z += T.valley * smooth((Math.abs(d) - h.fairwayHalf) / (h.corridor - h.fairwayHalf + 10));
@@ -364,7 +453,22 @@ function landRaw(h: GolfHole, x: number, y: number): number {
   const rg = (patchRadius(g, x, y) - 1) * Math.min(g.rx, g.ry);
   const wg = 1 - smooth((rg - T.greenFlat) / GREEN_FADE);
   z += (T.zGreen - z) * wg;
-  return z + formsAt(T.forms, x, y);
+  z += formsAt(T.forms, x, y);
+  if (T.wall) {
+    // Canyon walls in two steps, past the boundary and round both ends.
+    const out = Math.max(Math.abs(d) - h.corridor, -s - 24, s - h.length - PAST_PIN - 6);
+    z += T.wall * (0.55 * smooth((out + 1) / 7) + 0.45 * smooth((out - 12) / 8));
+  }
+  const sea = h.sea;
+  if (sea) {
+    // The land falls over a bluff to the water's edge, then the bed shelves away.
+    const e = pastShore(h, s, d);
+    if (e > -BLUFF) {
+      const bed = sea.z + 0.1 - 2.5 * smooth(e / 18);
+      z = e < 0 ? bed + (z - bed) * (1 - smooth((e + BLUFF) / BLUFF)) : bed;
+    }
+  }
+  return z;
 }
 
 function formsAt(forms: Landform[], x: number, y: number): number {
@@ -559,11 +663,17 @@ export function generateHole(
 ): GolfHole {
   const rng = mulberry32(seed);
   for (let k = 0; k < 4; k++) rng();
-  const look = pickLook(rng, level, day);
+  const look0 = pickLook(rng, level, day);
   const lv = level / 6;
   const par = parIn === 3 || parIn === 4 ? parIn : 5;
   const feature: HoleFeature =
     featureIn && FEATURES[featureIn].pars.includes(par) ? featureIn : "classic";
+  // A volcano is played in its own park, whatever the day's would have been.
+  const special = FEATURES[feature].theme;
+  const look =
+    special && look0.theme !== special
+      ? { ...look0, theme: special, weather: pickWeather(special, 0.5) }
+      : look0;
   const is = (...fs: HoleFeature[]) => fs.includes(feature);
 
   // Length and shape: short and straight early in the week, long with doglegs later.
@@ -617,9 +727,12 @@ export function generateHole(
   let fairwayHalf = lerp(22, 13, lv) + rng() * 3;
   if (is("chute")) fairwayHalf *= 0.8;
   if (is("links")) fairwayHalf *= 1.15;
+  const walled = is("canyon", "volcano");
   const corridor = is("chute")
     ? fairwayHalf + 13 + rng() * 4
-    : fairwayHalf + lerp(38, 22, lv) + rng() * 6;
+    : walled
+      ? fairwayHalf + 15 + rng() * 6
+      : fairwayHalf + lerp(38, 22, lv) + rng() * 6;
 
   // The green: an ellipse round the end of the line, smaller later in the week.
   const gr = lerp(17, 10.5, lv) + rng() * 2.5 + (is("island") ? 3 : 0);
@@ -701,9 +814,12 @@ export function generateHole(
       valley: 0,
       greenFlat: 0,
       forms: [],
+      wall: 0,
     },
     sand: [],
     water: [],
+    liquid: is("volcano") ? "lava" : "water",
+    sea: null,
     trees: [],
     decor: [],
     theme: look.theme,
@@ -721,6 +837,18 @@ export function generateHole(
     return { x: p.x - Math.sin(a) * d, y: p.y + Math.cos(a) * d };
   };
   const greenFront = alongLine(hole, green.x, green.y).s - Math.max(green.rx, green.ry) - FRINGE;
+  // Water across the hole runs out past the boundary, or in a canyon, to the walls' feet.
+  const across = walled ? corridor - 1 : corridor + 8;
+  /** A pond kept clear of a canyon's walls. */
+  const clearOfWalls = (w: Patch) =>
+    !walled ||
+    Array.from({ length: 16 }, (_, k) => (k / 16) * Math.PI * 2).every((t) => {
+      const u = Math.cos(t) * w.rx;
+      const v = Math.sin(t) * w.ry;
+      const x = w.x + u * Math.cos(w.rot) - v * Math.sin(w.rot);
+      const y = w.y + u * Math.sin(w.rot) + v * Math.cos(w.rot);
+      return Math.abs(alongLine(hole, x, y).d) < corridor - 2;
+    });
 
   // Water. The feature's own first, then the usual: a pond off to one side
   // early in the week; later a creek across the fairway, or a pond by the green.
@@ -747,6 +875,46 @@ export function generateHole(
       ry: (s1 - s0) / 2,
       rot: a + Math.PI / 2,
     });
+  } else if (is("coast", "causeway")) {
+    // The sea (or a big lake) all along one side, closing in round the green;
+    // or on both sides, the hole running out along a spit of land.
+    const side = is("causeway") ? 0 : rng() < 0.5 ? -1 : 1;
+    hole.sea = {
+      side,
+      at: is("causeway")
+        ? fairwayHalf * 0.6 + BLUFF + 3 + rng() * 5
+        : Math.min(corridor - 2, fairwayHalf * 0.7 + BLUFF + 4 + rng() * 10),
+      greenS: alongLine(hole, green.x, green.y).s,
+      greenAt: Math.max(green.rx, green.ry) + FRINGE + BLUFF + 3 + rng() * 4,
+      wobble: rng() * Math.PI * 2,
+      z: 0,
+    };
+  } else if (is("volcano")) {
+    // A lava flow across the hole, and a pool bubbling beside the fairway.
+    const s = lerp(0.42, 0.62, rng()) * hole.length;
+    const { p, a } = pointAlong(hole, s);
+    hole.water.push({
+      x: p.x,
+      y: p.y,
+      rx: across,
+      ry: 6 + rng() * 6,
+      rot: a + Math.PI / 2 + (rng() - 0.5) * 0.4,
+    });
+    const sp = lerp(0.2, 0.85, rng()) * hole.length;
+    const c = sideOffset(sp, (rng() < 0.5 ? -1 : 1) * (fairwayHalf + 4 + rng() * 6));
+    const pool: Patch = {
+      x: c.x,
+      y: c.y,
+      rx: 10 + rng() * 8,
+      ry: 6 + rng() * 5,
+      rot: rng() * Math.PI,
+    };
+    if (
+      clearOfTeeAndGreen(pool.x, pool.y, Math.max(pool.rx, pool.ry)) &&
+      clearOfWalls(pool) &&
+      Math.abs(sp - s) > pool.rx + 20
+    )
+      hole.water.push(pool);
   } else if (is("lakeDogleg") && corners.length) {
     const { c: corner, prev, next } = corners[0];
     const a0 = Math.atan2(corner.y - prev.y, corner.x - prev.x);
@@ -769,7 +937,7 @@ export function generateHole(
       hole.water.push({
         x: p.x,
         y: p.y,
-        rx: corridor + 8,
+        rx: across,
         ry: 5 + rng() * 5,
         rot: a + Math.PI / 2 + (rng() - 0.5) * 0.35,
       });
@@ -784,26 +952,49 @@ export function generateHole(
         ry: 8 + rng() * 8,
         rot: rng() * Math.PI,
       };
-      if (clearOfTeeAndGreen(w.x, w.y, Math.max(w.rx, w.ry))) hole.water.push(w);
+      if (clearOfTeeAndGreen(w.x, w.y, Math.max(w.rx, w.ry)) && clearOfWalls(w)) hole.water.push(w);
     }
   }
-  if (level >= 4 && !is("island", "lakeCarry") && rng() < 0.25 + lv * 0.3) {
+  if (level >= 4 && !is("island", "lakeCarry", "coast", "causeway") && rng() < 0.25 + lv * 0.3) {
     // A pond tucked against the green.
     const a = endHeading + (rng() < 0.5 ? -1 : 1) * (0.9 + rng() * 0.8);
     const r = Math.max(green.rx, green.ry) + 9;
-    hole.water.push({
+    const pond: Patch = {
       x: green.x + Math.cos(a) * r,
       y: green.y + Math.sin(a) * r,
       rx: 9 + rng() * 5,
       ry: 6 + rng() * 3,
       rot: a + Math.PI / 2,
-    });
+    };
+    if (clearOfWalls(pond)) hole.water.push(pond);
   }
   makeTerrain(hole, mulberry32(seed ^ 0x5bd1e995));
+  const sea = hole.sea;
+  if (sea) {
+    // The water lies a little below the lowest land along the top of the bluff.
+    hole.sea = null;
+    let low = Number.POSITIVE_INFINITY;
+    for (let s = -30; s <= hole.length + PAST_PIN + 20; s += 6)
+      for (const side of [1, -1] as const) {
+        if (!seaOn(sea, side)) continue;
+        const c = sideOffset(s, side * (shoreAt({ sea }, s, side) - BLUFF));
+        low = Math.min(low, landRaw(hole, c.x, c.y));
+      }
+    // By the ocean it's cliffs; a lake has a low bank and a beach.
+    sea.z = low - (look.theme === "seaside" ? 5 + rng() * 5 : 2.5);
+    hole.sea = sea;
+  }
+  /** Within `grow` of the sea's bluff. */
+  const bySea = (x: number, y: number, grow: number) => {
+    if (!sea) return false;
+    const { s, d } = alongLine(hole, x, y);
+    return pastShore(hole, s, d) > -BLUFF - grow;
+  };
 
   // Sand: fairway bunkers where long first shots land, and bunkers round the green.
   const wet = (b: Patch, grow: number) =>
-    hole.water.some((w) => patchRadius(w, b.x, b.y, grow) < 1);
+    hole.water.some((w) => patchRadius(w, b.x, b.y, grow) < 1) ||
+    bySea(b.x, b.y, Math.max(b.rx, b.ry) + 2);
   const fb = par === 3 ? 0 : 1 + Math.floor(rng() * (1 + level * 0.4));
   for (let k = 0; k < fb; k++) {
     const s = (lerp(0.42, 0.68, rng()) + (k ? 0.1 : 0)) * hole.length;
@@ -861,6 +1052,7 @@ export function generateHole(
   const plant = (x: number, y: number, s: number) => {
     if (!clearOfTeeAndGreen(x, y, s * 0.8)) return;
     if (hole.water.some((w) => inPatch(w, x, y, 2))) return;
+    if (bySea(x, y, s * 0.6)) return;
     if (hole.sand.some((p) => inPatch(p, x, y, 1.5))) return;
     if (hole.trees.some((t) => Math.hypot(t.x - x, t.y - y) < (t.s + s) * 0.9)) return;
     hole.trees.push({
@@ -872,7 +1064,7 @@ export function generateHole(
     });
   };
   // Links land is open: only now and then a tree along the boundary.
-  const rowGap = is("chute") ? 4 : is("links") ? 40 : 7;
+  const rowGap = is("chute") ? 4 : is("links") ? 40 : is("volcano") ? 22 : 7;
   const rowJitter = is("chute") ? 4 : 9;
   for (const side of [-1, 1]) {
     for (let s = -10; s < hole.length + PAST_PIN; s += rowGap + rng() * rowJitter) {
@@ -883,7 +1075,11 @@ export function generateHole(
   }
   const clumps = is("chute", "links")
     ? 0
-    : Math.round((lerp(3, 10, lv) + rng() * 3) * Math.max(0.4, scale) * (is("valley") ? 0.5 : 1));
+    : Math.round(
+        (lerp(3, 10, lv) + rng() * 3) *
+          Math.max(0.4, scale) *
+          (is("valley", "canyon") ? 0.5 : is("volcano") ? 0.3 : 1),
+      );
   for (let k = 0; k < clumps; k++) {
     const s = lerp(0.15, 0.9, rng()) * hole.length;
     const side = rng() < 0.5 ? -1 : 1;
@@ -1028,6 +1224,10 @@ function makeTerrain(h: GolfHole, rng: Rng) {
     T.forms.push({ kind: "ring", x: g.x, y: g.y, r: gr + 10, w: 10, h: 2.6 + rng() * 1.6 });
   if (f === "highTee")
     T.forms.push({ kind: "mesa", x: h.tee.x, y: h.tee.y, r: 26, w: 36, h: 7 + rng() * 5 });
+  if (f === "canyon" || f === "volcano") {
+    T.wall = f === "volcano" ? 42 + rng() * 14 : 28 + rng() * 14;
+    T.bank = 0;
+  }
   // The levels the tee and green are cut at: the land as it is there.
   const at = (x: number, y: number) => {
     let z = T.tiltX * x + T.tiltY * y;
@@ -1062,6 +1262,13 @@ function scenery(rng: Rng, hole: GolfHole, kinds: Tree["kind"][]): Decor[] {
     })();
     if (inBounds(hole, c.x, c.y)) continue;
     if (hole.water.some((w) => inPatch(w, c.x, c.y, 2))) continue;
+    // Not on a canyon's walls, nor out in the sea.
+    if (hole.terrain.wall && Math.abs(d) < hole.corridor + 26) continue;
+    if (lieAt(hole, c.x, c.y) === "water") continue;
+    if (hole.terrain.wall) {
+      const [, gx, gy] = groundAt(hole, c.x, c.y);
+      if (Math.hypot(gx, gy) > 0.8) continue;
+    }
     const big = rng() < 0.6 || !small.length;
     out.push({
       kind: big ? kinds[Math.floor(rng() * kinds.length)] : small[Math.floor(rng() * small.length)],
