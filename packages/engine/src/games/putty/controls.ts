@@ -33,40 +33,57 @@ const played = (more: Partial<Played>): Played => ({
   ...more,
 });
 
-// ── golf: three-tap swing meter ───────────────────────────────────────────
+// ── golf: pull back, then drag up through ─────────────────────────────────
 
-export const METER = {
-  /** Seconds for the marker to reach full power on the backswing. */
-  back: 1.1,
-  /** Furthest it goes (an overswing). */
-  over: 1.08,
-  /** Speed back down, meter units a second. */
-  down: 1.5,
-  /** Where the downswing ends if nobody taps. */
-  end: -0.3,
-  /** Within this of the line is dead straight. */
-  sweet: 0.025,
+export const GOLF = {
+  /** Least pull back before the swing counts, as a share of the stage height. */
+  back: 0.04,
+  /** Least drag up through, the same way. */
+  through: 0.12,
+  /** Speed through the ball for full power, stage heights a second. */
+  full: 3,
+  /** Window for measuring that speed, ms. */
+  window: 90,
 };
 
-/** The marker on the backswing, `s` seconds after the first tap. */
-export const meterBack = (s: number) => Math.min(METER.over, s / METER.back);
-/** The marker on the downswing, `s` seconds after the power tap. */
-export const meterDown = (power: number, s: number) =>
-  Math.max(METER.end, power - s * METER.down * (1 + Math.max(0, power - 1) * 4));
+/** The fastest the finger moved over any short stretch of a path, px/s. */
+export function peakSpeed(pts: Pt[], windowMs = GOLF.window): number {
+  let best = 0;
+  let j = 0;
+  for (let i = 1; i < pts.length; i++) {
+    while (j < i - 1 && pts[i].t - pts[j + 1].t >= windowMs) j++;
+    const dt = Math.max(16, pts[i].t - pts[j].t);
+    let len = 0;
+    for (let k = j + 1; k <= i; k++)
+      len += Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y);
+    best = Math.max(best, len / (dt / 1000));
+  }
+  return best;
+}
 
 /**
- * Power from the second tap, the marker's place at the third. Tapping before
- * the line (early) hooks left, after it (late) slices right; an overswing
- * makes any miss worse.
+ * A golf swing: pull back (down the screen), then drag up through where the
+ * finger went down. The speed through is the power; a straight line up hits
+ * it straight, a stroke that bows to one side hooks or slices it away, and
+ * one that runs off at an angle pushes or pulls it a little. Null: not a swing.
  */
-export function meterSwing(power: number, impact: number): Played {
-  const over = Math.max(0, power - 1);
-  let err = impact * (1 + over * 10);
-  if (Math.abs(err) < METER.sweet) err = 0;
+export function golfSwing(pts: Pt[], stageH: number): Played | null {
+  if (pts.length < 3) return null;
+  let low = 0;
+  for (let i = 1; i < pts.length; i++) if (pts[i].y > pts[low].y) low = i;
+  const start = pts[0];
+  const bottom = pts[low];
+  if (bottom.y - start.y < stageH * GOLF.back) return null;
+  const through = pts.slice(low);
+  const end = through[through.length - 1];
+  if (bottom.y - end.y < stageH * GOLF.through) return null;
+  const bulge = bulgeRight(through);
+  const dx = end.x - bottom.x;
+  const dy = end.y - bottom.y;
   return played({
-    power: clamp(power, 0.03, METER.over),
-    curve: err ? clamp(-err / 0.12, -1, 1) : 0,
-    aimOff: err ? clamp(err * 0.18, -0.12, 0.12) : 0,
+    power: clamp(peakSpeed(through) / (stageH * GOLF.full), 0.04, 1),
+    curve: Math.abs(bulge) < 0.035 ? 0 : clamp(bulge * 4, -1, 1),
+    aimOff: clamp(swipeAim(dx, dy, 0.35), -0.15, 0.15),
   });
 }
 

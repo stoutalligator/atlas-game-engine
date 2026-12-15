@@ -9,7 +9,6 @@ import {
 import { PuttyAudio, type Sfx, buzz } from "./audio.js";
 import { MAX_STROKES } from "./bot.js";
 import {
-  METER,
   type Played,
   type Pt,
   TOSS,
@@ -18,12 +17,10 @@ import {
   bowSwing,
   croquetSwing,
   discSwing,
+  golfSwing,
   kickSwing,
   malletBack,
   malletPower,
-  meterBack,
-  meterDown,
-  meterSwing,
   pullAim,
   softballSwing,
   spiralNeedle,
@@ -54,6 +51,7 @@ import {
   reach,
   simulate,
   swing,
+  touchFor,
 } from "./items.js";
 import { type Camera, makeProjector } from "./render.js";
 
@@ -117,8 +115,8 @@ export function scoreName(strokes: number, par: number, holed: boolean): string 
 }
 
 const HINTS: Record<ItemId, string> = {
-  driver: "Tap to swing back · tap for power · tap on the line to strike",
-  iron: "Tap to swing back · tap for power · tap on the line to strike",
+  driver: "Pull back, then drag up through the ball · faster hits it further · keep it straight",
+  iron: "Pull back, then drag up through the ball · faster hits it further · keep it straight",
   softball: "Tap to toss · tap again to hit it as it drops · hit low on the ball to loft it",
   frisbee: "Swipe up to throw · curve the swipe to bend it",
   football: "Pull back to aim and power · let go when the needle is centred",
@@ -357,7 +355,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
     const L = live.current;
     const S = saveRef.current;
     const aim = L.yawTarget + L.yawNudge + p.aimOff;
-    const sw = swing(aim, p.power, {
+    const sw = swing(aim, p.power * touchFor(hole, S.spot, used), {
       curve: p.curve,
       loft: p.loft,
       spiral: p.spiral,
@@ -395,11 +393,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
     let off = 0;
     let strong = false;
     const now = performance.now() / 1000;
-    if (it === "driver" || it === "iron") {
-      if (c.stage === "back") power = meterBack(now - c.t0);
-      else if (c.stage === "down") power = c.power;
-      strong = c.stage !== "idle";
-    } else if ((it === "football" || it === "bow") && c.stage === "drag") {
+    if ((it === "football" || it === "bow") && c.stage === "drag") {
       const p = pullAim(c.x - c.x0, c.y - c.y0, h);
       if (!p) return null;
       power = p.power;
@@ -407,6 +401,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
       if (it === "bow" && c.heldFrom) off += bowSway(now - c.heldFrom, now);
       strong = true;
     } else if (it === "croquet") return null;
+    power *= touchFor(hole, S.spot, it);
     const d = carryFor(it, lie, { power, loft: it === "soccer" ? 1 : 0.5, spiral: 1 });
     const a = L.yawTarget + L.yawNudge + off;
     return {
@@ -429,7 +424,10 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
     return {
       from: S.spot,
       angle: L.yawTarget + L.yawNudge + (p?.aimOff ?? 0),
-      length: Math.max(1.5, roll * (p ? malletPower(back) : 0.25)),
+      length: Math.max(
+        1.5,
+        roll * touchFor(hole, S.spot, "croquet") * (p ? malletPower(back) : 0.25),
+      ),
     };
   };
 
@@ -440,48 +438,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
     const c = live.current.ctl;
     ctx.save();
     const spec = SPECS[it];
-    if (spec.control === "meter") {
-      // Bar: the strike line near the left, full power near the right.
-      const x0 = w * 0.08;
-      const x1 = w * 0.92;
-      const y = h - 46;
-      const zero = x0 + (x1 - x0) * 0.16;
-      const X = (m: number) => zero + (m / METER.over) * (x1 - zero) * 0.97;
-      ctx.fillStyle = "rgba(15,23,42,0.55)";
-      ctx.beginPath();
-      ctx.roundRect(x0 - 6, y - 14, x1 - x0 + 12, 28, 14);
-      ctx.fill();
-      const g = ctx.createLinearGradient(zero, 0, X(1), 0);
-      g.addColorStop(0, "#22c55e");
-      g.addColorStop(0.7, "#facc15");
-      g.addColorStop(1, "#ef4444");
-      ctx.fillStyle = g;
-      ctx.fillRect(zero, y - 6, X(1) - zero, 12);
-      ctx.fillStyle = "#dc2626";
-      ctx.fillRect(X(1), y - 6, X(METER.over) - X(1), 12);
-      ctx.fillStyle = "#fff";
-      ctx.fillRect(zero - 1.5, y - 12, 3, 24);
-      ctx.fillStyle = "rgba(255,255,255,0.35)";
-      ctx.fillRect(X(-METER.sweet), y - 9, X(METER.sweet) - X(-METER.sweet), 18);
-      let m = 0;
-      if (c.stage === "back") m = meterBack(now - c.t0);
-      else if (c.stage === "down") {
-        m = meterDown(c.power, now - c.t1);
-        ctx.fillStyle = "#fff";
-        ctx.fillRect(X(c.power) - 1, y - 12, 2, 24);
-      }
-      ctx.fillStyle = "#0f172a";
-      ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(X(m), y + 13);
-      ctx.lineTo(X(m) - 6, y + 22);
-      ctx.lineTo(X(m) + 6, y + 22);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillRect(X(m) - 1.5, y - 12, 3, 24);
-    } else if (spec.control === "toss") {
+    if (spec.control === "toss") {
       const bx = w * 0.5;
       const top = h * 0.3;
       const hand = h - 60;
@@ -599,7 +556,10 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
     }
     // Swipes leave a trail.
     if (
-      (spec.control === "disc" || spec.control === "swipe" || spec.control === "kick") &&
+      (spec.control === "disc" ||
+        spec.control === "swipe" ||
+        spec.control === "kick" ||
+        spec.control === "golf") &&
       c.pts.length > 1
     ) {
       ctx.strokeStyle = "rgba(255,255,255,0.8)";
@@ -651,14 +611,6 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
       // Mini-game timeouts.
       const c = L.ctl;
       if (ph === "aim" && it) {
-        if (SPECS[it].control === "meter") {
-          if (c.stage === "back" && meterBack(nowS - c.t0) >= METER.over) {
-            c.power = METER.over;
-            c.stage = "down";
-            c.t1 = nowS;
-          } else if (c.stage === "down" && meterDown(c.power, nowS - c.t1) <= METER.end)
-            shoot(it, meterSwing(c.power, METER.end));
-        }
         if (SPECS[it].control === "toss" && c.stage === "up" && nowS - c.t0 > TOSS.time * 1.15) {
           L.ctl = idleCtl();
           setEngaged(false);
@@ -838,7 +790,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
       const a = L.yawTarget + L.yawNudge;
       const it = itemRef.current;
       const lie = lieAt(hole, S.spot.x, S.spot.y);
-      const d = it ? reach(it, lie) : 0;
+      const d = it ? reach(it, lie) * touchFor(hole, S.spot, it) : 0;
       drawPlan(ctx, hole, w, h, {
         ball: L.pose ? { x: L.pose.x, y: L.pose.y } : S.spot,
         trail: S.log.map((l) => l.from),
@@ -876,19 +828,6 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
     const now = p.t / 1000;
     const c = L.ctl;
     const ctl = SPECS[item].control;
-    if (ctl === "meter") {
-      if (c.stage === "idle") {
-        c.stage = "back";
-        c.t0 = now;
-        audio.play("tap", 0.2);
-      } else if (c.stage === "back") {
-        c.power = meterBack(now - c.t0);
-        c.stage = "down";
-        c.t1 = now;
-      } else if (c.stage === "down")
-        shoot(item, meterSwing(c.power, meterDown(c.power, now - c.t1)));
-      return;
-    }
     if (ctl === "toss") {
       if (c.stage === "idle") {
         c.stage = "up";
@@ -945,6 +884,10 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
     let res: Played | null = null;
     let miss = "";
     switch (SPECS[item].control) {
+      case "golf":
+        res = golfSwing(c.pts, h);
+        miss = "Pull back, then drag up through the ball";
+        break;
       case "disc":
         res = discSwing(c.pts, h);
         miss = "Swipe up to throw";
@@ -1046,6 +989,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
         {phase !== "intro" && (
           <div className="pt-info">
             <b>{Math.round(pinDist)} m</b> to the pin · {LIE_NAMES[lie]}
+            {lie === "green" || lie === "fringe" ? " · soft touch" : ""}
           </div>
         )}
         <div className="pt-tools">
@@ -1172,14 +1116,13 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
               disabled={!left || !aiming || busy}
               onClick={() => pick(id)}
               aria-pressed={item === id}
-              aria-label={`${spec.name}, about ${reach(id, lie)} metres${left ? "" : ", used"}`}
+              aria-label={`${spec.name}${left ? "" : ", used"}`}
               title={`${spec.name}: ${spec.blurb}`}
             >
               <span className="pt-item-emoji" aria-hidden="true">
                 {spec.emoji}
               </span>
               <span className="pt-item-name">{spec.name.split(" ")[0]}</span>
-              <span className="pt-item-range">{reach(id, lie)}m</span>
             </button>
           );
         })}

@@ -11,7 +11,7 @@ import { holeFor } from "../../../packages/engine/src/games/putty/day.js";
 
 const start = process.argv[2] ?? "2026-12-15";
 const days = Number(process.argv[3] ?? 60);
-const MAX_VARIANTS = 6;
+const MAX_VARIANTS = 10;
 const out: Record<string, { variant: number; best: number; mean: number }> = {};
 for (let k = 0; k < days; k++) {
   const date = addDays(start, k);

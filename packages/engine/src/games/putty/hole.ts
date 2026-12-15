@@ -332,7 +332,7 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
   const lv = level / 6;
 
   // Length and shape: Monday short and straight, Sunday long with a dogleg or two.
-  const length = Math.round(lerp(300, 395, lv) + rng() * 55);
+  const length = Math.round(lerp(485, 515, lv) + rng() * 45);
   const doglegs = level >= 2 && rng() < 0.35 + lv * 0.55 ? (level >= 5 && rng() < 0.45 ? 2 : 1) : 0;
   const line: Vec2[] = [{ x: 0, y: 0 }];
   let heading = Math.PI / 2;

@@ -175,5 +175,5 @@ export function checkHole(h: GolfHole, runs = 6): HoleCheck {
   let total = 0;
   for (let k = 0; k < runs; k++) total += playHole(h, 1, 101 + k).strokes;
   const mean = total / runs;
-  return { ok: best <= 5 && mean <= 6.2, best, mean };
+  return { ok: best <= 5 && mean >= 3.8 && mean <= 5.6, best, mean };
 }

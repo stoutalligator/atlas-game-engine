@@ -43,7 +43,7 @@ export const ITEMS: readonly ItemId[] = [
   "croquet",
 ];
 
-export type Control = "meter" | "toss" | "disc" | "throw" | "kick" | "bow" | "swipe" | "pendulum";
+export type Control = "golf" | "toss" | "disc" | "throw" | "kick" | "bow" | "swipe" | "pendulum";
 
 export interface ItemSpec {
   id: ItemId;
@@ -76,7 +76,7 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     id: "driver",
     name: "Driver",
     emoji: "🏌️",
-    control: "meter",
+    control: "golf",
     carry: 230,
     apex: 30,
     time: 6.2,
@@ -86,13 +86,13 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     bend: 0.14,
     radius: 0.03,
     lie: { rough: 0.65, sand: 0.4, fringe: 0.9, green: 0.9 },
-    blurb: "Longest. Hooks or slices if mistimed",
+    blurb: "Longest. Hooks or slices off a crooked swing",
   },
   iron: {
     id: "iron",
     name: "Iron",
     emoji: "⛳",
-    control: "meter",
+    control: "golf",
     carry: 150,
     apex: 26,
     time: 5.2,
@@ -357,6 +357,20 @@ export function reach(item: ItemId, lie: Lie = "fairway"): number {
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/**
+ * On or by the green a player wants a soft touch, so a full gesture there
+ * only sends the item about twice the distance to the pin: a share of full
+ * power to scale every gesture by (1 elsewhere).
+ */
+export function touchFor(h: GolfHole, from: Vec2, item: ItemId): number {
+  const lie = lieAt(h, from.x, from.y);
+  if (lie !== "green" && lie !== "fringe") return 1;
+  const d = Math.hypot(h.pin.x - from.x, h.pin.y - from.y);
+  const r = reach(item, lie);
+  if (r <= 0) return 1;
+  return Math.max(0.12, Math.min(1, (2 * d + 2) / r));
+}
 
 export interface SimOptions {
   /** Keep frames for playback (60 a second). */

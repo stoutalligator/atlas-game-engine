@@ -6,9 +6,9 @@ import { estimate, playHole } from "../games/putty/bot.js";
 import {
   bowSway,
   discSwing,
+  golfSwing,
   kickSwing,
   malletBack,
-  meterSwing,
   softballSwing,
   spiralNeedle,
   throwSwing,
@@ -23,7 +23,7 @@ import {
   lieAt,
   treeShape,
 } from "../games/putty/hole.js";
-import { ITEMS, type ItemId, simulate, swing } from "../games/putty/items.js";
+import { ITEMS, type ItemId, simulate, swing, touchFor } from "../games/putty/items.js";
 
 /** A wide open, flat, still test field with the pin far away. */
 function field(): GolfHole {
@@ -54,8 +54,8 @@ describe("Putty holes", () => {
       Array.from({ length: 6 }, (_, k) => generateHole(1000 + k, { level }).length);
     for (const level of [0, 3, 6])
       for (const L of by(level)) {
-        expect(L).toBeGreaterThanOrEqual(295);
-        expect(L).toBeLessThanOrEqual(455);
+        expect(L).toBeGreaterThanOrEqual(480);
+        expect(L).toBeLessThanOrEqual(565);
       }
     const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
     expect(avg(by(6))).toBeGreaterThan(avg(by(0)));
@@ -216,6 +216,16 @@ describe("Putty items", () => {
     expect(spread(0)).toBeGreaterThan(spread(1));
   });
 
+  it("plays softer on the green, full strength everywhere else", () => {
+    const h = holeFor("2027-01-04");
+    expect(touchFor(h, h.tee, "driver")).toBe(1);
+    const near = { x: h.pin.x + 3, y: h.pin.y };
+    const k = touchFor(h, near, "croquet");
+    expect(k).toBeLessThan(0.5);
+    // A full swing from 3 m rolls about twice that on the flat, not 25 m.
+    expect(25 * k).toBeLessThan(10);
+  });
+
   it("rolls down the green's slope", () => {
     const h = field();
     h.green = {
@@ -237,15 +247,37 @@ describe("Putty items", () => {
 });
 
 describe("Putty controls", () => {
-  it("swing meter: early hooks left, late slices right, on the line is straight", () => {
-    expect(meterSwing(1, 0).curve).toBe(0);
-    expect(meterSwing(1, 0.1).curve).toBeLessThan(0);
-    expect(meterSwing(1, 0.1).aimOff).toBeGreaterThan(0);
-    expect(meterSwing(1, -0.1).curve).toBeGreaterThan(0);
-    // An overswing makes the same miss worse.
-    expect(Math.abs(meterSwing(1.08, 0.05).curve)).toBeGreaterThan(
-      Math.abs(meterSwing(1, 0.05).curve),
-    );
+  it("golf: pull back then drag up through; speed is power, a straight line is straight", () => {
+    const H = 700;
+    /** Pull back 80 px, then up through over `ms` with a sideways bow. */
+    const stroke = (ms: number, bow = 0, lean = 0) => {
+      const pts = [
+        { x: 200, y: 500, t: 0 },
+        { x: 200, y: 540, t: 80 },
+        { x: 200, y: 580, t: 160 },
+      ];
+      for (let k = 1; k <= 10; k++)
+        pts.push({
+          x: 200 + Math.sin((k / 10) * Math.PI) * bow + lean * k,
+          y: 580 - k * 36,
+          t: 160 + (ms * k) / 10,
+        });
+      return pts;
+    };
+    const fast = golfSwing(stroke(130), H);
+    const slow = golfSwing(stroke(600), H);
+    expect(fast?.power).toBeGreaterThan(0.9);
+    expect(slow?.power).toBeLessThan(0.35);
+    expect(fast?.curve).toBe(0);
+    expect(fast?.aimOff).toBeCloseTo(0);
+    // Bowing to the right slices right; to the left hooks left.
+    expect(golfSwing(stroke(130, 50), H)?.curve).toBeGreaterThan(0);
+    expect(golfSwing(stroke(130, -50), H)?.curve).toBeLessThan(0);
+    // Running off up and to the right pushes it right.
+    expect(golfSwing(stroke(130, 0, 6), H)?.aimOff).toBeLessThan(0);
+    // No pull back, or no follow-through, is no swing.
+    expect(golfSwing(stroke(130).slice(2), H)).toBeNull();
+    expect(golfSwing(stroke(130).slice(0, 5), H)).toBeNull();
   });
 
   it("softball: timing pulls or pushes, contact height sets the launch", () => {
@@ -357,7 +389,8 @@ describe("Putty bot", () => {
     const h = holeFor("2027-01-04");
     const r = playHole(h, 1, 7);
     expect(r.holed).toBe(true);
-    expect(r.strokes).toBeLessThanOrEqual(6);
+    expect(r.strokes).toBeGreaterThanOrEqual(3);
+    expect(r.strokes).toBeLessThanOrEqual(7);
     expect(new Set(r.items).size).toBe(r.items.length);
   });
 });
