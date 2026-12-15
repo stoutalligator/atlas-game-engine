@@ -114,6 +114,32 @@ const SIZES: Record<ItemId, number> = {
   croquet: 0.045,
 };
 
+/** How far the middle of a resting item's sprite is above the ground, in sprite radii. */
+const REST_LIFT: Record<ItemId, number> = {
+  driver: 0.9,
+  softball: 0.9,
+  frisbee: 0.22,
+  football: 0.55,
+  soccer: 0.9,
+  bow: 0,
+  javelin: 0,
+  cornhole: 0.4,
+  croquet: 0.9,
+};
+
+/** Half-width of a resting item's contact shadow, in sprite radii. */
+const REST_SHADOW: Record<ItemId, number> = {
+  driver: 0.8,
+  softball: 0.8,
+  frisbee: 1.05,
+  football: 0.95,
+  soccer: 0.8,
+  bow: 0,
+  javelin: 0,
+  cornhole: 1,
+  croquet: 0.8,
+};
+
 const css = (c: number[]) => `rgb(${c.map(Math.round).join(",")})`;
 const fairColor = (t: Theme) => css(groundColors(t).fairway);
 const roughColor = (t: Theme) => css(groundColors(t).rough);
@@ -491,9 +517,6 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
     depth: depthOf(P, o.x, o.y, o.z) - 0.05,
     draw: () => {
       const height = Math.max(0, o.z - gz);
-      if (!sticks(o.item) || !o.stuck)
-        groundShadow(ctx, P, o.x, o.y, Math.min(0.2, Math.max(size, 0.05)), height, gz);
-      if (o.tracer && o.tracer.length > 1) drawTracer(ctx, P, o.tracer);
       const c = P.project([o.x, o.y, o.z + (sticks(o.item) ? 0 : size)]);
       if (!c) return;
       const px = P.view.focal / c[2];
@@ -504,6 +527,31 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
       // can be followed; it eases back to true size as it lands.
       const minR = o.item === "driver" ? 2.4 + 1.6 * air : 3.5 + 3 * air;
       const r = Math.max(minR, px * size * (1 + 0.6 * air));
+      if (!sticks(o.item)) {
+        // On the ground the sprite sits on the turf with a tight contact
+        // shadow under it (drawn a little larger than life it would otherwise
+        // hover over a shadow of its true size); in the air the shadow falls on
+        // the ground below, apart from it.
+        const g = P.project([o.x, o.y, gz]);
+        if (g) {
+          const cx = g[0] + (c[0] - g[0]) * air;
+          c[1] = g[1] - r * REST_LIFT[o.item] + (c[1] - (g[1] - r * REST_LIFT[o.item])) * air;
+          c[0] = cx;
+          if (air < 1) {
+            ctx.fillStyle = `rgba(0,0,0,${(0.24 * (1 - air)).toFixed(3)})`;
+            ctx.beginPath();
+            ctx.ellipse(g[0], g[1], r * REST_SHADOW[o.item], r * 0.3, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        if (air > 0) {
+          ctx.save();
+          ctx.globalAlpha = air;
+          groundShadow(ctx, P, o.x, o.y, Math.min(0.2, Math.max(size, 0.05)), height, gz);
+          ctx.restore();
+        }
+      }
+      if (o.tracer && o.tracer.length > 1) drawTracer(ctx, P, o.tracer);
       // Heading relative to the view: 0 going straight away from us.
       const rel = o.h - P.cam.yaw;
       ctx.save();

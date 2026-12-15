@@ -268,6 +268,16 @@ export const CROQUET_GREEN = 25;
 const CROQUET_SPEED = Math.sqrt(2 * DECEL.green * CROQUET_GREEN);
 /** Rolling gravity on a slope (a ball rolling without slipping). */
 const ROLL_G = (9.81 * 5) / 7;
+/** 10 mph, in m/s: below this the wind barely moves anything. */
+export const BREEZE = 4.47;
+
+/**
+ * How hard the wind pushes for its speed: half its old strength, and much
+ * less again for a light breeze (it grows with the square of the speed up to
+ * 10 mph, then in proportion).
+ */
+export const windPush = (speed: number) => 0.5 * speed * Math.min(1, (speed / BREEZE) ** 2);
+
 /** Most power a swing can carry (golf overswing). */
 export const MAX_POWER = 1.08;
 
@@ -457,8 +467,9 @@ export function simulate(
     const fx = Math.cos(aim);
     const fy = Math.sin(aim);
     // Right of the aim: (fy, -fx).
-    const ax = fy * latA + h.wind.speed * Math.cos(h.wind.angle) * S.wind;
-    const ay = -fx * latA + h.wind.speed * Math.sin(h.wind.angle) * S.wind;
+    const blow = windPush(h.wind.speed);
+    const ax = fy * latA + blow * Math.cos(h.wind.angle) * S.wind;
+    const ay = -fx * latA + blow * Math.sin(h.wind.angle) * S.wind;
     const vh = carry / T;
     v.x = fx * vh;
     v.y = fy * vh;
@@ -555,6 +566,8 @@ export function simulate(
       pose.stuck = true;
       return done(outcomeAt(h, p), { x: p.x, y: p.y });
     }
+    // A bean bag lands with a thud and stays where it falls, slope or not.
+    if (item === "cornhole") return done(outcomeAt(h, p), { x: p.x, y: p.y });
     // Speed it runs on with: the item's own roll, scaled by power and the ground it lands on.
     if (knocked) rollSpeed = Math.min(landSpeed, 2.5) * LANDING[landLie];
     else if (item === "soccer")
@@ -569,7 +582,6 @@ export function simulate(
       heading += (luck() - 0.5) * (0.08 + wobble * wobble * 2.6);
       rollSpeed *= Math.max(0.1, 0.55 + (luck() - 0.5) * (0.2 + wobble * 1.4));
     }
-    if (item === "cornhole") rollSpeed = Math.min(rollSpeed, 1.2) * (0.5 + luck() * 0.5);
     // Hops before it settles.
     let vz = Math.abs(v.z) * S.bounce * SPRING[landLie];
     if (knocked) vz *= 0.5;
@@ -622,13 +634,19 @@ export function simulate(
   // Soccer keeps bending a little as it runs.
   let spinA = item === "soccer" ? sw.curve * 1.4 : 0;
   const rollDt = Math.max(dt, 1 / 240);
-  for (let steps = 0; steps < 240 * 40; steps++) {
+  // Time spent barely moving: a ball creeping on a slope just steeper than its
+  // grip would otherwise inch along for a minute. Once it has crawled for a
+  // moment it settles where it is.
+  let crawl = 0;
+  for (let steps = 0; steps < 240 * 20; steps++) {
     const [gz, gx, gy] = groundAt(h, p.x, p.y);
     const lie = lieAt(h, p.x, p.y);
     const sp = Math.hypot(v.x, v.y);
     const slope = Math.hypot(gx, gy) * ROLL_G;
     const dec = DECEL[lie];
-    if (sp < 0.04 && slope < dec * 0.9) break;
+    if (sp < 0.04 && slope < dec) break;
+    crawl = sp < 0.35 ? crawl + rollDt : 0;
+    if (crawl > 1.5) break;
     t += rollDt;
     // Friction against the direction of travel, gravity down the slope.
     if (sp > 1e-6) {

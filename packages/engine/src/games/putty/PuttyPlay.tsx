@@ -222,6 +222,9 @@ export interface PuttyPlayProps {
 }
 
 /** The flyover takes a little longer over a long hole. */
+/** Wind speed for people: whole miles per hour. */
+const mph = (ms: number) => Math.round(ms * 2.237);
+
 const introTime = (h: GolfHole) => Math.min(6.2, 4.2 + h.length / 280);
 /** Flyover progress: speeds up gently, glides at an even pace, eases to a stop. */
 function glide(u: number): number {
@@ -289,6 +292,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
 
   const saveRef = useRef(save);
   saveRef.current = save;
+  const distRef = useRef<HTMLElement>(null);
+  const lieRef = useRef<HTMLSpanElement>(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
   const itemRef = useRef(item);
@@ -312,7 +317,9 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     shot: null as null | {
       res: ShotResult;
       item: ItemId;
-      start: number;
+      /** Shot time played so far, and of it how long it has been on the ground. */
+      el: number;
+      rolled: number;
       played: number;
       rate: number;
       /** Turn so far, and where it was last frame (it turns as it moves, not after). */
@@ -484,7 +491,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     L.shot = {
       res,
       item: used,
-      start: performance.now(),
+      el: 0,
+      rolled: 0,
       played: 0,
       rate: used === "croquet" ? 1 : PLAY_RATE,
       spin: 0,
@@ -849,8 +857,12 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
 
       let pose: ItemPose | null = null;
       if (L.shot) {
-        const { res, start, rate } = L.shot;
-        const el = ((performance.now() - start) / 1000) * rate;
+        const { res, rate } = L.shot;
+        // A long run along the ground plays faster the longer it goes on, so
+        // nobody waits on a ball trickling down a hill.
+        const boost = 1 + Math.min(2.5, Math.max(0, (L.shot.rolled - 2) / 1.5));
+        L.shot.el += dt * rate * boost;
+        const el = L.shot.el;
         while (L.shot.played < res.events.length && res.events[L.shot.played].t <= el) {
           const ev = res.events[L.shot.played];
           const sfx = EVENT_SFX[ev.kind];
@@ -873,6 +885,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           const moved = Math.hypot(f.x - sh.last.x, f.y - sh.last.y);
           const dEl = Math.max(0, Math.min(el, res.duration) - sh.last.el);
           sh.spin += air ? dEl * AIR_SPIN[sh.item] : moved * ROLL_SPIN[sh.item];
+          if (!air) sh.rolled += dEl;
         }
         sh.last = { el: Math.min(el, res.duration), x: f.x, y: f.y };
         pose = {
@@ -930,6 +943,21 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
       }
       L.pose = pose;
 
+      // Distance to the pin and the lie, following the item while it's played.
+      const at = pose && L.shot ? pose : S.spot;
+      const dPin = Math.hypot(hole.pin.x - at.x, hole.pin.y - at.y);
+      const distText = `${dPin < 5 ? dPin.toFixed(1) : Math.round(dPin)} m`;
+      const lieText =
+        pose && L.shot
+          ? pose.z - groundZ(hole, pose.x, pose.y) > 0.15
+            ? "In the air"
+            : LIE_NAMES[lieAt(hole, pose.x, pose.y)]
+          : LIE_NAMES[lieAt(hole, S.spot.x, S.spot.y)];
+      if (distRef.current && distRef.current.textContent !== distText)
+        distRef.current.textContent = distText;
+      if (lieRef.current && lieRef.current.textContent !== lieText)
+        lieRef.current.textContent = lieText;
+
       // Camera.
       const cam = L.cam;
       if (ph === "intro") {
@@ -940,7 +968,19 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         const u = Math.min(1, Math.max(0, (nowS - L.start) / T));
         const e = glide(u);
         const s = Math.min(hole.length - 30, -50 + (hole.length + 5) * e);
-        const { p, a } = pointAlong(hole, s);
+        const { a } = pointAlong(hole, s);
+        // The hole's line has corners at its doglegs: follow a rounded version
+        // of it (an average along it) so the camera never swings or kinks.
+        const along = (ss: number) => {
+          let x = 0;
+          let y = 0;
+          for (const k of [-28, -14, 0, 14, 28]) {
+            const q = pointAlong(hole, Math.max(-80, Math.min(hole.length, ss + k))).p;
+            x += q.x;
+            y += q.y;
+          }
+          return { x: x / 5, y: y / 5 };
+        };
         const landAt = (ss: number) => {
           let z = 0;
           for (const k of [-40, -20, 0, 20, 40]) {
@@ -950,9 +990,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           return z / 5;
         };
         const lookS = Math.min(hole.length, s + 95);
-        const ahead = pointAlong(hole, lookS).p;
-        cam.x = p.x - Math.cos(a) * 12;
-        cam.y = p.y - Math.sin(a) * 12;
+        const ahead = along(lookS);
+        const from = along(s - 12);
         const wantZ = landAt(s) + 26 - 6 * e;
         const wantYaw = Math.atan2(ahead.y - cam.y, ahead.x - cam.x) || a;
         const wantPitch = Math.atan2(
@@ -961,6 +1000,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         );
         const first = !L.introOn;
         L.introOn = true;
+        cam.x = first ? from.x : cam.x + (from.x - cam.x) * ease(7);
+        cam.y = first ? from.y : cam.y + (from.y - cam.y) * ease(7);
         cam.z = first ? wantZ : cam.z + (wantZ - cam.z) * ease(3);
         const dy = Math.atan2(Math.sin(wantYaw - cam.yaw), Math.cos(wantYaw - cam.yaw));
         cam.yaw = first ? wantYaw : cam.yaw + dy * ease(2.5);
@@ -1273,7 +1314,6 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
   useEffect(() => () => window.clearInterval(turning.current), []);
 
   const lie = lieAt(hole, save.spot.x, save.spot.y);
-  const pinDist = Math.hypot(hole.pin.x - save.spot.x, hole.pin.y - save.spot.y);
   // Whether the item picked plays an approach from here (aimed at the pin).
   const approach =
     item && phase === "aim"
@@ -1311,8 +1351,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         />
         {phase !== "intro" && (
           <div className="pt-info">
-            <b>{pinDist < 5 ? pinDist.toFixed(1) : Math.round(pinDist)} m</b> to the pin ·{" "}
-            {LIE_NAMES[lie]}
+            {/* Written by the draw loop, so it counts down while the item flies. */}
+            <b ref={distRef} /> to the pin · <span ref={lieRef} />
             {approach ? " · approach" : ""}
           </div>
         )}
@@ -1392,7 +1432,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           </div>
         )}
         {hole.wind.speed > 0 && phase !== "intro" && (
-          <div className="pt-wind" aria-label={`Wind ${hole.wind.speed} metres per second`}>
+          <div className="pt-wind" aria-label={`Wind ${mph(hole.wind.speed)} miles per hour`}>
             <svg
               viewBox="0 0 24 24"
               aria-hidden="true"
@@ -1409,7 +1449,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
                 strokeLinejoin="round"
               />
             </svg>
-            <span>{hole.wind.speed} m/s</span>
+            <span>{mph(hole.wind.speed)} mph</span>
           </div>
         )}
         {phase === "intro" && (
@@ -1422,7 +1462,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
               </span>
               <span>
                 {THEMES[hole.theme].name} · {WEATHER[hole.weather].name}
-                {hole.wind.speed > 0 ? ` · wind ${hole.wind.speed} m/s` : ""}
+                {hole.wind.speed > 0 ? ` · wind ${mph(hole.wind.speed)} mph` : ""}
               </span>
             </div>
             <div className="pt-hint pt-hint-skip">Tap to skip the flyover</div>

@@ -48,7 +48,17 @@ import {
   pointAlong,
   treeShape,
 } from "../games/putty/hole.js";
-import { ITEMS, type ItemId, reach, simulate, sticks, swing } from "../games/putty/items.js";
+import {
+  BREEZE,
+  DECEL,
+  ITEMS,
+  type ItemId,
+  reach,
+  simulate,
+  sticks,
+  swing,
+  windPush,
+} from "../games/putty/items.js";
 
 /** A wide open, flat, still test field with the pin far away. */
 function field(): GolfHole {
@@ -302,6 +312,68 @@ describe("Putty items", () => {
     const ball = simulate(h, { x: 0, y: 0 }, "driver", swing(UP, 1), { record: false }).stop.x;
     expect(disc).toBeGreaterThan(5);
     expect(disc / 110).toBeGreaterThan(ball / 230);
+  });
+
+  it("wind under 10 mph barely moves anything; stronger wind pushes at half strength", () => {
+    expect(windPush(0)).toBe(0);
+    expect(windPush(BREEZE)).toBeCloseTo(BREEZE / 2, 6);
+    expect(windPush(8)).toBeCloseTo(4, 6);
+    expect(windPush(2)).toBeLessThan(0.25);
+    const h = field();
+    const drift = (speed: number) => {
+      h.wind = { angle: 0, speed };
+      return simulate(h, { x: 0, y: 0 }, "frisbee", swing(UP, 1), { record: false }).stop.x;
+    };
+    const still = drift(0);
+    expect(Math.abs(drift(2) - still)).toBeLessThan(0.12 * Math.abs(drift(6) - still));
+    expect(drift(6) - still).toBeGreaterThan(3);
+  });
+
+  it("a bean bag stays exactly where it lands, even on a slope", () => {
+    const h = field();
+    h.terrain = { ...h.terrain, tiltX: 0.18 };
+    for (const power of [0.4, 0.8, 1]) {
+      const r = simulate(h, { x: 0, y: 200 }, "cornhole", swing(UP, power));
+      const land = r.events.find((e) => e.kind === "land");
+      expect(land).toBeDefined();
+      const after = r.frames.filter((f) => f.t >= (land?.t ?? 0));
+      for (const f of after) {
+        expect(f.x).toBeCloseTo(r.stop.x, 6);
+        expect(f.y).toBeCloseTo(r.stop.y, 6);
+      }
+      expect(r.duration - (land?.t ?? 0)).toBeLessThan(0.05);
+    }
+  });
+
+  it("a ball on a slope just short of beating its grip settles, not inching on for ages", () => {
+    const h = field();
+    // Across the line of play, just under what the fairway's grip holds.
+    h.terrain = { ...h.terrain, tiltX: (0.97 * DECEL.fairway) / ((9.81 * 5) / 7) };
+    for (const power of [0.005, 0.02, 0.05]) {
+      // Well away from the tee, which is levelled.
+      const r = simulate(h, { x: 0, y: 200 }, "croquet", swing(UP, power), { record: false });
+      expect(r.duration).toBeLessThan(10);
+    }
+  });
+
+  it("no shot on a real hole takes much more than 20 seconds to settle", () => {
+    let seed = 7;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (const date of ["2026-11-22", "2027-01-09", "2027-02-23"]) {
+      const h = holeFor(date);
+      for (let k = 0; k < 40; k++) {
+        const from = { x: (rnd() - 0.5) * 80, y: rnd() * h.length };
+        const item = ITEMS[Math.floor(rnd() * ITEMS.length)];
+        const aim = Math.atan2(h.pin.y - from.y, h.pin.x - from.x);
+        const r = simulate(h, from, item, swing(aim, 0.3 + rnd(), { loft: rnd() }), {
+          record: false,
+        });
+        expect(r.duration).toBeLessThan(26);
+      }
+    }
   });
 
   it("a chosen bend comes back to the aim line; a mistimed swing curves away", () => {
