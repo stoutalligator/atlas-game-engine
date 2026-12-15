@@ -24,7 +24,7 @@ import {
 } from "./items.js";
 
 /** Most strokes a hole can take: par plus four. */
-export const MAX_STROKES = 9;
+export const maxStrokes = (par: number) => par + 4;
 
 /** Strokes still needed from a spot with what's left, roughly. */
 export function estimate(h: GolfHole, at: Vec2, bag: ItemId[], lie?: Lie): number {
@@ -41,7 +41,7 @@ export function estimate(h: GolfHole, at: Vec2, bag: ItemId[], lie?: Lie): numbe
     left -= pool[k] ?? 0;
     k++;
   }
-  if (left > 0) return MAX_STROKES;
+  if (left > 0) return maxStrokes(h.par);
   // A last shot from far rarely finishes inside the ring.
   const lastFrom = d - pool.slice(0, k - 1).reduce((s, r) => s + r, 0);
   return k + Math.min(1, Math.max(0, lastFrom - 2) / 30) * 0.8;
@@ -136,7 +136,8 @@ export function playHole(h: GolfHole, noise = 0, seed = 1): BotRound {
   let strokes = 0;
   const items: ItemId[] = [];
   const spots: Vec2[] = [at];
-  while (bag.length && strokes < MAX_STROKES) {
+  const most = maxStrokes(h.par);
+  while (bag.length && strokes < most) {
     const plan = bestShot(h, at, bag);
     if (!plan) break;
     let res = plan.result;
@@ -158,7 +159,7 @@ export function playHole(h: GolfHole, noise = 0, seed = 1): BotRound {
     at = res.end;
     spots.push(at);
   }
-  return { strokes: MAX_STROKES, holed: false, items, spots };
+  return { strokes: most, holed: false, items, spots };
 }
 
 export interface HoleCheck {
@@ -169,11 +170,11 @@ export interface HoleCheck {
   mean: number;
 }
 
-/** Can the hole be finished in about 4–6 shots? */
+/** Can the hole be finished in about par? */
 export function checkHole(h: GolfHole, runs = 6): HoleCheck {
   const best = playHole(h, 0).strokes;
   let total = 0;
   for (let k = 0; k < runs; k++) total += playHole(h, 1, 101 + k).strokes;
   const mean = total / runs;
-  return { ok: best <= 5 && mean >= 3.8 && mean <= 5.6, best, mean };
+  return { ok: best <= h.par && mean >= h.par - 1.2 && mean <= h.par + 0.6, best, mean };
 }

@@ -8,7 +8,7 @@ import {
 } from "react";
 import { ItemIcon } from "./ItemIcon.js";
 import { PuttyAudio, type Sfx, buzz } from "./audio.js";
-import { MAX_STROKES } from "./bot.js";
+import { maxStrokes } from "./bot.js";
 import {
   type Played,
   type Pt,
@@ -33,6 +33,7 @@ import {
   tossHeight,
 } from "./controls.js";
 import {
+  FEATURES,
   type GolfHole,
   LIE_NAMES,
   type Vec2,
@@ -220,7 +221,17 @@ export interface PuttyPlayProps {
   title?: string;
 }
 
-const INTRO_TIME = 5.2;
+/** The flyover takes a little longer over a long hole. */
+const introTime = (h: GolfHole) => Math.min(6.2, 4.2 + h.length / 280);
+/** Flyover progress: speeds up gently, glides at an even pace, eases to a stop. */
+function glide(u: number): number {
+  const a = 0.22;
+  const b = 0.3;
+  const v = 1 / (1 - a / 2 - b / 2);
+  if (u < a) return (v * u * u) / (2 * a);
+  if (u > 1 - b) return 1 - (v * (1 - u) ** 2) / (2 * b);
+  return v * (u - a / 2);
+}
 /** How fast each item turns in the air (radians a second) and rolling (radians a metre). */
 const AIR_SPIN: Record<ItemId, number> = {
   driver: 0,
@@ -296,6 +307,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     yawTarget: toPin(save.spot),
     yawNudge: 0,
     camPlaced: false,
+    introOn: false,
     lastT: 0,
     shot: null as null | {
       res: ShotResult;
@@ -393,11 +405,19 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         return;
       }
       const penalty = res.outcome === "water" || res.outcome === "oob";
-      const strokes = Math.min(MAX_STROKES, s.strokes + 1 + (penalty ? 1 : 0));
+      const strokes = Math.min(maxStrokes(hole.par), s.strokes + 1 + (penalty ? 1 : 0));
       const spot = penalty ? s.spot : res.end;
-      if (strokes >= MAX_STROKES || bag.length === 0) {
+      if (strokes >= maxStrokes(hole.par) || bag.length === 0) {
         setBanner(bag.length === 0 ? "Out of items" : "Picked up");
-        const next = { ...s, strokes: MAX_STROKES, bag, log, spot, done: true, holed: false };
+        const next = {
+          ...s,
+          strokes: maxStrokes(hole.par),
+          bag,
+          log,
+          spot,
+          done: true,
+          holed: false,
+        };
         onSave(next);
         setPhase("done");
         window.setTimeout(() => onFinished?.(), 1500);
@@ -900,22 +920,39 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
       // Camera.
       const cam = L.cam;
       if (ph === "intro") {
-        // A flyover: high behind the tee, sweeping down the hole to settle
-        // behind the green looking at the flag.
-        const u = Math.min(1, (nowS - L.start) / INTRO_TIME);
-        const e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
-        const s = -60 + (hole.length + 10) * e;
-        const { p, a } = pointAlong(hole, Math.max(-60, Math.min(hole.length - 25, s)));
-        const lookS = Math.min(hole.length, s + 70 + 30 * (1 - e));
+        // A flyover: a steady glide from behind the tee down the hole,
+        // settling behind the green looking at the flag. Height follows the
+        // lie of the land broadly, not every bump, and the view turns gently.
+        const T = introTime(hole);
+        const u = Math.min(1, Math.max(0, (nowS - L.start) / T));
+        const e = glide(u);
+        const s = Math.min(hole.length - 30, -50 + (hole.length + 5) * e);
+        const { p, a } = pointAlong(hole, s);
+        const landAt = (ss: number) => {
+          let z = 0;
+          for (const k of [-40, -20, 0, 20, 40]) {
+            const q = pointAlong(hole, Math.max(-40, Math.min(hole.length, ss + k))).p;
+            z += groundZ(hole, q.x, q.y);
+          }
+          return z / 5;
+        };
+        const lookS = Math.min(hole.length, s + 95);
         const ahead = pointAlong(hole, lookS).p;
-        const above = 34 - 16 * e;
-        cam.x = p.x - Math.cos(a) * 10;
-        cam.y = p.y - Math.sin(a) * 10;
-        cam.z = groundZ(hole, cam.x, cam.y) + above;
-        cam.yaw = Math.atan2(ahead.y - cam.y, ahead.x - cam.x) || a;
-        const az = groundZ(hole, ahead.x, ahead.y);
-        cam.pitch = Math.atan2(cam.z - az, Math.hypot(ahead.x - cam.x, ahead.y - cam.y));
-        if (u >= 1 && nowS - L.start > INTRO_TIME + 0.6) {
+        cam.x = p.x - Math.cos(a) * 12;
+        cam.y = p.y - Math.sin(a) * 12;
+        const wantZ = landAt(s) + 26 - 6 * e;
+        const wantYaw = Math.atan2(ahead.y - cam.y, ahead.x - cam.x) || a;
+        const wantPitch = Math.atan2(
+          wantZ - landAt(lookS),
+          Math.hypot(ahead.x - cam.x, ahead.y - cam.y),
+        );
+        const first = !L.introOn;
+        L.introOn = true;
+        cam.z = first ? wantZ : cam.z + (wantZ - cam.z) * ease(3);
+        const dy = Math.atan2(Math.sin(wantYaw - cam.yaw), Math.cos(wantYaw - cam.yaw));
+        cam.yaw = first ? wantYaw : cam.yaw + dy * ease(2.5);
+        cam.pitch = first ? wantPitch : cam.pitch + (wantPitch - cam.pitch) * ease(3);
+        if (u >= 1 && nowS - L.start > T + 0.6) {
           L.camPlaced = false;
           setPhase("aim");
         }
@@ -1043,7 +1080,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     audio.unlock();
     const L = live.current;
     if (phase === "intro") {
-      L.start = performance.now() / 1000 - INTRO_TIME - 1;
+      L.start = performance.now() / 1000 - introTime(hole) - 1;
       return;
     }
     if (phase === "play") {
@@ -1355,15 +1392,16 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           <>
             <div className="pt-title-card">
               {title && <span className="pt-title-kicker">{title}</span>}
-              <b>
+              <b>{FEATURES[hole.feature].name}</b>
+              <span className="pt-title-par">
                 Par {hole.par} · {Math.round(hole.length)} m
-              </b>
+              </span>
               <span>
                 {THEMES[hole.theme].name} · {WEATHER[hole.weather].name}
                 {hole.wind.speed > 0 ? ` · wind ${hole.wind.speed} m/s` : ""}
               </span>
             </div>
-            <div className="pt-hint">Tap to skip the flyover</div>
+            <div className="pt-hint pt-hint-skip">Tap to skip the flyover</div>
           </>
         )}
         {aiming && !item && (

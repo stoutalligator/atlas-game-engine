@@ -503,7 +503,7 @@
 .pt-title-card {
   position: absolute;
   left: 50%;
-  top: 18%;
+  bottom: 58px;
   transform: translateX(-50%);
   display: grid;
   justify-items: center;
@@ -517,7 +517,7 @@
   text-align: center;
   white-space: nowrap;
   pointer-events: none;
-  animation: pt-rise 0.6s ease-out 0.2s both, pt-fade-out 0.6s ease-in 4.4s forwards;
+  animation: pt-card-in 0.6s ease-out 0.2s both, pt-fade-out 0.6s ease-in 4.4s forwards;
 }
 .pt-title-kicker {
   font-size: 12px;
@@ -531,9 +531,24 @@
   font-weight: 900;
   letter-spacing: -0.02em;
 }
+.pt-title-par {
+  font-size: 15px;
+  font-weight: 800;
+}
 .pt-title-card span:last-child {
   font-size: 13px;
   opacity: 0.85;
+}
+@keyframes pt-card-in {
+  from {
+    transform: translate(-50%, 16px);
+    opacity: 0;
+  }
+}
+.pt-hint.pt-hint-skip {
+  bottom: 14px;
+  font-size: 12px;
+  padding: 6px 12px;
 }
 @keyframes pt-fade-out {
   to {

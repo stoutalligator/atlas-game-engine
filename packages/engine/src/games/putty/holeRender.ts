@@ -227,16 +227,24 @@ export function drawHole(
           ctx.stroke();
         }
         ctx.restore();
+        if (w.isle) {
+          // The island: a sandy bank, its grass, and the green on it, all
+          // drawn with the water so the water can't cover them.
+          fillPoly(ctx, P, patchPts(w.isle, drape(0.03), 40, 1.2), shade(theme.sand, -0.12));
+          fillPoly(ctx, P, patchPts(w.isle, drape(0.04), 40), roughColor(theme));
+          drawGreen(ctx, P, h, theme);
+        }
       },
       (x, y) => inPatch(w, x, y, 2),
     );
   }
   const g = h.green;
-  onGround(
-    patchPts(g, drape(0.02), 24, FRINGE),
-    () => drawGreen(ctx, P, h, theme),
-    (x, y) => inPatch(g, x, y, FRINGE + 0.5),
-  );
+  if (!h.water.some((w) => w.isle))
+    onGround(
+      patchPts(g, drape(0.02), 24, FRINGE),
+      () => drawGreen(ctx, P, h, theme),
+      (x, y) => inPatch(g, x, y, FRINGE + 0.5),
+    );
 
   // Objects, far to near, among the ground.
   for (const d of h.decor) {
@@ -679,7 +687,10 @@ export function drawPlan(
   band(-18, h.length + 38, () => h.corridor, roughColor(theme));
   band(h.fairwayFrom, h.length, (s) => fairwayHalfAt(h, s), fairColor(theme));
   for (const s of h.sand) ellipse(s, theme.sand);
-  for (const wt of h.water) ellipse(wt, theme.water);
+  for (const wt of h.water) {
+    ellipse(wt, theme.water);
+    if (wt.isle) ellipse(wt.isle, roughColor(theme));
+  }
   ellipse(h.green, mix(theme.felt, fairColor(theme), 0.45), FRINGE);
   ellipse(h.green, theme.felt);
   for (const t of h.trees) {

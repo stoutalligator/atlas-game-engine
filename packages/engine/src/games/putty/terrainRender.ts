@@ -5,7 +5,17 @@
 // trees and the ball so hills hide what's behind them.
 
 import { type GolfHole, fairwayHalfAt, groundZ, pointAlong } from "./hole.js";
-import { type Item, LIGHT, type Projector, type V3, tracePoly } from "./render.js";
+import { type Item, type Projector, type V3, tracePoly } from "./render.js";
+
+/**
+ * The sun for the ground: lower and more to the side than for objects, so
+ * slopes facing it and away from it read clearly as hills.
+ */
+const SUN: V3 = (() => {
+  const v: V3 = [-0.62, -0.3, 0.55];
+  const l = Math.hypot(...v);
+  return [v[0] / l, v[1] / l, v[2] / l];
+})();
 import { THEMES, type Theme, WEATHER } from "./themes.js";
 
 interface Mesh {
@@ -101,6 +111,10 @@ function buildMesh(h: GolfHole): Mesh {
   const index = new Map<string, number>();
   const mid = (cols - 1) / 2;
   let n = 0;
+  // The hole's middle height, so high ground can catch more light than low.
+  let zMid = 0;
+  for (let r = 0; r < rows; r++) zMid += v[(r * cols + (cols - 1) / 2) * 3 + 2];
+  zMid /= rows;
   for (let r = 0; r + 1 < rows; r++) {
     const s = from + (r + 0.5) * ROW;
     for (let c = 0; c + 1 < cols; c++) {
@@ -128,9 +142,14 @@ function buildMesh(h: GolfHole): Mesh {
         nz = -nz;
       }
       const len = Math.hypot(nx, ny, nz) || 1;
-      const lit = (nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2]) / len;
-      let amt = Math.max(-0.3, Math.min(0.24, (lit - LIGHT[2]) * 3));
+      const lit = (nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) / len;
+      let amt = Math.max(-0.4, Math.min(0.3, (lit - SUN[2]) * 4.2));
+      const zq = (A[2] + B[2] + Cq[2] + D[2]) / 4;
+      amt += Math.max(-0.07, Math.min(0.07, (zq - zMid) * 0.012));
       if (zone === "fairway") amt += Math.floor(s / (ROW * 2)) % 2 ? -0.035 : 0.02;
+      else if (zone === "rough")
+        // Fainter, wider mowing stripes: they bunch and spread over the slopes.
+        amt += (Math.floor(s / (ROW * 3)) % 2 ? -0.03 : 0.015) + (jitter(r, c) - 0.5) * 0.02;
       else amt += (jitter(r, c) - 0.5) * 0.035;
       const base = C[zone];
       const shaded = shadeRgb(base, Math.round(amt * 100) / 100);

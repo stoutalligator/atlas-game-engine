@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { addDays, formatClock, msUntilLocalMidnight } from "../../core/daily.js";
 import { ItemIcon } from "./ItemIcon.js";
 import { PuttyPlay, type RoundSave, freshRound, safeStore, scoreName } from "./PuttyPlay.js";
-import { MAX_STROKES } from "./bot.js";
+import { maxStrokes } from "./bot.js";
 import { dayPlan } from "./day.js";
-import type { GolfHole } from "./hole.js";
+import { FEATURES, type GolfHole } from "./hole.js";
 import { SPECS } from "./items.js";
-import { THEMES, WEATHER } from "./themes.js";
+import { THEMES } from "./themes.js";
 import "./putty.css";
 
 export interface PuttyDayProps {
@@ -67,7 +67,7 @@ export function itemTrail(save: RoundSave): string {
 /** e.g. "Putty #12 · Birdie (4) 🏌️🥏🏈🌽". */
 export function shareText(number: number, par: number, save: RoundSave): string {
   const name = scoreName(save.strokes, par, save.holed).replace(/!$/, "");
-  return `Putty #${number} · ${name} (${save.holed ? save.strokes : MAX_STROKES}) ${itemTrail(save)}`;
+  return `Putty #${number} · ${name} (${save.holed ? save.strokes : maxStrokes(par)}) ${itemTrail(save)}`;
 }
 
 export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) {
@@ -105,7 +105,6 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
 
   const save = practice ? practice.save : round;
   const theme = THEMES[hole.theme];
-  const weather = WEATHER[hole.weather];
   const share = round.done ? shareText(plan.number, hole.par, round) : null;
 
   const onSave = (s: RoundSave) => {
@@ -116,7 +115,11 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
       if (s.done && historyKey) {
         const next = {
           ...history,
-          [date]: { strokes: s.holed ? s.strokes : MAX_STROKES, holed: s.holed, par: hole.par },
+          [date]: {
+            strokes: s.holed ? s.strokes : maxStrokes(hole.par),
+            holed: s.holed,
+            par: hole.par,
+          },
         };
         setHistory(next);
         safeStore.set(historyKey, JSON.stringify(next));
@@ -138,7 +141,7 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
             Putty <span className="pt-num">#{plan.number}</span>
           </span>
           <span className="pt-sub">
-            {DAY_NAMES[plan.level]} · {theme.name} · {weather.name}
+            {DAY_NAMES[plan.level]} · {FEATURES[hole.feature].name} · {theme.name}
             {practice ? " · practice" : ""}
           </span>
         </div>
@@ -170,7 +173,7 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
               <div className="pt-result-line">
                 {round.holed
                   ? `${round.strokes} stroke${round.strokes === 1 ? "" : "s"} · par ${hole.par}`
-                  : `Scored the most: ${MAX_STROKES}`}
+                  : `Scored the most: ${maxStrokes(hole.par)}`}
               </div>
               <div className="pt-rows">
                 {round.log.map((l, i) => (
@@ -224,8 +227,8 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
                 {scoreName(practice.save.strokes, hole.par, practice.save.holed)}
               </div>
               <div className="pt-result-line">
-                Practice · {practice.save.holed ? practice.save.strokes : MAX_STROKES} strokes ·{" "}
-                {itemTrail(practice.save)}
+                Practice · {practice.save.holed ? practice.save.strokes : maxStrokes(hole.par)}{" "}
+                strokes · {itemTrail(practice.save)}
               </div>
               <div className="pt-result-actions">
                 <button type="button" className="pt-btn pt-btn-primary" onClick={newPractice}>

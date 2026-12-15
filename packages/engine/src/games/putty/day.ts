@@ -1,10 +1,12 @@
-// A Putty day: one par-5 hole, played with the bag. Difficulty follows the
-// weekday (Monday wide open, Sunday doglegs, water carries and small greens);
-// the park rotates through the week, never the same two days running.
+// A Putty day: one hole, played with the bag. Difficulty follows the weekday:
+// Monday a short, open par 3, working up through par 4s to long par 5s with
+// doglegs, water carries and small greens at the weekend. The park and the
+// hole's feature (an island green, a valley…) rotate through the week, never
+// the same two days running.
 
 import { addDays, dayIndex, weekday } from "../../core/daily.js";
 import { hashString, mulberry32 } from "../../core/rng.js";
-import { type GolfHole, generateHole } from "./hole.js";
+import { FEATURES, type GolfHole, type HoleFeature, generateHole } from "./hole.js";
 import { type DayLook, THEMES, type ThemeId, pickWeather } from "./themes.js";
 
 /** 0 = Monday … 6 = Sunday, from a JS weekday (0 = Sunday). */
@@ -61,12 +63,61 @@ export function dayLook(date: string): DayLook {
   return { theme, weather: pickWeather(theme, rng()) };
 }
 
+// ── par and feature ───────────────────────────────────────────────────────
+
+/** Chance of a par 3, and of a par 5, Monday first: the rest are par 4s. */
+const PAR3 = [0.75, 0.45, 0.15, 0, 0, 0, 0];
+const PAR5 = [0, 0, 0, 0.35, 0.7, 1, 1];
+
+/** The day's par: 3s early in the week, 4s midweek, 5s at the weekend. */
+export function parFor(date: string): number {
+  const level = levelForWeekday(weekday(date));
+  const rng = mulberry32(hashString(`putty:par:${date}`));
+  for (let k = 0; k < 4; k++) rng();
+  const r = rng();
+  return r < PAR3[level] ? 3 : r >= 1 - PAR5[level] ? 5 : 4;
+}
+
+const featureWeeks = new Map<string, HoleFeature[]>();
+
+/**
+ * One week's features, Monday first: each fits its day's par, none twice in a
+ * week, two days running, or on the same weekday as the week before.
+ */
+function featuresFor(date: string): HoleFeature[] {
+  const monday = mondayOf(date);
+  const hit = featureWeeks.get(monday);
+  if (hit) return hit;
+  const last = monday <= SCHEDULE_EPOCH ? null : featuresFor(addDays(monday, -7));
+  const rng = mulberry32(hashString(`putty:features:${monday}`));
+  for (let k = 0; k < 4; k++) rng();
+  const all = Object.keys(FEATURES) as HoleFeature[];
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [all[i], all[j]] = [all[j], all[i]];
+  }
+  const week: HoleFeature[] = [];
+  for (let d = 0; d < 7; d++) {
+    const par = parFor(addDays(monday, d));
+    const fits = (f: HoleFeature) =>
+      FEATURES[f].pars.includes(par) && !week.includes(f) && !(d === 0 && f === last?.[6]);
+    week.push(all.find((f) => fits(f) && f !== last?.[d]) ?? all.find(fits) ?? "classic");
+  }
+  featureWeeks.set(monday, week);
+  return week;
+}
+
+export const featureFor = (date: string): HoleFeature =>
+  featuresFor(date)[levelForWeekday(weekday(date))];
+
 export interface DayPlan {
   date: string;
   /** Putty #n. */
   number: number;
   /** 0 = Monday (easiest) … 6 = Sunday (hardest). */
   level: number;
+  par: number;
+  feature: HoleFeature;
   look: DayLook;
 }
 
@@ -76,6 +127,8 @@ export function dayPlan(date: string): DayPlan {
     date,
     number: Math.max(1, dayIndex(date) - dayIndex(PUTTY_EPOCH) + 1),
     level,
+    par: parFor(date),
+    feature: featureFor(date),
     look: dayLook(date),
   };
 }
@@ -87,5 +140,10 @@ export const holeSeed = (date: string, variant = 0) =>
 /** The day's hole. */
 export function holeFor(date: string, variant = 0): GolfHole {
   const plan = dayPlan(date);
-  return generateHole(holeSeed(date, variant), { level: plan.level, look: plan.look });
+  return generateHole(holeSeed(date, variant), {
+    level: plan.level,
+    look: plan.look,
+    par: plan.par,
+    feature: plan.feature,
+  });
 }

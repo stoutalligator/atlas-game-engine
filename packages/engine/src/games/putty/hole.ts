@@ -1,8 +1,10 @@
-// Putty's daily hole: one par 5 at real golf scale (about 470–555 m), played
-// with a bag of nine items. Tee at the origin, the hole running up +y: a mown
-// fairway along a centre line (straight, or a dogleg later in the week),
-// rough either side out to the out-of-bounds line, trees, sand and water, and
-// a pitched green whose slopes roll a croquet ball or a soccer ball.
+// Putty's daily hole: a par 3, 4 or 5 at real golf scale (about 140 m to
+// 555 m), played with a bag of nine items. Tee at the origin, the hole running
+// up +y: a mown fairway along a centre line (straight, or a dogleg), rough
+// either side out to the out-of-bounds line, trees, sand and water, and a
+// pitched green whose slopes roll a croquet ball or a soccer ball. Each hole
+// has a feature that gives it its character: an island green, a valley, a
+// green up on a plateau, and so on.
 
 import { type Rng, mulberry32 } from "../../core/rng.js";
 import {
@@ -47,6 +49,8 @@ export interface Patch {
   rot: number;
   /** Water: the level of its surface. */
   z?: number;
+  /** Water: dry land standing in it (an island). */
+  isle?: Patch;
 }
 
 /** A bump on the green. */
@@ -77,13 +81,61 @@ export interface Terrain {
   /** Ground levels the tee and the green are cut at. */
   zTee: number;
   zGreen: number;
+  /** How high the rough climbs either side of the fairway (a valley), metres. */
+  valley: number;
+  /** How far past the green's edge the ground lies dead level, metres. */
+  greenFlat: number;
+  /** Landforms laid on top of the levelled land: a raised tee, a plateau, a bowl's rim. */
+  forms: Landform[];
 }
+
+/**
+ * A mesa: flat on top out to `r`, falling away over `w` either side of it.
+ * A ring: a ridge `w` wide whose crest runs round a circle of radius `r`.
+ */
+export interface Landform {
+  kind: "mesa" | "ring";
+  x: number;
+  y: number;
+  r: number;
+  w: number;
+  h: number;
+}
+
+/** What gives a hole its character. */
+export type HoleFeature =
+  | "classic"
+  | "island"
+  | "valley"
+  | "plateau"
+  | "punchbowl"
+  | "highTee"
+  | "lakeCarry"
+  | "lakeDogleg"
+  | "sBend"
+  | "chute"
+  | "links";
+
+export const FEATURES: Record<HoleFeature, { name: string; pars: number[] }> = {
+  classic: { name: "Parkland", pars: [3, 4, 5] },
+  island: { name: "Island Green", pars: [3, 4] },
+  valley: { name: "The Valley", pars: [3, 4, 5] },
+  plateau: { name: "Plateau Green", pars: [3, 4, 5] },
+  punchbowl: { name: "Punchbowl", pars: [3, 4, 5] },
+  highTee: { name: "High Tee", pars: [3, 4, 5] },
+  lakeCarry: { name: "Lake Carry", pars: [3, 4] },
+  lakeDogleg: { name: "Lakeside Dogleg", pars: [4, 5] },
+  sBend: { name: "S-Bend", pars: [5] },
+  chute: { name: "Tree Chute", pars: [3, 4, 5] },
+  links: { name: "Links", pars: [3, 4, 5] },
+};
 
 export interface GolfHole {
   seed: number;
   /** 0 = Monday (open) … 6 = Sunday (tight). */
   level: number;
   par: number;
+  feature: HoleFeature;
   tee: Vec2;
   pin: Vec2;
   /** Centre line from the tee to the pin. */
@@ -223,9 +275,13 @@ export function inBounds(h: GolfHole, x: number, y: number): boolean {
 export const inTeeBox = (h: GolfHole, x: number, y: number) =>
   Math.abs(x - h.tee.x) < 4 && y - h.tee.y > -4 && y - h.tee.y < 6;
 
+/** In a pond (and not on an island in it). */
+export const inWater = (w: Patch, x: number, y: number, grow = 0): boolean =>
+  inPatch(w, x, y, grow) && !(w.isle && inPatch(w.isle, x, y, 1 - grow));
+
 /** What the ground is at a point. */
 export function lieAt(h: GolfHole, x: number, y: number): Lie {
-  if (h.water.some((w) => inPatch(w, x, y))) return "water";
+  if (h.water.some((w) => inWater(w, x, y))) return "water";
   if (!inBounds(h, x, y)) return "oob";
   if (h.sand.some((p) => inPatch(p, x, y))) return "sand";
   if (inPatch(h.green, x, y)) return "green";
@@ -274,14 +330,27 @@ function landRaw(h: GolfHole, x: number, y: number): number {
   // Banks rising past the boundary, so the hole sits in its own valley.
   const { d } = alongLine(h, x, y);
   z += T.bank * smooth((Math.abs(d) - h.corridor + 8) / 40);
+  // A valley: the rough climbs away from the fairway on both sides.
+  if (T.valley)
+    z += T.valley * smooth((Math.abs(d) - h.fairwayHalf) / (h.corridor - h.fairwayHalf + 10));
   // Level the tee and the green, fading back into the hills around them.
   const dt = Math.hypot(x - h.tee.x, y - h.tee.y);
   const wt = 1 - smooth((dt - TEE_FLAT) / TEE_FADE);
   z += (T.zTee - z) * wt;
   const g = h.green;
   const rg = (patchRadius(g, x, y) - 1) * Math.min(g.rx, g.ry);
-  const wg = 1 - smooth(rg / GREEN_FADE);
+  const wg = 1 - smooth((rg - T.greenFlat) / GREEN_FADE);
   z += (T.zGreen - z) * wg;
+  return z + formsAt(T.forms, x, y);
+}
+
+function formsAt(forms: Landform[], x: number, y: number): number {
+  let z = 0;
+  for (const f of forms) {
+    const d = Math.hypot(x - f.x, y - f.y);
+    if (f.kind === "mesa") z += f.h * smooth((f.r - d) / f.w + 0.5);
+    else if (Math.abs(d - f.r) < f.w) z += (f.h * (1 + Math.cos((Math.PI * (d - f.r)) / f.w))) / 2;
+  }
   return z;
 }
 
@@ -340,6 +409,8 @@ export function landZ(h: GolfHole, x: number, y: number): number {
 
 /** How far a pond's banks slope down to the water, metres. */
 const WATER_BANK = 4;
+/** How far an island's bank slopes down into the water, metres. */
+const ISLE_BANK = 3;
 
 /**
  * Ground height at a point: the rolling land, the green's own tilt, tier and
@@ -361,8 +432,15 @@ export function groundZ(h: GolfHole, x: number, y: number): number {
     const out = 1 + WATER_BANK / Math.min(w.rx, w.ry);
     if (rw >= out) continue;
     // The shore sits just above the surface and the bed drops away under it.
-    if (rw < 1) z = w.z - 0.2 - 0.8 * (1 - rw);
-    else z = w.z + 0.04 + (z - w.z - 0.04) * smooth((rw - 1) / (out - 1));
+    const zw =
+      rw < 1
+        ? w.z - 0.2 - 0.8 * (1 - rw)
+        : w.z + 0.04 + (z - w.z - 0.04) * smooth((rw - 1) / (out - 1));
+    // An island rises out of it, its bank sloping down into the water.
+    const dry = w.isle
+      ? 1 - smooth((patchRadius(w.isle, x, y) - 1) / (ISLE_BANK / Math.min(w.isle.rx, w.isle.ry)))
+      : 0;
+    z = zw + (z - zw) * dry;
   }
   return z;
 }
@@ -440,17 +518,41 @@ export function treeAt(h: GolfHole, x: number, y: number, z: number, r: number):
 export interface HoleOptions {
   level: number;
   look?: DayLook;
+  /** 3, 4 or 5 (5 if not given). */
+  par?: number;
+  feature?: HoleFeature;
 }
 
-export function generateHole(seed: number, { level, look: day }: HoleOptions): GolfHole {
+/** Hole lengths by par: Monday's the short end, Sunday's the long end, plus up to `spread`. */
+const LENGTHS: Record<number, { min: number; max: number; spread: number }> = {
+  3: { min: 140, max: 165, spread: 35 },
+  4: { min: 300, max: 340, spread: 55 },
+  5: { min: 470, max: 505, spread: 50 },
+};
+
+export function generateHole(
+  seed: number,
+  { level, look: day, par: parIn, feature: featureIn }: HoleOptions,
+): GolfHole {
   const rng = mulberry32(seed);
   for (let k = 0; k < 4; k++) rng();
   const look = pickLook(rng, level, day);
   const lv = level / 6;
+  const par = parIn === 3 || parIn === 4 ? parIn : 5;
+  const feature: HoleFeature =
+    featureIn && FEATURES[featureIn].pars.includes(par) ? featureIn : "classic";
+  const is = (...fs: HoleFeature[]) => fs.includes(feature);
 
-  // Length and shape: Monday short and straight, Sunday long with a dogleg or two.
-  const length = Math.round(lerp(470, 505, lv) + rng() * 50);
-  const doglegs = level >= 2 && rng() < 0.35 + lv * 0.55 ? (level >= 5 && rng() < 0.45 ? 2 : 1) : 0;
+  // Length and shape: short and straight early in the week, long with doglegs later.
+  const L = LENGTHS[par];
+  const length = Math.round(lerp(L.min, L.max, lv) + rng() * L.spread);
+  let doglegs = 0;
+  if (is("sBend")) doglegs = 2;
+  else if (is("lakeDogleg")) doglegs = 1;
+  else if (par === 4 && !is("island", "lakeCarry", "chute"))
+    doglegs = level >= 1 && rng() < 0.3 + lv * 0.5 ? 1 : 0;
+  else if (par === 5 && !is("lakeCarry", "chute"))
+    doglegs = level >= 2 && rng() < 0.35 + lv * 0.55 ? (level >= 5 && rng() < 0.45 ? 2 : 1) : 0;
   const line: Vec2[] = [{ x: 0, y: 0 }];
   let heading = Math.PI / 2;
   if (doglegs === 0) {
@@ -458,7 +560,12 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
     line.push({ x: Math.cos(heading) * length, y: Math.sin(heading) * length });
   } else {
     // Corners where a long first shot would come down.
-    const at = doglegs === 1 ? [0.5 + rng() * 0.12] : [0.42 + rng() * 0.08, 0.7 + rng() * 0.06];
+    const at =
+      doglegs === 2
+        ? [0.4 + rng() * 0.06, 0.68 + rng() * 0.06]
+        : par === 4
+          ? [0.56 + rng() * 0.1]
+          : [0.5 + rng() * 0.12];
     let s0 = 0;
     let p = line[0];
     let side = rng() < 0.5 ? -1 : 1;
@@ -467,8 +574,13 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
       p = { x: p.x + Math.cos(heading) * seg, y: p.y + Math.sin(heading) * seg };
       line.push(p);
       s0 = f * length;
-      heading += side * (0.32 + rng() * (0.18 + lv * 0.2));
-      if (doglegs === 2 && rng() < 0.6) side = -side;
+      const turn = is("lakeDogleg")
+        ? 0.6 + rng() * 0.25
+        : is("sBend")
+          ? 0.42 + rng() * 0.12
+          : 0.32 + rng() * (0.18 + lv * 0.2);
+      heading += side * turn;
+      if (is("sBend") || (doglegs === 2 && rng() < 0.6)) side = -side;
     }
     const seg = length - s0;
     line.push({ x: p.x + Math.cos(heading) * seg, y: p.y + Math.sin(heading) * seg });
@@ -479,11 +591,15 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
   const corners = line.slice(1, -1).map((c, i) => ({ c, prev: line[i], next: line[i + 2] }));
   const rounded = roundCorners(line, 150);
 
-  const fairwayHalf = lerp(22, 13, lv) + rng() * 3;
-  const corridor = fairwayHalf + lerp(38, 22, lv) + rng() * 6;
+  let fairwayHalf = lerp(22, 13, lv) + rng() * 3;
+  if (is("chute")) fairwayHalf *= 0.75;
+  if (is("links")) fairwayHalf *= 1.15;
+  const corridor = is("chute")
+    ? fairwayHalf + 11 + rng() * 4
+    : fairwayHalf + lerp(38, 22, lv) + rng() * 6;
 
   // The green: an ellipse round the end of the line, smaller later in the week.
-  const gr = lerp(17, 10.5, lv) + rng() * 2.5;
+  const gr = lerp(17, 10.5, lv) + rng() * 2.5 + (is("island") ? 3 : 0);
   const green: Green = {
     x: pin0.x,
     y: pin0.y,
@@ -540,17 +656,29 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
   const hole: GolfHole = {
     seed,
     level,
-    par: 5,
+    par,
+    feature,
     tee: { x: 0, y: 0 },
     pin,
     line: [...rounded.slice(0, -1), pin],
     length: 0,
-    fairwayFrom: lerp(18, 45, lv) + rng() * 10,
+    // A par 3 is rough until the approach; longer holes are mown from not far off the tee.
+    fairwayFrom: par === 3 ? length * 0.55 : lerp(18, 45, lv) + rng() * 10,
     fairwayHalf,
     wobble: rng() * Math.PI * 2,
     corridor,
     green,
-    terrain: { hills: [], tiltX: 0, tiltY: 0, bank: 0, zTee: 0, zGreen: 0 },
+    terrain: {
+      hills: [],
+      tiltX: 0,
+      tiltY: 0,
+      bank: 0,
+      zTee: 0,
+      zGreen: 0,
+      valley: 0,
+      greenFlat: 0,
+      forms: [],
+    },
     sand: [],
     water: [],
     trees: [],
@@ -560,7 +688,7 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
     wind: look.wind,
   };
   hole.length = alongLine(hole, pin.x, pin.y).s;
-  makeTerrain(hole, mulberry32(seed ^ 0x5bd1e995));
+  const scale = hole.length / 500;
 
   const clearOfTeeAndGreen = (x: number, y: number, r: number) =>
     Math.hypot(x - hole.tee.x, y - hole.tee.y) > r + 12 && patchRadius(green, x, y, r + 3) > 1;
@@ -568,34 +696,74 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
     const { p, a } = pointAlong(hole, s);
     return { x: p.x - Math.sin(a) * d, y: p.y + Math.cos(a) * d };
   };
+  const greenFront = alongLine(hole, green.x, green.y).s - Math.max(green.rx, green.ry) - FRINGE;
 
-  // Water: a pond off to one side early in the week; later a creek across the
-  // fairway that has to be carried, or a pond guarding the green.
-  const waterRoll = rng();
-  if (level >= 3 && waterRoll < 0.3 + lv * 0.45) {
-    const s = lerp(0.52, 0.72, rng()) * hole.length;
-    const { p, a } = pointAlong(hole, s);
+  // Water. The feature's own first, then the usual: a pond off to one side
+  // early in the week; later a creek across the fairway, or a pond by the green.
+  let isle: Patch | null = null;
+  if (is("island")) {
+    const rim = FRINGE + 2.5;
+    isle = { x: green.x, y: green.y, rx: green.rx + rim, ry: green.ry + rim, rot: green.rot };
+    hole.water.push({
+      x: green.x,
+      y: green.y,
+      rx: isle.rx + 11 + rng() * 6,
+      ry: isle.ry + 10 + rng() * 6,
+      rot: green.rot,
+      isle,
+    });
+  } else if (is("lakeCarry")) {
+    const s0 = Math.max(35, greenFront - (par === 3 ? 95 : 70) - rng() * 15);
+    const s1 = greenFront - 5 - rng() * 6;
+    const { p, a } = pointAlong(hole, (s0 + s1) / 2);
     hole.water.push({
       x: p.x,
       y: p.y,
-      rx: corridor + 8,
-      ry: 5 + rng() * 5,
-      rot: a + Math.PI / 2 + (rng() - 0.5) * 0.35,
+      rx: corridor + 6,
+      ry: (s1 - s0) / 2,
+      rot: a + Math.PI / 2,
     });
-  } else if (level >= 1 && waterRoll < 0.75) {
-    const s = lerp(0.35, 0.8, rng()) * hole.length;
-    const side = rng() < 0.5 ? -1 : 1;
-    const c = sideOffset(s, side * (fairwayHalf + 6 + rng() * 10));
-    const w: Patch = {
+  } else if (is("lakeDogleg") && corners.length) {
+    const { c: corner, prev, next } = corners[0];
+    const a0 = Math.atan2(corner.y - prev.y, corner.x - prev.x);
+    const a1 = Math.atan2(next.y - corner.y, next.x - corner.x);
+    const inside = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)) > 0 ? 1 : -1;
+    const sc = alongLine(hole, corner.x, corner.y).s;
+    const c = sideOffset(sc - 10, inside * (fairwayHalf + 24 + rng() * 8));
+    hole.water.push({
       x: c.x,
       y: c.y,
-      rx: 14 + rng() * 14,
-      ry: 8 + rng() * 8,
-      rot: rng() * Math.PI,
-    };
-    if (clearOfTeeAndGreen(w.x, w.y, Math.max(w.rx, w.ry))) hole.water.push(w);
+      rx: 34 + rng() * 12,
+      ry: 22 + rng() * 8,
+      rot: (a0 + a1) / 2 + Math.PI / 2,
+    });
+  } else {
+    const waterRoll = rng();
+    if (par >= 4 && level >= 3 && waterRoll < 0.3 + lv * 0.45) {
+      const s = lerp(0.52, 0.72, rng()) * hole.length;
+      const { p, a } = pointAlong(hole, s);
+      hole.water.push({
+        x: p.x,
+        y: p.y,
+        rx: corridor + 8,
+        ry: 5 + rng() * 5,
+        rot: a + Math.PI / 2 + (rng() - 0.5) * 0.35,
+      });
+    } else if (level >= 1 && waterRoll < 0.75 && !is("chute")) {
+      const s = lerp(0.35, 0.8, rng()) * hole.length;
+      const side = rng() < 0.5 ? -1 : 1;
+      const c = sideOffset(s, side * (fairwayHalf + 6 + rng() * 10));
+      const w: Patch = {
+        x: c.x,
+        y: c.y,
+        rx: (14 + rng() * 14) * Math.min(1, scale + 0.3),
+        ry: 8 + rng() * 8,
+        rot: rng() * Math.PI,
+      };
+      if (clearOfTeeAndGreen(w.x, w.y, Math.max(w.rx, w.ry))) hole.water.push(w);
+    }
   }
-  if (level >= 4 && rng() < 0.25 + lv * 0.3) {
+  if (level >= 4 && !is("island", "lakeCarry") && rng() < 0.25 + lv * 0.3) {
     // A pond tucked against the green.
     const a = endHeading + (rng() < 0.5 ? -1 : 1) * (0.9 + rng() * 0.8);
     const r = Math.max(green.rx, green.ry) + 9;
@@ -607,9 +775,12 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
       rot: a + Math.PI / 2,
     });
   }
+  makeTerrain(hole, mulberry32(seed ^ 0x5bd1e995));
 
   // Sand: fairway bunkers where long first shots land, and bunkers round the green.
-  const fb = 1 + Math.floor(rng() * (1 + level * 0.4));
+  const wet = (b: Patch, grow: number) =>
+    hole.water.some((w) => patchRadius(w, b.x, b.y, grow) < 1);
+  const fb = par === 3 ? 0 : 1 + Math.floor(rng() * (1 + level * 0.4));
   for (let k = 0; k < fb; k++) {
     const s = (lerp(0.42, 0.68, rng()) + (k ? 0.1 : 0)) * hole.length;
     const side = rng() < 0.5 ? -1 : 1;
@@ -621,9 +792,25 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
       ry: 3.5 + rng() * 3,
       rot: rng() * Math.PI,
     };
-    if (!hole.water.some((w) => patchRadius(w, b.x, b.y, 8) < 1)) hole.sand.push(b);
+    if (!wet(b, 8)) hole.sand.push(b);
   }
-  const gb = 1 + Math.floor(rng() * (1.5 + lv * 2));
+  if (is("links")) {
+    // Pot bunkers scattered all the way up.
+    const n = Math.round((7 + rng() * 6) * Math.max(0.6, scale));
+    for (let k = 0; k < n; k++) {
+      const s = lerp(0.22, 0.92, rng()) * hole.length;
+      const c = sideOffset(s, (rng() - 0.5) * 2.4 * fairwayHalfAt(hole, s));
+      const r = 2.2 + rng() * 1.6;
+      const b: Patch = { x: c.x, y: c.y, rx: r, ry: r * (0.8 + rng() * 0.2), rot: rng() * Math.PI };
+      if (
+        !wet(b, 6) &&
+        clearOfTeeAndGreen(b.x, b.y, 4) &&
+        !hole.sand.some((o) => patchRadius(o, b.x, b.y, 3) < 1)
+      )
+        hole.sand.push(b);
+    }
+  }
+  const gb = is("island") ? 0 : 1 + Math.floor(rng() * (1.5 + lv * 2));
   for (let k = 0; k < gb; k++) {
     const a = endHeading + Math.PI + (rng() - 0.5) * Math.PI * 1.6;
     const ux = Math.cos(a - green.rot);
@@ -637,10 +824,7 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
       ry: 2.2 + rng() * 1.2,
       rot: a + Math.PI / 2,
     };
-    if (
-      !hole.water.some((w) => patchRadius(w, b.x, b.y, 5) < 1) &&
-      !hole.sand.some((o) => Math.hypot(o.x - b.x, o.y - b.y) < o.rx + b.rx)
-    )
+    if (!wet(b, 5) && !hole.sand.some((o) => Math.hypot(o.x - b.x, o.y - b.y) < o.rx + b.rx))
       hole.sand.push(b);
   }
 
@@ -663,14 +847,19 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
       v: Math.floor(rng() * 8),
     });
   };
+  // Links land is open: only now and then a tree along the boundary.
+  const rowGap = is("chute") ? 4 : is("links") ? 40 : 7;
+  const rowJitter = is("chute") ? 4 : 9;
   for (const side of [-1, 1]) {
-    for (let s = -10; s < hole.length + PAST_PIN; s += 7 + rng() * 9) {
-      const off = side * (corridor - 2 - rng() * 9);
+    for (let s = -10; s < hole.length + PAST_PIN; s += rowGap + rng() * rowJitter) {
+      const off = side * (corridor - 2 - rng() * (is("chute") ? 4 : 9));
       const c = sideOffset(s, off);
       plant(c.x, c.y, 4 + rng() * 2.5);
     }
   }
-  const clumps = Math.round(lerp(3, 10, lv) + rng() * 3);
+  const clumps = is("chute", "links")
+    ? 0
+    : Math.round((lerp(3, 10, lv) + rng() * 3) * Math.max(0.4, scale) * (is("valley") ? 0.5 : 1));
   for (let k = 0; k < clumps; k++) {
     const s = lerp(0.15, 0.9, rng()) * hole.length;
     const side = rng() < 0.5 ? -1 : 1;
@@ -681,7 +870,7 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
     for (let t = 0; t < n; t++)
       plant(c.x + (rng() - 0.5) * 16, c.y + (rng() - 0.5) * 16, 3.5 + rng() * 2.5);
   }
-  for (const { c: corner, prev, next } of corners) {
+  for (const { c: corner, prev, next } of is("lakeDogleg") ? [] : corners) {
     // Inside of a dogleg corner: trees that stop the corner being cut.
     const a0 = Math.atan2(corner.y - prev.y, corner.x - prev.x);
     const a1 = Math.atan2(next.y - corner.y, next.x - corner.x);
@@ -696,7 +885,7 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
       plant(c.x, c.y, 4 + rng() * 2.5);
     }
   }
-  if (level >= 4) {
+  if (level >= 4 && par >= 4 && !is("links")) {
     // Now and then a lone tree standing in the fairway.
     const s = lerp(0.3, 0.75, rng()) * hole.length;
     const c = sideOffset(s, (rng() - 0.5) * fairwayHalf);
@@ -704,8 +893,13 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
   }
 
   hole.decor = scenery(rng, hole, treeKinds);
-  // Ponds lie level, just below the lowest point of their banks.
+  // Ponds lie level, just below the lowest point of their banks; an island
+  // stands well clear of its water.
   for (const w of hole.water) {
+    if (w.isle) {
+      w.z = landZ(hole, green.x, green.y) - 0.7;
+      continue;
+    }
     let low = Number.POSITIVE_INFINITY;
     for (let k = 0; k < 24; k++) {
       const a = (k / 24) * Math.PI * 2;
@@ -760,30 +954,56 @@ function roundCorners(pts: Vec2[], R: number): Vec2[] {
 
 /**
  * Rolling land for the hole: a few broad mounds and hollows along it, the
- * whole thing tilted up or down hill, banks past the boundary. Later in the
- * week it gets lumpier. Its own random stream, so the rest of the hole is
- * unchanged by it.
+ * whole thing tilted up or down hill, banks past the boundary, and the
+ * feature's own landforms. Later in the week it gets lumpier. Its own random
+ * stream, so the rest of the hole is unchanged by it.
  */
 function makeTerrain(h: GolfHole, rng: Rng) {
   const lv = h.level / 6;
   const T = h.terrain;
-  const n = 5 + Math.floor(rng() * 4) + Math.round(lv * 5);
+  const f = h.feature;
+  const links = f === "links";
+  const n = Math.max(
+    3,
+    Math.round(
+      (5 + Math.floor(rng() * 4) + lv * 5) * Math.max(0.5, h.length / 500) * (links ? 2 : 1),
+    ),
+  );
   for (let k = 0; k < n; k++) {
     const s = lerp(30, h.length + 20, (k + rng()) / n);
     const { p, a } = pointAlong(h, s);
     const off = (rng() - 0.5) * 2.2 * h.corridor;
-    const r = 50 + rng() * 60;
-    const rise = (rng() < 0.62 ? 1 : -1) * (1.1 + rng() * 2.5) * lerp(0.75, 1.2, lv);
+    const r = links ? 22 + rng() * 22 : 40 + rng() * 50;
+    const rise =
+      (rng() < 0.62 ? 1 : -1) * (links ? 1.2 + rng() * 1.6 : 2 + rng() * 3.5) * lerp(0.8, 1.2, lv);
     T.hills.push({ x: p.x - Math.sin(a) * off, y: p.y + Math.cos(a) * off, r, h: rise });
   }
   // Up or down hill overall, by a few metres.
-  const drop = (rng() - 0.5) * 2 * lerp(3, 8, lv);
+  let drop = (rng() - 0.5) * 2 * lerp(3, 8, lv) * Math.min(1, h.length / 400);
+  if (f === "highTee" || f === "valley") drop = -Math.abs(drop) - 2;
   const dx = h.pin.x - h.tee.x;
   const dy = h.pin.y - h.tee.y;
   const len = Math.hypot(dx, dy) || 1;
   T.tiltX = (dx / len) * (drop / len);
   T.tiltY = (dy / len) * (drop / len);
   T.bank = 4 + rng() * 4;
+  const g = h.green;
+  const gr = Math.max(g.rx, g.ry) + FRINGE;
+  if (f === "valley") {
+    T.valley = 7 + rng() * 5;
+    T.bank = 9 + rng() * 5;
+  }
+  if (f === "island") {
+    // Dead level round the green, out past the water.
+    const w = h.water[0];
+    T.greenFlat = Math.max(w.rx, w.ry) - Math.min(g.rx, g.ry) + 8;
+  }
+  if (f === "plateau")
+    T.forms.push({ kind: "mesa", x: g.x, y: g.y, r: gr + 7, w: 14, h: 3.5 + rng() * 2.5 });
+  if (f === "punchbowl")
+    T.forms.push({ kind: "ring", x: g.x, y: g.y, r: gr + 10, w: 10, h: 2.6 + rng() * 1.6 });
+  if (f === "highTee")
+    T.forms.push({ kind: "mesa", x: h.tee.x, y: h.tee.y, r: 26, w: 36, h: 7 + rng() * 5 });
   // The levels the tee and green are cut at: the land as it is there.
   const at = (x: number, y: number) => {
     let z = T.tiltX * x + T.tiltY * y;

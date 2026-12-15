@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addDays } from "../core/daily.js";
 import { puttyStats, shareText } from "../games/putty/PuttyDay.js";
 import { freshRound } from "../games/putty/PuttyPlay.js";
-import { estimate, playHole } from "../games/putty/bot.js";
+import { estimate, maxStrokes, playHole } from "../games/putty/bot.js";
 import {
   RUN,
   bowSway,
@@ -17,10 +17,20 @@ import {
   spiralNeedle,
   throwSwing,
 } from "../games/putty/controls.js";
-import { dayLook, dayPlan, holeFor, themeWeekOrder } from "../games/putty/day.js";
 import {
+  dayLook,
+  dayPlan,
+  featureFor,
+  holeFor,
+  parFor,
+  themeWeekOrder,
+} from "../games/putty/day.js";
+import {
+  FEATURES,
+  FRINGE,
   type GolfHole,
   HOLE_RADIUS,
+  type HoleFeature,
   generateHole,
   groundAt,
   groundZ,
@@ -49,24 +59,84 @@ function field(): GolfHole {
   h.pin = { x: 0, y: 2000 };
   h.green = { ...h.green, x: 5000, y: 5000, bumps: [], tier: null };
   // A fresh object, so no cached ground from the hilly original carries over.
-  return { ...h, terrain: { hills: [], tiltX: 0, tiltY: 0, bank: 0, zTee: 0, zGreen: 0 } };
+  return {
+    ...h,
+    terrain: {
+      hills: [],
+      tiltX: 0,
+      tiltY: 0,
+      bank: 0,
+      zTee: 0,
+      zGreen: 0,
+      valley: 0,
+      greenFlat: 0,
+      forms: [],
+    },
+  };
 }
 const UP = Math.PI / 2;
 const total = (h: GolfHole, item: ItemId, more = {}) =>
   simulate(h, { x: 0, y: 0 }, item, swing(UP, 1, more), { record: false }).stop.y;
 
 describe("Putty holes", () => {
-  it("is a par 5 of real golf length, longer as the week goes on", () => {
-    const by = (level: number) =>
-      Array.from({ length: 6 }, (_, k) => generateHole(1000 + k, { level }).length);
-    for (const level of [0, 3, 6])
-      for (const L of by(level)) {
-        expect(L).toBeGreaterThanOrEqual(470);
-        expect(L).toBeLessThanOrEqual(555);
-      }
-    const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
-    expect(avg(by(6))).toBeGreaterThan(avg(by(0)));
+  it("is a par 3, 4 or 5 of real golf length, longer as the week goes on", () => {
+    const range = { 3: [135, 200], 4: [300, 395], 5: [470, 555] } as const;
+    for (const par of [3, 4, 5] as const) {
+      const by = (level: number) =>
+        Array.from({ length: 6 }, (_, k) => generateHole(1000 + k, { level, par }).length);
+      for (const level of [0, 3, 6])
+        for (const L of by(level)) {
+          expect(L).toBeGreaterThanOrEqual(range[par][0]);
+          expect(L).toBeLessThanOrEqual(range[par][1]);
+        }
+      const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+      expect(avg(by(6))).toBeGreaterThan(avg(by(0)));
+      expect(generateHole(5, { level: 2, par }).par).toBe(par);
+    }
     expect(generateHole(5, { level: 2 }).par).toBe(5);
+  });
+
+  it("builds every feature for the pars it suits", () => {
+    for (const f of Object.keys(FEATURES) as HoleFeature[])
+      for (const par of FEATURES[f].pars) {
+        const h = generateHole(77, { level: 3, par, feature: f });
+        expect(h.feature).toBe(f);
+        expect(lieAt(h, h.tee.x, h.tee.y)).toBe("tee");
+        expect(lieAt(h, h.pin.x, h.pin.y)).toBe("green");
+      }
+    // A feature that doesn't suit the par falls back to a plain hole.
+    expect(generateHole(77, { level: 3, par: 3, feature: "sBend" }).feature).toBe("classic");
+  });
+
+  it("puts an island green in the middle of a pond", () => {
+    const h = generateHole(31, { level: 1, par: 3, feature: "island" });
+    const w = h.water[0];
+    expect(w.isle).toBeDefined();
+    const g = h.green;
+    // Between the green and the shore, all the way round, is water.
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const r = Math.max(g.rx, g.ry) + FRINGE + 7;
+      expect(lieAt(h, g.x + Math.cos(a) * r, g.y + Math.sin(a) * r)).toBe("water");
+    }
+    expect(groundZ(h, h.pin.x, h.pin.y)).toBeGreaterThan((w.z ?? 0) + 0.5);
+  });
+
+  it("shapes the land for valleys, plateaus and high tees", () => {
+    const side = (h: GolfHole, s: number, d: number) => {
+      const { p, a } = pointAlong(h, s);
+      return groundZ(h, p.x - Math.sin(a) * d, p.y + Math.cos(a) * d);
+    };
+    const v = generateHole(12, { level: 2, par: 4, feature: "valley" });
+    const mid = v.length / 2;
+    expect(side(v, mid, v.corridor) - side(v, mid, 0)).toBeGreaterThan(4);
+    expect(side(v, mid, -v.corridor) - side(v, mid, 0)).toBeGreaterThan(4);
+    const p = generateHole(12, { level: 2, par: 4, feature: "plateau" });
+    const front = pointAlong(p, p.length - Math.max(p.green.rx, p.green.ry) - 30).p;
+    expect(groundZ(p, p.pin.x, p.pin.y) - groundZ(p, front.x, front.y)).toBeGreaterThan(2);
+    const t = generateHole(12, { level: 2, par: 3, feature: "highTee" });
+    const below = pointAlong(t, 60).p;
+    expect(groundZ(t, t.tee.x, t.tee.y) - groundZ(t, below.x, below.y)).toBeGreaterThan(4);
   });
 
   it("is the same hole for everyone on a date", () => {
@@ -405,6 +475,30 @@ describe("Putty days", () => {
     expect(holeFor("2027-01-06").theme).toBe(dayLook("2027-01-06").theme);
   });
 
+  it("plays par 3s early in the week, working up to par 5s at the weekend", () => {
+    const byDay: number[][] = Array.from({ length: 7 }, () => []);
+    for (let k = 0; k < 140; k++) {
+      const date = addDays("2027-01-04", k);
+      byDay[dayPlan(date).level].push(parFor(date));
+    }
+    const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
+    expect(byDay[0].every((p) => p <= 4)).toBe(true);
+    expect(byDay[0].filter((p) => p === 3).length).toBeGreaterThan(byDay[0].length / 2);
+    expect(byDay[5].every((p) => p === 5) && byDay[6].every((p) => p === 5)).toBe(true);
+    for (let d = 1; d < 7; d++) expect(avg(byDay[d])).toBeGreaterThanOrEqual(avg(byDay[d - 1]));
+    expect(holeFor("2027-01-04").par).toBe(parFor("2027-01-04"));
+  });
+
+  it("gives every day a feature that suits its par, none twice in a week", () => {
+    for (let w = 0; w < 8; w++) {
+      const week = Array.from({ length: 7 }, (_, d) => addDays("2027-01-04", w * 7 + d));
+      const fs = week.map(featureFor);
+      expect(new Set(fs).size).toBe(7);
+      week.forEach((date, d) => expect(FEATURES[fs[d]].pars).toContain(parFor(date)));
+      expect(holeFor(week[0]).feature).toBe(fs[0]);
+    }
+  });
+
   it("numbers the days and runs Monday to Sunday difficulty", () => {
     expect(dayPlan("2026-12-15").number).toBe(1);
     expect(dayPlan("2026-12-16").number).toBe(2);
@@ -452,18 +546,19 @@ describe("Putty days", () => {
 
 describe("Putty bot", () => {
   it("estimates more strokes from further away and with less in the bag", () => {
-    const h = holeFor("2027-01-04");
+    // A Saturday: always a par 5.
+    const h = holeFor("2027-01-09");
     const far = estimate(h, h.tee, [...ITEMS]);
     expect(far).toBeGreaterThan(estimate(h, { x: h.pin.x, y: h.pin.y - 40 }, [...ITEMS]));
-    expect(estimate(h, h.tee, ["cornhole", "croquet"])).toBe(9);
+    expect(estimate(h, h.tee, ["cornhole", "croquet"])).toBe(maxStrokes(h.par));
   });
 
   it("can finish a Monday hole around par with a person's wobble", () => {
     const h = holeFor("2027-01-04");
     const r = playHole(h, 1, 7);
     expect(r.holed).toBe(true);
-    expect(r.strokes).toBeGreaterThanOrEqual(3);
-    expect(r.strokes).toBeLessThanOrEqual(7);
+    expect(r.strokes).toBeGreaterThanOrEqual(1);
+    expect(r.strokes).toBeLessThanOrEqual(h.par + 2);
     expect(new Set(r.items).size).toBe(r.items.length);
   });
 });
