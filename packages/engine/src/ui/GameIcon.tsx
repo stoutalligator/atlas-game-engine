@@ -34,6 +34,14 @@ const PATHS: Record<GameId, React.ReactNode> = {
       <circle cx="21" cy="17" r="0.6" fill="currentColor" />
     </>
   ),
+  // Putty: a flag on the green, and a ball on its way.
+  putty: (
+    <>
+      <path d="M12 19V3l6 3-6 3" />
+      <path d="M3 20c2.5-1.6 5.6-2.4 9-2.4s6.5.8 9 2.4" />
+      <circle cx="6" cy="13" r="1.6" />
+    </>
+  ),
   "cube-rush": (
     <>
       <rect x="3" y="3" width="11" height="5" rx="1" />

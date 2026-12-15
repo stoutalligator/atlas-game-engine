@@ -1,7 +1,7 @@
 {
   "name": "@stoutalligator/engine",
-  "version": "3.12.0",
-  "description": "ATLAS daily games — Assumption Drift, Cube Rush, Box Plot, Risk Pool, Black Swan, Word Web, Doodle and Seafarer as themed React components",
+  "version": "3.13.0",
+  "description": "ATLAS daily games — Assumption Drift, Cube Rush, Box Plot, Risk Pool, Black Swan, Word Web, Doodle, Seafarer and Putty as themed React components",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

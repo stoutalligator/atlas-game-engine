@@ -17,6 +17,9 @@ import {
 } from "./games/box-plot/logic.js";
 import { boxPlotScheduledPicture } from "./games/box-plot/schedule.js";
 import { type CubeStep, cubeRushForDate, replayCubeRush } from "./games/cube-rush/daily.js";
+import { holeFor } from "./games/putty/day.js";
+import { puttyScheduledVariant } from "./games/putty/schedule.js";
+import { verifyPuttyRound } from "./games/putty/verify.js";
 import { generateRiskPool, isComplete } from "./games/risk-pool/logic.js";
 import { seafarerPuzzle } from "./games/seafarer/packs/index.js";
 import { scoreRoute } from "./games/seafarer/rules.js";
@@ -28,7 +31,7 @@ export interface VerifiedScore {
   hints?: number;
   correct?: number;
   total?: number;
-  /** Cube Rush par, for display. */
+  /** Cube Rush and Putty par, for display. */
   par?: number;
   /** Box Plot: the board's longest side (5–12 on squares). */
   size?: number;
@@ -47,7 +50,8 @@ export interface VerifyInput {
   proof: unknown;
   /**
    * Assumption Drift packs in rotation order, Word Web puzzles for the date,
-   * or Box Plot's scheduled days (`{ date, picture }`).
+   * Box Plot's scheduled days (`{ date, picture }`) or Putty's
+   * (`{ date, variant }`; a date without a row plays variant 0).
    */
   packs?: readonly unknown[];
   /**
@@ -142,6 +146,13 @@ export function verifyGameResult({
         const score = scoreRoute(puzzle, taps as number[], restarts);
         return score ? { solved: true, moves: taps.length, ...score } : null;
       }
+      case "putty": {
+        // The round must be on the hole the host scheduled for the date.
+        const variant = puttyScheduledVariant(packs, date) ?? 0;
+        if (proof.variant !== variant) return null;
+        const round = verifyPuttyRound(holeFor(date, variant), proof);
+        return round ? { solved: round.holed, moves: round.strokes, par: round.par } : null;
+      }
       case "black-swan":
         // Scored on the host's server as each answer is locked in (see scoreGuess):
         // there is no client proof to replay.
@@ -171,6 +182,9 @@ export function minPlausibleSeconds(game: GameId, score: VerifiedScore): number 
     case "seafarer":
       // A quarter of a second per tapped cell (dragging is fast).
       return Math.max(3, Math.ceil((score.moves ?? 0) * 0.25));
+    case "putty":
+      // The flyover, then a couple of seconds a shot at the very least.
+      return 4 + 2 * (score.moves ?? 1);
     case "assumption-drift":
     case "black-swan":
     case "doodle":
@@ -304,3 +318,25 @@ export type {
   BoxPlotScheduledDay,
   BoxPlotSlot,
 } from "./games/box-plot/schedule.js";
+
+// Putty: which hole plays on a date, hole summaries and fingerprints for a
+// review queue, the bot check that suggests holes, and round verification.
+export {
+  PUTTY_SCHEDULE_DAYS,
+  PUTTY_VARIANTS,
+  parsePuttyHoleId,
+  puttyCandidates,
+  puttyFingerprint,
+  puttyHoleId,
+  puttyHoleSummary,
+  puttyScheduledVariant,
+} from "./games/putty/schedule.js";
+export type {
+  PuttyCandidate,
+  PuttyCandidateOptions,
+  PuttyHoleSummary,
+} from "./games/putty/schedule.js";
+export { verifyPuttyRound } from "./games/putty/verify.js";
+export type { PuttyProof, PuttyVerified } from "./games/putty/verify.js";
+export type { HoleCheck as PuttyHoleCheck } from "./games/putty/bot.js";
+export { PUTTY_EPOCH, dayPlan as puttyDayPlan } from "./games/putty/day.js";

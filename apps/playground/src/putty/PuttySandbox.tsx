@@ -1,13 +1,15 @@
 import { useMemo, useState } from "react";
 import { addDays, formatDateLabel, localDateKey } from "../../../../packages/engine/src/core/daily";
-import { PuttyDay } from "../../../../packages/engine/src/games/putty/PuttyDay";
-import { safeStore } from "../../../../packages/engine/src/games/putty/PuttyPlay";
-import { dayPlan, featureFor, holeFor } from "../../../../packages/engine/src/games/putty/day";
+import { localStorageAdapter, progressKey } from "../../../../packages/engine/src/core/storage";
+import { Putty } from "../../../../packages/engine/src/games/putty/Putty";
+import { dayPlan, featureFor } from "../../../../packages/engine/src/games/putty/day";
 import { FEATURES, type HoleFeature } from "../../../../packages/engine/src/games/putty/hole";
 import holesJson from "./holes.json";
 
 type Checked = { variant: number; best: number; mean: number };
 const HOLES = holesJson as Record<string, Checked>;
+/** The bot-checked holes as a host's schedule. */
+const SCHEDULE = Object.entries(HOLES).map(([date, h]) => ({ date, variant: h.variant }));
 
 /** The first day from `from` on (checked days first) that plays each kind of hole. */
 function firstOfEach(from: string): [HoleFeature, string][] {
@@ -36,8 +38,6 @@ export function PuttySandbox() {
   const [date, setDate] = useState(today);
   const [round, setRound] = useState(0);
   const plan = dayPlan(date);
-  const hole = useMemo(() => holeFor(date, HOLES[date]?.variant ?? 0), [date]);
-  const key = `putty:sandbox3:${date}`;
   const jumps = useMemo(() => firstOfEach(today), [today]);
 
   return (
@@ -80,8 +80,9 @@ export function PuttySandbox() {
           type="button"
           style={{ ...btn, width: "auto", padding: "0 10px", fontSize: 12 }}
           onClick={() => {
-            safeStore.set(key, "");
-            setRound((r) => r + 1);
+            void localStorageAdapter
+              .remove(progressKey("putty", date))
+              .then(() => setRound((r) => r + 1));
           }}
         >
           Reset
@@ -103,14 +104,8 @@ export function PuttySandbox() {
           ))}
         </select>
       </div>
-      <div style={{ flex: 1, minHeight: 0 }}>
-        <PuttyDay
-          key={`${date}:${round}`}
-          date={date}
-          hole={hole}
-          storageKey={key}
-          historyKey="putty:sandbox3:history"
-        />
+      <div style={{ flex: 1, minHeight: 0, ["--pt-frame-height" as string]: "100%" }}>
+        <Putty key={`${date}:${round}`} date={date} scheduled={SCHEDULE} />
       </div>
     </div>
   );

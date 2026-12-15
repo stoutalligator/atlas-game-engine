@@ -6,7 +6,8 @@ export type GameId =
   | "black-swan"
   | "wordweb"
   | "doodle"
-  | "seafarer";
+  | "seafarer"
+  | "putty";
 
 export interface GameStat {
   label: string;
@@ -49,6 +50,8 @@ export interface GameScore {
   stars?: number;
   days?: number;
   cargo?: number;
+  /** Putty: the hole's par (strokes are `moves`). */
+  par?: number;
 }
 
 /**

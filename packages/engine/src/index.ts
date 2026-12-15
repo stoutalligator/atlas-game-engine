@@ -63,6 +63,14 @@ export {
 } from "./games/seafarer/packs/index.js";
 export type { SeafarerPack, SeafarerPuzzle } from "./games/seafarer/types.js";
 export { WordWeb, type WordWebProps } from "./games/wordweb/WordWeb.js";
+export { Putty, type PuttyProps } from "./games/putty/Putty.js";
+export {
+  PUTTY_SCHEDULE_DAYS,
+  PUTTY_VARIANTS,
+  parsePuttyHoleId,
+  puttyHoleId,
+  puttyScheduledVariant,
+} from "./games/putty/schedule.js";
 export { HOUSEHOLD_PETS, wordWebForDate, wordWebShareText } from "./games/wordweb/logic.js";
 export type { WordWebPuzzle, WordWebState } from "./games/wordweb/logic.js";
 

@@ -164,6 +164,24 @@ export const GAME_CATALOG: readonly GameInfo[] = [
     minutes: "2–5 min",
     needsContent: false,
   },
+  {
+    id: "putty",
+    title: "Putty",
+    tagline: "One hole a day. Nine things to hit. Use each once.",
+    description:
+      "A daily golf hole played with a bag of nine sports items: a driver, a frisbee, a football, a bow and more. Each one flies its own way and can be used only once, so plan the hole before you play it.",
+    howToPlay: [
+      "Pick an item from the bag. Each plays once a round, so save the right one for the right shot.",
+      "Every item has its own gesture: a hint above the bag shows how. Drag at the top of the view to turn your aim.",
+      "Wind, slopes, sand, trees and water all matter. Open the map to see the whole hole.",
+      "Water (or lava) and out of bounds cost a stroke, and you play again from where you were.",
+      "Hole out in as few strokes as you can. A round stops at par + 4 or when the bag is empty.",
+      "Monday is gentle; the weekend is long. Rare holes turn up at weekends now and then.",
+    ],
+    accent: "sky",
+    minutes: "3–5 min",
+    needsContent: false,
+  },
 ];
 
 /**

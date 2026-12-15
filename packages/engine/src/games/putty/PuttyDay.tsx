@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { addDays, formatClock, msUntilLocalMidnight } from "../../core/daily.js";
 import { ItemIcon } from "./ItemIcon.js";
-import { PuttyPlay, type RoundSave, freshRound, safeStore, scoreName } from "./PuttyPlay.js";
+import { PuttyPlay, type RoundSave, freshRound, scoreName } from "./PuttyPlay.js";
 import { maxStrokes } from "./bot.js";
 import { dayPlan } from "./day.js";
 import { type GolfHole, featureName } from "./hole.js";
@@ -12,10 +12,14 @@ import "./putty.css";
 export interface PuttyDayProps {
   date: string;
   hole: GolfHole;
-  /** Where the official round is kept. Practice rounds are never saved. */
-  storageKey?: string;
-  /** Where finished days are kept, for the streak and averages. */
-  historyKey?: string;
+  /** The official round, as last saved. Practice rounds are never saved. */
+  round: RoundSave;
+  /** Saves the official round after every shot. */
+  onRound: (s: RoundSave) => void;
+  /** Finished days, for the streak and averages (left out: no stats row). */
+  history?: PuttyHistory | null;
+  /** A line over the hole, e.g. an admin preview's. */
+  note?: string;
 }
 
 /** A finished day: strokes (the cap if not holed). */
@@ -39,6 +43,19 @@ export function puttyStats(history: PuttyHistory, date: string): PuttyStats {
     streak,
     best: days.length ? Math.min(...days.map((x) => x.strokes - x.par)) : null,
     avgToPar: days.length ? days.reduce((s, x) => s + x.strokes - x.par, 0) / days.length : null,
+  };
+}
+
+/** The history with `date`'s finished round added. */
+export function withDay(
+  history: PuttyHistory,
+  date: string,
+  par: number,
+  s: RoundSave,
+): PuttyHistory {
+  return {
+    ...history,
+    [date]: { strokes: s.holed ? s.strokes : maxStrokes(par), holed: s.holed, par },
   };
 }
 
@@ -71,22 +88,8 @@ export function shareText(number: number, par: number, save: RoundSave, lava = f
   return `Putty #${number} · ${name} (${save.holed ? save.strokes : maxStrokes(par)}) ${itemTrail(save, lava)}`;
 }
 
-export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) {
+export function PuttyDay({ date, hole, round, onRound, history, note }: PuttyDayProps) {
   const plan = dayPlan(date);
-  const [round, setRound] = useState<RoundSave>(() => {
-    if (storageKey) {
-      try {
-        const raw = safeStore.get(storageKey);
-        if (raw) {
-          const r = JSON.parse(raw) as RoundSave;
-          if (Array.isArray(r.bag) && Array.isArray(r.log)) return r;
-        }
-      } catch {
-        // Fall through to a fresh round.
-      }
-    }
-    return freshRound(hole);
-  });
   const [finished, setFinished] = useState(() => round.done);
   /** Practice: the hole again, never saved. */
   const [practice, setPractice] = useState<{
@@ -95,13 +98,6 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
     finished: boolean;
   } | null>(null);
   const [copied, setCopied] = useState(false);
-  const [history, setHistory] = useState<PuttyHistory>(() => {
-    try {
-      return historyKey ? (JSON.parse(safeStore.get(historyKey) ?? "{}") as PuttyHistory) : {};
-    } catch {
-      return {};
-    }
-  });
   const countdown = useCountdown();
 
   const save = practice ? practice.save : round;
@@ -110,22 +106,7 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
 
   const onSave = (s: RoundSave) => {
     if (practice) setPractice((p) => (p ? { ...p, save: s } : p));
-    else {
-      setRound(s);
-      if (storageKey) safeStore.set(storageKey, JSON.stringify(s));
-      if (s.done && historyKey) {
-        const next = {
-          ...history,
-          [date]: {
-            strokes: s.holed ? s.strokes : maxStrokes(hole.par),
-            holed: s.holed,
-            par: hole.par,
-          },
-        };
-        setHistory(next);
-        safeStore.set(historyKey, JSON.stringify(next));
-      }
-    }
+    else onRound(s);
   };
   const onFinished = () => {
     if (practice) setPractice((p) => (p ? { ...p, finished: true } : p));
@@ -145,6 +126,7 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
             {DAY_NAMES[plan.level]} · {featureName(hole)} · {theme.name}
             {practice ? " · practice" : ""}
           </span>
+          {note && <span className="pt-note-line">{note}</span>}
         </div>
         <div className="pt-chips">
           <span className="pt-chip">
@@ -195,7 +177,7 @@ export function PuttyDay({ date, hole, storageKey, historyKey }: PuttyDayProps) 
                 ))}
               </div>
               {share && <pre className="pt-share">{share}</pre>}
-              {historyKey && <StatsRow stats={puttyStats(history, date)} />}
+              {history && <StatsRow stats={puttyStats(history, date)} />}
               <div className="pt-result-actions">
                 {share && (
                   <button
