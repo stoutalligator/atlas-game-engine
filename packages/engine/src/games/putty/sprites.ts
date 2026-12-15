@@ -3,6 +3,8 @@
 // dimpled golf ball, a disc, a bean bag, a croquet ball and a fletched arrow.
 // Each is drawn centred on (x, y) with radius r in screen pixels.
 
+import { mix } from "./render.js";
+
 type Ctx = CanvasRenderingContext2D;
 
 const TAU = Math.PI * 2;
@@ -34,14 +36,6 @@ function glint(ctx: Ctx, x: number, y: number, r: number, a = 0.55) {
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
   ctx.fill();
-}
-
-function mixHex(a: string, b: string, t: number): string {
-  const pa = Number.parseInt(a.slice(1), 16);
-  const pb = Number.parseInt(b.slice(1), 16);
-  const ch = (p: number, s: number) => (p >> s) & 255;
-  const m = (s: number) => Math.round(ch(pa, s) + (ch(pb, s) - ch(pa, s)) * t);
-  return `rgb(${m(16)},${m(8)},${m(0)})`;
 }
 
 function pentagon(ctx: Ctx, x: number, y: number, s: number, rot: number) {
@@ -289,7 +283,7 @@ export function drawGolfBall(ctx: Ctx, x: number, y: number, r: number) {
 /** A croquet ball: a glossy solid colour. */
 export function drawCroquetBall(ctx: Ctx, x: number, y: number, r: number, color = "#1d4ed8") {
   ctx.save();
-  sphere(ctx, x, y, r, mixHex(color, "#ffffff", 0.4), mixHex(color, "#000000", 0.5));
+  sphere(ctx, x, y, r, mix(color, "#ffffff", 0.4), mix(color, "#000000", 0.5));
   glint(ctx, x, y, r, 0.75);
   ctx.restore();
 }

@@ -281,15 +281,38 @@ export const inWater = (w: Patch, x: number, y: number, grow = 0): boolean =>
 
 /** What the ground is at a point. */
 export function lieAt(h: GolfHole, x: number, y: number): Lie {
-  if (h.water.some((w) => inWater(w, x, y))) return "water";
-  if (!inBounds(h, x, y)) return "oob";
-  if (h.sand.some((p) => inPatch(p, x, y))) return "sand";
-  if (inPatch(h.green, x, y)) return "green";
+  for (const w of h.water) if (inWater(w, x, y)) return "water";
+  // One look along the line serves both the bounds and the fairway.
+  const { s, d } = alongLine(h, x, y);
+  if (s < -18 || s > h.length + PAST_PIN || Math.abs(d) > h.corridor) return "oob";
+  for (const p of h.sand) if (inPatch(p, x, y)) return "sand";
+  const g = patchRadius(h.green, x, y);
+  if (g <= 1) return "green";
   if (inPatch(h.green, x, y, FRINGE)) return "fringe";
   if (inTeeBox(h, x, y)) return "tee";
-  const { s, d } = alongLine(h, x, y);
   if (s >= h.fairwayFrom && s <= h.length && Math.abs(d) <= fairwayHalfAt(h, s)) return "fairway";
   return "rough";
+}
+
+/** Lies looked up on a fine grid, for drawing (play always uses `lieAt`). */
+const LIE_STEP = 0.5;
+const LIES: Lie[] = ["tee", "fairway", "rough", "sand", "green", "fringe", "water", "oob"];
+const lieGrids = new WeakMap<GolfHole, Map<number, number>>();
+export function lieNear(h: GolfHole, x: number, y: number): Lie {
+  let m = lieGrids.get(h);
+  if (!m) {
+    m = new Map();
+    lieGrids.set(h, m);
+  }
+  const i = Math.round(x / LIE_STEP);
+  const j = Math.round(y / LIE_STEP);
+  const key = i * 65536 + j;
+  let v = m.get(key);
+  if (v === undefined) {
+    v = LIES.indexOf(lieAt(h, i * LIE_STEP, j * LIE_STEP));
+    m.set(key, v);
+  }
+  return LIES[v];
 }
 
 // ── the green's surface ───────────────────────────────────────────────────

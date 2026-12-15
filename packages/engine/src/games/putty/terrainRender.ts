@@ -5,7 +5,7 @@
 // trees and the ball so hills hide what's behind them.
 
 import { type GolfHole, fairwayHalfAt, groundZ, pointAlong } from "./hole.js";
-import { type Item, type Projector, type V3, tracePoly } from "./render.js";
+import { type Item, type Projector, type V3, hexToRgb, mix, tracePoly } from "./render.js";
 
 /**
  * The sun for the ground: lower and more to the side than for objects, so
@@ -31,17 +31,6 @@ interface Mesh {
 const ROW = 5.5;
 const meshes = new WeakMap<GolfHole, Mesh>();
 
-function rgbOf(hex: string): [number, number, number] {
-  if (hex.startsWith("rgb")) {
-    const [r, g, b] = hex
-      .slice(hex.indexOf("(") + 1, -1)
-      .split(",")
-      .map(Number);
-    return [r, g, b];
-  }
-  const n = Number.parseInt(hex.slice(1), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-}
 const mixRgb = (a: number[], b: number[], t: number): [number, number, number] => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t,
@@ -53,9 +42,18 @@ const shadeRgb = (c: number[], amt: number): [number, number, number] =>
     : [c[0] * (1 + amt), c[1] * (1 + amt), c[2] * (1 + amt)];
 
 /** The colours of the ground zones for a park. */
+const colorsOf = new WeakMap<Theme, ReturnType<typeof makeGroundColors>>();
 export function groundColors(t: Theme) {
-  const ground = rgbOf(t.ground);
-  const felt = rgbOf(t.felt);
+  let c = colorsOf.get(t);
+  if (!c) {
+    c = makeGroundColors(t);
+    colorsOf.set(t, c);
+  }
+  return c;
+}
+function makeGroundColors(t: Theme) {
+  const ground = hexToRgb(t.ground);
+  const felt = hexToRgb(t.felt);
   // Grass is grass whatever the park: the rough a deep, longer green, the
   // fairway a bright mown one; past the boundary, the park's own ground.
   return {
@@ -186,7 +184,7 @@ const fills = new WeakMap<Mesh, Map<number, string>>();
 export function terrainItems(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole): Item[] {
   const M = meshFor(h);
   const theme = THEMES[h.theme];
-  const haze = rgbOf(mixHex(theme.groundFar, WEATHER[h.weather].skyBottom, 0.45));
+  const haze = hexToRgb(mix(theme.groundFar, WEATHER[h.weather].skyBottom, 0.45));
   let cache = fills.get(M);
   if (!cache) {
     cache = new Map();
@@ -271,9 +269,4 @@ export function terrainItems(ctx: CanvasRenderingContext2D, P: Projector, h: Gol
     }
   }
   return items;
-}
-
-function mixHex(a: string, b: string, t: number): string {
-  const c = mixRgb(rgbOf(a), rgbOf(b), t);
-  return `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
 }

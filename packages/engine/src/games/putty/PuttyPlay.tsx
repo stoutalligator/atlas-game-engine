@@ -279,6 +279,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
   } | null>(null);
   const toastTimer = useRef(0);
   const [showMap, setShowMap] = useState(false);
+  const mapOpen = useRef(false);
+  mapOpen.current = showMap;
   const [muted, setMuted] = useState(() => safeStore.get("putty:muted") === "1");
   const [busy, setBusy] = useState(false);
   /** The item's control is in use (hides its hint). */
@@ -880,6 +882,9 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
       const it = itemRef.current;
       const dt = Math.min(0.1, L.lastT ? nowS - L.lastT : 1 / 60);
       L.lastT = nowS;
+      // With the map open over a still view, leave the last frame up rather
+      // than drawing the whole course again underneath it.
+      if (mapOpen.current && !L.shot && ph === "aim") return;
       /** Smoothing toward a target at `rate` per second, whatever the frame rate. */
       const ease = (rate: number) => 1 - Math.exp(-rate * dt);
 
@@ -1179,6 +1184,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
   useEffect(() => {
     if (!showMap) return;
     let raf = 0;
+    let drawn = "";
     const draw = () => {
       raf = requestAnimationFrame(draw);
       const cv = mapRef.current;
@@ -1187,15 +1193,20 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = cv.clientWidth;
       const h = cv.clientHeight;
-      if (cv.width !== Math.round(w * dpr)) {
-        cv.width = Math.round(w * dpr);
-        cv.height = Math.round(h * dpr);
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const S = saveRef.current;
       const L = live.current;
       const a = L.yawTarget + L.yawNudge;
       const it = itemRef.current;
+      // Only drawn again when something on it has moved.
+      const at = L.pose ?? S.spot;
+      const key = `${w}x${h} ${a.toFixed(3)} ${it} ${at.x.toFixed(1)},${at.y.toFixed(1)} ${S.log.length}`;
+      if (key === drawn) return;
+      drawn = key;
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+        cv.width = Math.round(w * dpr);
+        cv.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const lie = lieAt(hole, S.spot.x, S.spot.y);
       const d = it ? (approachFor(hole, S.spot, it, a, lie)?.full ?? reach(it, lie)) : 0;
       drawPlan(ctx, hole, w, h, {

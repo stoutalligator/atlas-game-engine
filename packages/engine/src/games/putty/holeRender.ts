@@ -13,7 +13,7 @@ import {
   groundAt,
   groundZ,
   inPatch,
-  lieAt,
+  lieNear,
   pointAlong,
 } from "./hole.js";
 import { type ItemId, type ShotResult, frameAt, sticks } from "./items.js";
@@ -161,6 +161,21 @@ function patchPts(
   });
 }
 
+/**
+ * Shapes on the ground that never change for a hole (the green and its
+ * shading, bunkers, ponds, the tee), worked out once rather than every frame.
+ */
+const shapes = new WeakMap<GolfHole, Map<string, unknown>>();
+function once<T>(h: GolfHole, key: string, make: () => T): T {
+  let m = shapes.get(h);
+  if (!m) {
+    m = new Map();
+    shapes.set(h, m);
+  }
+  if (!m.has(key)) m.set(key, make());
+  return m.get(key) as T;
+}
+
 const offsetAt = (h: GolfHole, s: number, d: number): Vec2 => {
   const { p, a } = pointAlong(h, s);
   return { x: p.x - Math.sin(a) * d, y: p.y + Math.cos(a) * d };
@@ -203,21 +218,23 @@ export function drawHole(
   const fair = fairColor(theme);
 
   // Tee box: a squared-off strip of short grass.
-  const tee: V3[] = [
-    [h.tee.x - 4, h.tee.y - 4],
-    [h.tee.x + 4, h.tee.y - 4],
-    [h.tee.x + 4, h.tee.y + 6],
-    [h.tee.x - 4, h.tee.y + 6],
-  ].map(([x, y]) => [x, y, groundZ(h, x, y) + 0.03] as V3);
+  const tee = once(h, "tee", () =>
+    [
+      [h.tee.x - 4, h.tee.y - 4],
+      [h.tee.x + 4, h.tee.y - 4],
+      [h.tee.x + 4, h.tee.y + 6],
+      [h.tee.x - 4, h.tee.y + 6],
+    ].map(([x, y]) => [x, y, groundZ(h, x, y) + 0.03] as V3),
+  );
   onGround(
     tee,
     () => fillPoly(ctx, P, tee, shade(fair, 0.06)),
     (x, y) => Math.abs(x - h.tee.x) <= 4.5 && y >= h.tee.y - 4.5 && y <= h.tee.y + 6.5,
   );
 
-  for (const sp of h.sand) {
-    const lip = patchPts(sp, drape(0.05), 32, 0.6);
-    const bed = patchPts(sp, drape(0.04));
+  h.sand.forEach((sp, i) => {
+    const lip = once(h, `lip${i}`, () => patchPts(sp, drape(0.05), 32, 0.6));
+    const bed = once(h, `bed${i}`, () => patchPts(sp, drape(0.04)));
     onGround(
       lip,
       () => {
@@ -226,11 +243,11 @@ export function drawHole(
       },
       (x, y) => inPatch(sp, x, y, 1),
     );
-  }
-  for (const w of h.water) {
+  });
+  h.water.forEach((w, i) => {
     const wz = w.z ?? 0;
-    const shore = patchPts(w, drape(0.05), 40, 1.4);
-    const surface = patchPts(w, wz, 40);
+    const shore = once(h, `shore${i}`, () => patchPts(w, drape(0.05), 40, 1.4));
+    const surface = once(h, `water${i}`, () => patchPts(w, wz, 40));
     onGround(
       shore,
       () => {
@@ -254,21 +271,32 @@ export function drawHole(
           ctx.stroke();
         }
         ctx.restore();
-        if (w.isle) {
+        const isle = w.isle;
+        if (isle) {
           // The island: a sandy bank, its grass, and the green on it, all
           // drawn with the water so the water can't cover them.
-          fillPoly(ctx, P, patchPts(w.isle, drape(0.03), 40, 1.2), shade(theme.sand, -0.12));
-          fillPoly(ctx, P, patchPts(w.isle, drape(0.04), 40), roughColor(theme));
+          fillPoly(
+            ctx,
+            P,
+            once(h, `isleBank${i}`, () => patchPts(isle, drape(0.03), 40, 1.2)),
+            shade(theme.sand, -0.12),
+          );
+          fillPoly(
+            ctx,
+            P,
+            once(h, `isle${i}`, () => patchPts(isle, drape(0.04), 40)),
+            roughColor(theme),
+          );
           drawGreen(ctx, P, h, theme);
         }
       },
       (x, y) => inPatch(w, x, y, 2),
     );
-  }
+  });
   const g = h.green;
   if (!h.water.some((w) => w.isle))
     onGround(
-      patchPts(g, drape(0.02), 24, FRINGE),
+      once(h, "greenEdge", () => patchPts(g, drape(0.02), 24, FRINGE)),
       () => drawGreen(ctx, P, h, theme),
       (x, y) => inPatch(g, x, y, FRINGE + 0.5),
     );
@@ -377,50 +405,71 @@ export function drawHole(
   drawWeatherOverlay(ctx, P, { seed: h.seed, theme: h.theme, weather: h.weather }, st.now);
 }
 
+/** The green's shading: small quads lit by their slope, worked out once per detail level. */
+function greenQuads(h: GolfHole, theme: Theme, step: number): { pts: V3[]; color: string }[] {
+  return once(h, `greenQuads${step}`, () => {
+    const g = h.green;
+    const zAt = (x: number, y: number) => groundZ(h, x, y) + 0.012;
+    const R = Math.max(g.rx, g.ry) + 0.5;
+    const c = Math.cos(g.rot);
+    const s = Math.sin(g.rot);
+    const out: { pts: V3[]; color: string }[] = [];
+    for (let u = -R; u < R; u += step) {
+      for (let v = -R; v < R; v += step) {
+        const um = u + step / 2;
+        const vm = v + step / 2;
+        if ((um / (g.rx + step)) ** 2 + (vm / (g.ry + step)) ** 2 > 1) continue;
+        const pts = [
+          [u, v],
+          [u + step, v],
+          [u + step, v + step],
+          [u, v + step],
+        ].map(([a, b]) => {
+          const x = g.x + a * c - b * s;
+          const y = g.y + a * s + b * c;
+          return [x, y, zAt(x, y)] as V3;
+        });
+        const [, gx, gy] = groundAt(h, g.x + um * c - vm * s, g.y + um * s + vm * c);
+        // Lit when facing the sun (from the upper left), with mown stripes.
+        const light = (gx * 0.45 + gy * 0.35) * 4;
+        const stripe = Math.floor((um + R) / 2.4) % 2 ? -0.02 : 0.016;
+        const amt = Math.max(-0.13, Math.min(0.13, light)) + stripe;
+        out.push({ pts, color: shade(theme.felt, amt) });
+      }
+    }
+    return out;
+  });
+}
+
 /** The green: fringe, putting surface shaded by its slopes, the cup and the 1 m ring. */
 function drawGreen(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, theme: Theme) {
   const g = h.green;
   const zAt = (x: number, y: number) => groundZ(h, x, y) + 0.012;
-  fillPoly(ctx, P, patchPts(g, zAt, 48, FRINGE), mix(theme.felt, fairColor(theme), 0.45));
-  if (!tracePoly(ctx, P, patchPts(g, zAt, 56))) return;
+  fillPoly(
+    ctx,
+    P,
+    once(h, "fringe", () => patchPts(g, zAt, 48, FRINGE)),
+    mix(theme.felt, fairColor(theme), 0.45),
+  );
+  if (
+    !tracePoly(
+      ctx,
+      P,
+      once(h, "green", () => patchPts(g, zAt, 56)),
+    )
+  )
+    return;
   ctx.save();
   ctx.fillStyle = theme.felt;
   ctx.fill();
   ctx.clip();
-  // Slope shading: a grid of small quads, lit from the sun's side.
   const far = depthOf(P, g.x, g.y);
-  const step = far > 120 ? 3 : far > 50 ? 2 : 1.25;
-  const R = Math.max(g.rx, g.ry) + 0.5;
-  const c = Math.cos(g.rot);
-  const s = Math.sin(g.rot);
-  for (let u = -R; u < R; u += step) {
-    for (let v = -R; v < R; v += step) {
-      const um = u + step / 2;
-      const vm = v + step / 2;
-      if ((um / (g.rx + step)) ** 2 + (vm / (g.ry + step)) ** 2 > 1) continue;
-      const corners = [
-        [u, v],
-        [u + step, v],
-        [u + step, v + step],
-        [u, v + step],
-      ].map(([a, b]) => {
-        const x = g.x + a * c - b * s;
-        const y = g.y + a * s + b * c;
-        return [x, y, zAt(x, y)] as V3;
-      });
-      const mx = g.x + um * c - vm * s;
-      const my = g.y + um * s + vm * c;
-      const [, gx, gy] = groundAt(h, mx, my);
-      // Lit when facing the sun (from the upper left).
-      const light = (gx * 0.45 + gy * 0.35) * 4;
-      const stripe = Math.floor((um + R) / 2.4) % 2 ? -0.02 : 0.016;
-      const amt = Math.max(-0.13, Math.min(0.13, light)) + stripe;
-      fillPoly(ctx, P, corners, shade(theme.felt, amt));
-    }
-  }
+  for (const q of greenQuads(h, theme, far > 120 ? 3 : far > 50 ? 2 : 1.25))
+    fillPoly(ctx, P, q.pts, q.color);
   ctx.restore();
   // The ring that counts as holed, and the cup.
   const pz = groundZ(h, h.pin.x, h.pin.y);
+  const pin = (r: number, dx = 0) => ({ x: h.pin.x + dx, y: h.pin.y + dx, rx: r, ry: r, rot: 0 });
   ctx.save();
   ctx.strokeStyle = "rgba(255,255,255,0.85)";
   ctx.lineWidth = 1.5;
@@ -429,11 +478,7 @@ function drawGreen(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, the
     tracePoly(
       ctx,
       P,
-      patchPts(
-        { x: h.pin.x, y: h.pin.y, rx: HOLE_RADIUS, ry: HOLE_RADIUS, rot: 0 },
-        (x, y) => zAt(x, y) + 0.004,
-        36,
-      ),
+      once(h, "ring", () => patchPts(pin(HOLE_RADIUS), (x, y) => zAt(x, y) + 0.004, 36)),
     )
   )
     ctx.stroke();
@@ -442,17 +487,13 @@ function drawGreen(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, the
   fillPoly(
     ctx,
     P,
-    patchPts({ x: h.pin.x, y: h.pin.y, rx: 0.075, ry: 0.075, rot: 0 }, pz + 0.016, 20),
+    once(h, "cupRim", () => patchPts(pin(0.075), pz + 0.016, 20)),
     "#e2e8f0",
   );
   fillPoly(
     ctx,
     P,
-    patchPts(
-      { x: h.pin.x - 0.008, y: h.pin.y - 0.008, rx: 0.06, ry: 0.06, rot: 0 },
-      pz + 0.017,
-      20,
-    ),
+    once(h, "cup", () => patchPts(pin(0.06, -0.008), pz + 0.017, 20)),
     "#101a12",
   );
 }
@@ -505,7 +546,7 @@ function grassTufts(
         const c = P.toCam([x, y, gz]);
         const d = c[2];
         if (d < 0.7 || d > R) continue;
-        const lie = lieAt(h, x, y);
+        const lie = lieNear(h, x, y);
         if (lie !== "fairway" && lie !== "rough") continue;
         const b = P.project([x, y, gz]);
         if (!b || b[0] < -20 || b[0] > w + 20 || b[1] < 0 || b[1] > vh + 20) continue;

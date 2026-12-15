@@ -139,25 +139,11 @@ export function fillPoly(
   }
 }
 
-export const rectPts = (x0: number, y0: number, x1: number, y1: number, z = 0): V3[] => [
-  [x0, y0, z],
-  [x1, y0, z],
-  [x1, y1, z],
-  [x0, y1, z],
-];
-
-/** A world-space circle on the ground as a polygon. */
-export const circlePts = (x: number, y: number, r: number, z = 0, n = 20): V3[] =>
-  Array.from(
-    { length: n },
-    (_, k) =>
-      [x + Math.cos((k / n) * Math.PI * 2) * r, y + Math.sin((k / n) * Math.PI * 2) * r, z] as V3,
-  );
-
 // ── colour helpers ────────────────────────────────────────────────────────
 
 /** "#rrggbb" or "rgb(r,g,b)" → [r, g, b]. */
-function hexToRgb(hex: string): [number, number, number] {
+/** A colour, "#rrggbb" or "rgb(r,g,b)", as its channels. */
+export function hexToRgb(hex: string): [number, number, number] {
   if (hex.startsWith("rgb")) {
     const [r, g, b] = hex
       .slice(hex.indexOf("(") + 1, -1)
@@ -183,16 +169,6 @@ export function mix(a: string, b: string, t: number): string {
   const B = hexToRgb(b);
   return `rgb(${Math.round(A[0] + (B[0] - A[0]) * t)},${Math.round(A[1] + (B[1] - A[1]) * t)},${Math.round(A[2] + (B[2] - A[2]) * t)})`;
 }
-
-/** Sun from the upper left of the course; lighting for a face normal. */
-export const LIGHT: V3 = (() => {
-  const v: V3 = [-0.45, -0.35, 0.82];
-  const l = Math.hypot(...v);
-  return [v[0] / l, v[1] / l, v[2] / l];
-})();
-export const lit = (n: V3) => n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2];
-/** Face colour for a normal: shade around a base. */
-export const faceColor = (base: string, n: V3) => shade(base, (lit(n) - 0.45) * 0.5);
 
 // ── scene ─────────────────────────────────────────────────────────────────
 
@@ -362,23 +338,6 @@ function drawHills(
 }
 
 // ── ground ────────────────────────────────────────────────────────────────
-
-export function roundRectPts(x0: number, y0: number, x1: number, y1: number, r: number): V3[] {
-  const pts: V3[] = [];
-  const rr = Math.min(r, (x1 - x0) / 2, (y1 - y0) / 2);
-  const corners: [number, number, number][] = [
-    [x1 - rr, y1 - rr, 0],
-    [x0 + rr, y1 - rr, Math.PI / 2],
-    [x0 + rr, y0 + rr, Math.PI],
-    [x1 - rr, y0 + rr, (Math.PI * 3) / 2],
-  ];
-  for (const [cx, cy, a0] of corners)
-    for (let k = 0; k <= 4; k++) {
-      const a = a0 + (k / 4) * (Math.PI / 2);
-      pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 0.001]);
-    }
-  return pts;
-}
 
 export function tracePolyline(ctx: CanvasRenderingContext2D, P: Projector, pts: V3[]) {
   ctx.beginPath();
