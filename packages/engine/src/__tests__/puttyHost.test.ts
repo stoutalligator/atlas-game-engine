@@ -139,3 +139,20 @@ describe("Putty round verification", () => {
     ).toBeNull();
   });
 });
+
+describe("Putty's saved round", () => {
+  it("still verifies with spots rounded to the centimetre, as the game saves them", () => {
+    const cm = (v: Vec2) => ({ x: Math.round(v.x * 100) / 100, y: Math.round(v.y * 100) / 100 });
+    for (const date of ["2026-12-16", "2026-12-19", "2027-01-04"]) {
+      const proof = botRound(holeFor(date, 0), 0);
+      const saved = {
+        ...proof,
+        log: proof.log.map((l) => ({ ...l, from: cm(l.from), to: cm(l.to) })),
+      };
+      expect(verifyPuttyRound(holeFor(date, 0), saved).holed).toBe(proof.holed);
+      expect(JSON.stringify(saved).length).toBeLessThan(JSON.stringify(proof).length);
+      if (process.env.PUTTY_SIZES)
+        console.log(date, JSON.stringify(proof).length, JSON.stringify(saved).length);
+    }
+  });
+});

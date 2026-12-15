@@ -3,7 +3,7 @@ import { formatClock } from "../../core/daily.js";
 import { useCompletion, useDailyProgress, usePuzzleDate, useTicker } from "../../core/progress.js";
 import { withShareLink } from "../../core/share.js";
 import { historyKey, localStorageAdapter } from "../../core/storage.js";
-import type { DailyGameProps, GameResult } from "../../core/types.js";
+import type { DailyGameProps, GameHistory, GameResult, HistoryEntry } from "../../core/types.js";
 import { GameLoading } from "../../ui/Shell.js";
 import { PuttyDay, type PuttyHistory, shareText, withDay } from "./PuttyDay.js";
 import { type RoundSave, freshRound, scoreName } from "./PuttyPlay.js";
@@ -31,8 +31,25 @@ interface PuttySave extends RoundSave {
   seconds: number;
 }
 
-/** Finished days by strokes, for the stats row (the shared history only knows solved or not). */
-const roundsKey = () => `${historyKey("putty")}:rounds`;
+/** Shot spots to the centimetre: the saved round stays small, and replays the same. */
+const cm = (v: { x: number; y: number }) => ({
+  x: Math.round(v.x * 100) / 100,
+  y: Math.round(v.y * 100) / 100,
+});
+const compact = (s: RoundSave): RoundSave => ({
+  ...s,
+  spot: cm(s.spot),
+  log: s.log.map((l) => ({ ...l, from: cm(l.from), to: cm(l.to) })),
+});
+
+/** Putty's stats row, from the shared history (finished days carry strokes and par). */
+function toPuttyHistory(h: GameHistory | null): PuttyHistory {
+  const out: PuttyHistory = {};
+  for (const [date, e] of Object.entries(h ?? {}))
+    if (typeof e.strokes === "number" && typeof e.par === "number")
+      out[date] = { strokes: e.strokes, holed: e.solved, par: e.par };
+  return out;
+}
 
 /** The daily hole, saved through the host's storage like every ATLAS game. */
 export function Putty({ date: dateProp, scheduled = [], variant, ...rest }: PuttyProps) {
@@ -72,7 +89,7 @@ function PuttyGame({
   const [history, setHistory] = useState<PuttyHistory | null>(null);
   useEffect(() => {
     let live = true;
-    store.load<PuttyHistory>(roundsKey()).then((h) => live && setHistory(h ?? {}));
+    store.load<GameHistory>(historyKey("putty")).then((h) => live && setHistory(toPuttyHistory(h)));
     return () => {
       live = false;
     };
@@ -90,16 +107,12 @@ function PuttyGame({
 
   const onRound = useCallback(
     (s: RoundSave) => {
-      const next: PuttySave = { ...s, hole: id, seconds: seconds.current };
+      const next: PuttySave = { ...compact(s), hole: id, seconds: seconds.current };
       setState(next);
-      if (s.done)
-        setHistory((h) => {
-          const all = withDay(h ?? {}, date, hole.par, s);
-          void store.save(roundsKey(), all);
-          return all;
-        });
+      // The shared history (saved by useCompletion below) gets this day too.
+      if (s.done) setHistory((h) => withDay(h ?? {}, date, hole.par, s));
     },
-    [id, setState, date, hole.par, store],
+    [id, setState, date, hole.par],
   );
 
   const result = useMemo((): GameResult | null => {
@@ -134,7 +147,13 @@ function PuttyGame({
       ),
     };
   }, [round, date, hole, variant]);
-  useCompletion(result, onComplete, recordHistory);
+  // The day's history entry also keeps strokes and par, for Putty's averages.
+  const record = useCallback(
+    (e: HistoryEntry) =>
+      recordHistory({ ...e, strokes: result?.score.moves ?? maxStrokes(hole.par), par: hole.par }),
+    [recordHistory, result, hole.par],
+  );
+  useCompletion(result, onComplete, record);
 
   if (!round) return <GameLoading game="putty" />;
   return (

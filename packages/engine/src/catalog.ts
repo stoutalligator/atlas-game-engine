@@ -9,7 +9,8 @@ export type GameAccent =
   | "slate"
   | "rose"
   | "sky"
-  | "orange";
+  | "orange"
+  | "lime";
 
 export interface GameInfo {
   id: GameId;
@@ -178,7 +179,7 @@ export const GAME_CATALOG: readonly GameInfo[] = [
       "Hole out in as few strokes as you can. A round stops at par + 4 or when the bag is empty.",
       "Monday is gentle; the weekend is long. Rare holes turn up at weekends now and then.",
     ],
-    accent: "sky",
+    accent: "lime",
     minutes: "3–5 min",
     needsContent: false,
   },

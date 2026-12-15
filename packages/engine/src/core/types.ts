@@ -75,6 +75,9 @@ export interface DailyGameProps {
 export interface HistoryEntry {
   solved: boolean;
   durationSec: number;
+  /** Putty: strokes (the cap if not holed) and the hole's par, for its averages. */
+  strokes?: number;
+  par?: number;
 }
 
 export type GameHistory = Record<string, HistoryEntry>;
