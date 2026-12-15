@@ -97,9 +97,6 @@ export function PuttyDay({ date, hole, storageKey }: PuttyDayProps) {
           </span>
         </div>
       </div>
-      <div className="pt-trail" aria-label="Played so far">
-        {save.log.length ? itemTrail(save) : <span>Nine items, each used once</span>}
-      </div>
       <div className="pt-main">
         <PuttyPlay
           key={practice ? `p${practice.key}` : "official"}

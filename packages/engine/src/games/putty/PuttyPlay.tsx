@@ -36,7 +36,7 @@ import {
   lieAt,
   pointAlong,
 } from "./hole.js";
-import { type ItemPose, drawHole, drawPlan } from "./holeRender.js";
+import { type ItemPose, drawHole, drawPlan, tracerOf } from "./holeRender.js";
 import {
   CROQUET_GREEN,
   DECEL,
@@ -53,7 +53,8 @@ import {
   swing,
   touchFor,
 } from "./items.js";
-import { type Camera, makeProjector } from "./render.js";
+import { type Camera, type Projector, makeProjector } from "./render.js";
+import { drawSoccerBall, drawSoftball } from "./sprites.js";
 
 /** Storage that never throws (private mode, sandboxed frames). */
 export const safeStore = {
@@ -116,7 +117,6 @@ export function scoreName(strokes: number, par: number, holed: boolean): string 
 
 const HINTS: Record<ItemId, string> = {
   driver: "Pull back, then drag up through the ball · faster hits it further · keep it straight",
-  iron: "Pull back, then drag up through the ball · faster hits it further · keep it straight",
   softball: "Tap to toss · tap again to hit it as it drops · hit low on the ball to loft it",
   frisbee: "Swipe up to throw · curve the swipe to bend it",
   football: "Pull back to aim and power · let go when the needle is centred",
@@ -128,7 +128,6 @@ const HINTS: Record<ItemId, string> = {
 
 const LAUNCH_SFX: Record<ItemId, Sfx> = {
   driver: "strike",
-  iron: "strike",
   softball: "strike",
   frisbee: "whoosh",
   football: "whoosh",
@@ -151,7 +150,7 @@ const EVENT_SFX: Partial<Record<EventKind, Sfx>> = {
 type Phase = "intro" | "aim" | "play" | "done";
 
 interface Ctl {
-  stage: "idle" | "back" | "down" | "up" | "drag";
+  stage: "idle" | "back" | "down" | "up" | "drag" | "pan";
   t0: number;
   t1: number;
   power: number;
@@ -198,6 +197,8 @@ export interface PuttyPlayProps {
 }
 
 const INTRO_TIME = 5.2;
+/** Presses above this fraction of the view's height turn the aim instead of playing. */
+const PAN_ZONE = 0.34;
 const PLAY_RATE = 1.35;
 
 export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: PuttyPlayProps) {
@@ -239,6 +240,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
     yawTarget: toPin(save.spot),
     yawNudge: 0,
     camPlaced: false,
+    lastT: 0,
     shot: null as null | {
       res: ShotResult;
       item: ItemId;
@@ -249,6 +251,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
     pose: null as ItemPose | null,
     ctl: idleCtl(),
     confetti: [] as Confetti[],
+    /** Splashes and sand puffs where the item came down. */
+    fx: [] as { x: number; y: number; z: number; t0: number; kind: "splash" | "sand" }[],
   });
 
   useEffect(() => {
@@ -455,47 +459,18 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
         ctx.lineTo(bx + 70, ideal);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = "#e6f24a";
-        ctx.beginPath();
-        ctx.arc(bx, by, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "#ef4444";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(bx - r * 0.9, by, r * 0.7, -0.9, 0.9);
-        ctx.arc(bx + r * 0.9, by, r * 0.7, Math.PI - 0.9, Math.PI + 0.9);
-        ctx.stroke();
+        drawSoftball(ctx, bx, by, r, s * 5);
       } else {
-        ctx.fillStyle = "#e6f24a";
-        ctx.beginPath();
-        ctx.arc(bx, hand, r, 0, Math.PI * 2);
-        ctx.fill();
+        drawSoftball(ctx, bx, hand, r, 0.4);
       }
     } else if (spec.control === "kick") {
       const b = kickBall();
-      ctx.fillStyle = "#fff";
-      ctx.strokeStyle = "#111827";
-      ctx.lineWidth = 2;
+      // Its shadow on the grass, then the ball.
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
       ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.ellipse(b.x + 4, b.y + b.r * 0.92, b.r * 0.95, b.r * 0.22, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = "#111827";
-      for (let k = 0; k < 5; k++) {
-        const a = (k / 5) * Math.PI * 2 - Math.PI / 2;
-        ctx.beginPath();
-        ctx.arc(
-          b.x + Math.cos(a) * b.r * 0.62,
-          b.y + Math.sin(a) * b.r * 0.62,
-          b.r * 0.16,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
-      }
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r * 0.22, 0, Math.PI * 2);
-      ctx.fill();
+      drawSoccerBall(ctx, b.x, b.y, b.r, 0.3);
     } else if (spec.control === "throw" && c.stage === "drag") {
       const n = spiralNeedle(now - c.t0);
       const cx = w / 2;
@@ -534,18 +509,35 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
       const L = 110;
       const hx = px - Math.sin(a) * L;
       const hy = py + Math.cos(a) * L;
-      ctx.strokeStyle = "#7a5230";
-      ctx.lineWidth = 5;
+      // Handle: a wooden shaft with a dark grip at the top.
       ctx.lineCap = "round";
+      ctx.strokeStyle = "#a16a3a";
+      ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.moveTo(px, py);
       ctx.lineTo(hx, hy);
       ctx.stroke();
+      ctx.strokeStyle = "#1f2937";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px - Math.sin(a) * 26, py + Math.cos(a) * 26);
+      ctx.stroke();
+      // Head: a barrel of wood with brass bands, side-on.
       ctx.save();
       ctx.translate(hx, hy);
       ctx.rotate(a);
-      ctx.fillStyle = "#b45309";
-      ctx.fillRect(-20, -9, 40, 18);
+      const g = ctx.createLinearGradient(0, -11, 0, 11);
+      g.addColorStop(0, "#d4a06a");
+      g.addColorStop(0.5, "#a8692f");
+      g.addColorStop(1, "#6b3f17");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(-24, -11, 48, 22, 5);
+      ctx.fill();
+      ctx.fillStyle = "#d9b44a";
+      ctx.fillRect(-21, -11, 4, 22);
+      ctx.fillRect(17, -11, 4, 22);
       ctx.restore();
       if (c.stage === "drag") {
         ctx.font = "800 13px system-ui, sans-serif";
@@ -587,6 +579,62 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
     ctx.restore();
   };
 
+  /** Rings and droplets for a splash; a puff for sand. */
+  const drawFx = (ctx: CanvasRenderingContext2D, P: Projector, now: number) => {
+    const L = live.current;
+    L.fx = L.fx.filter((f) => now - f.t0 < 1.4);
+    for (const f of L.fx) {
+      const u = (now - f.t0) / 1.4;
+      ctx.save();
+      if (f.kind === "splash") {
+        for (const k of [0, 0.25]) {
+          const v = u - k;
+          if (v <= 0) continue;
+          const pts: [number, number, number][] = [];
+          for (let a = 0; a <= 24; a++) {
+            const t = (a / 24) * Math.PI * 2;
+            pts.push([f.x + Math.cos(t) * v * 3.2, f.y + Math.sin(t) * v * 3.2, f.z + 0.01]);
+          }
+          ctx.strokeStyle = `rgba(255,255,255,${(0.85 * (1 - v)).toFixed(3)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          let started = false;
+          for (const q of pts) {
+            const s = P.project(q);
+            if (!s) continue;
+            if (started) ctx.lineTo(s[0], s[1]);
+            else ctx.moveTo(s[0], s[1]);
+            started = true;
+          }
+          ctx.stroke();
+        }
+        // Droplets thrown up and falling back.
+        ctx.fillStyle = `rgba(235,248,255,${(1 - u).toFixed(3)})`;
+        for (let k = 0; k < 10; k++) {
+          const a = k * 2.4;
+          const t = u * 1.4;
+          const r = 0.6 + (k % 3) * 0.35;
+          const zz = f.z + Math.max(0, (3.2 + (k % 4)) * t - 4.9 * t * t);
+          const s = P.project([f.x + Math.cos(a) * r * t * 2, f.y + Math.sin(a) * r * t * 2, zz]);
+          if (!s) continue;
+          ctx.beginPath();
+          ctx.arc(s[0], s[1], Math.max(1.2, (P.view.focal / s[2]) * 0.05), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        const s = P.project([f.x, f.y, f.z + 0.2 + u * 0.4]);
+        if (s) {
+          const r = Math.max(4, (P.view.focal / s[2]) * (0.4 + u * 1.2));
+          ctx.fillStyle = `rgba(233,213,160,${(0.6 * (1 - u)).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(s[0], s[1], r, r * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+  };
+
   const kickBall = () => {
     const { w, h } = size.current;
     return { x: w / 2, y: h - 80, r: 36 };
@@ -607,6 +655,10 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
       const S = saveRef.current;
       const ph = phaseRef.current;
       const it = itemRef.current;
+      const dt = Math.min(0.1, L.lastT ? nowS - L.lastT : 1 / 60);
+      L.lastT = nowS;
+      /** Smoothing toward a target at `rate` per second, whatever the frame rate. */
+      const ease = (rate: number) => 1 - Math.exp(-rate * dt);
 
       // Mini-game timeouts.
       const c = L.ctl;
@@ -628,6 +680,10 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
           const sfx = EVENT_SFX[ev.kind];
           if (sfx) audio.play(sfx, Math.min(1, ev.speed / 12));
           if (ev.kind === "trunk" || ev.kind === "stick") buzz(14);
+          if (ev.kind === "splash" || ev.kind === "sand") {
+            const at = frameAt(res, ev.t);
+            L.fx.push({ x: at.x, y: at.y, z: groundZ(hole, at.x, at.y), t0: nowS, kind: ev.kind });
+          }
           L.shot.played++;
         }
         const f = frameAt(res, Math.min(el, res.duration));
@@ -642,6 +698,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
           pitch: Math.atan2(f.z - f0.z, Math.max(1e-3, dist)),
           spin: el * 6,
           stuck: res.pose.stuck && el >= res.duration,
+          tracer: tracerOf(res, Math.min(el, res.duration)),
         };
         if (el >= res.duration + 0.5) {
           const used = L.shot.item;
@@ -658,6 +715,19 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
           pitch: 0,
           spin: 0,
           stuck: false,
+        };
+      } else if (!S.done && S.log.length && !it) {
+        // Nothing picked yet: the last item lies where it stopped, marking the spot.
+        const last = S.log[S.log.length - 1];
+        pose = {
+          item: last.item,
+          x: S.spot.x,
+          y: S.spot.y,
+          z: groundZ(hole, S.spot.x, S.spot.y),
+          h: L.yawTarget + L.yawNudge,
+          pitch: 0,
+          spin: 0,
+          stuck: last.item === "bow",
         };
       } else if (S.done && S.log.length) {
         const last = S.log[S.log.length - 1];
@@ -692,25 +762,26 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
           setPhase("aim");
         }
       } else if (pose && L.shot) {
-        // Chase the item.
+        // Chase the item: a little behind and above it, so it sits just below the
+        // middle of the view with the ground it's heading for beyond.
         const close = pose.item === "croquet" || pose.item === "cornhole";
-        const back = close ? 4 : 11;
-        const up = close ? 1.4 : 3;
+        const back = close ? 3.6 : 6.5;
+        const up = close ? 1.3 : 2.2;
         const gz = groundZ(hole, pose.x, pose.y);
         let dy = pose.h - cam.yaw;
         dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-        cam.yaw += dy * 0.06;
+        cam.yaw += dy * ease(2.2);
         const tx = pose.x - Math.cos(cam.yaw) * back;
         const ty = pose.y - Math.sin(cam.yaw) * back;
-        const tz = Math.max(gz + up, pose.z * 0.75 + up);
-        cam.x += (tx - cam.x) * 0.1;
-        cam.y += (ty - cam.y) * 0.1;
-        cam.z += (tz - cam.z) * 0.1;
-        const want = Math.atan2(
-          cam.z - pose.z,
-          Math.max(2, Math.hypot(pose.x - cam.x, pose.y - cam.y)),
-        );
-        cam.pitch += (Math.max(-0.1, Math.min(0.5, want)) - cam.pitch) * 0.1;
+        const tz = Math.max(groundZ(hole, tx, ty) + up, gz + up, pose.z + up * 0.6);
+        const k = ease(7);
+        cam.x += (tx - cam.x) * k;
+        cam.y += (ty - cam.y) * k;
+        cam.z += (tz - cam.z) * ease(8);
+        const want =
+          Math.atan2(cam.z - pose.z, Math.max(2, Math.hypot(pose.x - cam.x, pose.y - cam.y))) -
+          0.12;
+        cam.pitch += (Math.max(-0.15, Math.min(0.36, want)) - cam.pitch) * ease(8);
       } else {
         // Behind the spot and above it, looking down the shot.
         const close = it === "croquet" || it === "cornhole";
@@ -721,8 +792,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
         const yaw = L.yawTarget + L.yawNudge;
         let dy = yaw - cam.yaw;
         dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-        const k = L.camPlaced ? 0.1 : 1;
-        cam.yaw += dy * (L.camPlaced ? 0.12 : 1);
+        const k = L.camPlaced ? ease(6) : 1;
+        cam.yaw += dy * (L.camPlaced ? ease(7) : 1);
         const gz = groundZ(hole, S.spot.x, S.spot.y);
         cam.x += (S.spot.x - Math.cos(cam.yaw) * back - cam.x) * k;
         cam.y += (S.spot.y - Math.sin(cam.yaw) * back - cam.y) * k;
@@ -744,6 +815,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
         guide: guide(),
         trail: S.log.map((l) => l.from),
       });
+      drawFx(ctx, P, nowS);
       drawControl(ctx, w, h, nowS);
 
       if (L.confetti.length) {
@@ -822,11 +894,18 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
       if (s) s.rate = Math.max(s.rate, 4);
       return;
     }
-    if (phase !== "aim" || !item) return;
-    setEngaged(true);
+    if (phase !== "aim") return;
     const p = local(e);
-    const now = p.t / 1000;
     const c = L.ctl;
+    // Dragging the sky (or anywhere, before an item is picked) turns the aim.
+    if (c.stage === "idle" && (!item || p.y < size.current.h * PAN_ZONE)) {
+      L.ctl = { ...idleCtl(), stage: "pan", x0: p.x, x: p.x, power: L.yawNudge };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (!item) return;
+    setEngaged(true);
+    const now = p.t / 1000;
     const ctl = SPECS[item].control;
     if (ctl === "toss") {
       if (c.stage === "idle") {
@@ -860,6 +939,13 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
   const onMove = (e: RPointerEvent<HTMLCanvasElement>) => {
     const L = live.current;
     const c = L.ctl;
+    if (c.stage === "pan") {
+      const p = local(e);
+      c.x = p.x;
+      // A full screen's width turns about 50°; the view follows the finger.
+      L.yawNudge = c.power + ((p.x - c.x0) / size.current.w) * 0.9;
+      return;
+    }
     if (c.stage !== "drag" || !item) return;
     const p = local(e);
     c.x = p.x;
@@ -874,6 +960,10 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
   const onUp = (e: RPointerEvent<HTMLCanvasElement>) => {
     const L = live.current;
     const c = L.ctl;
+    if (c.stage === "pan") {
+      L.ctl = idleCtl();
+      return;
+    }
     if (c.stage !== "drag" || !item || phase !== "aim") return;
     const p = local(e);
     c.pts.push(p);
@@ -988,7 +1078,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
         />
         {phase !== "intro" && (
           <div className="pt-info">
-            <b>{Math.round(pinDist)} m</b> to the pin · {LIE_NAMES[lie]}
+            <b>{pinDist < 5 ? pinDist.toFixed(1) : Math.round(pinDist)} m</b> to the pin ·{" "}
+            {LIE_NAMES[lie]}
             {lie === "green" || lie === "fringe" ? " · soft touch" : ""}
           </div>
         )}
@@ -1089,7 +1180,13 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
           </div>
         )}
         {phase === "intro" && <div className="pt-hint">Tap to skip the flyover</div>}
-        {aiming && !item && <div className="pt-hint">Pick something from the bag</div>}
+        {aiming && !item && (
+          <div className="pt-hint">
+            {save.log.length
+              ? "Pick your next item · drag the view to aim"
+              : "Eight items, one shot each · pick one from the bag"}
+          </div>
+        )}
         {aiming && item && !engaged && <div className="pt-hint pt-hint-low">{HINTS[item]}</div>}
         {banner && <div className="pt-banner">{banner}</div>}
         {showMap && (
@@ -1108,6 +1205,10 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
         {ITEMS.map((id) => {
           const left = save.bag.includes(id);
           const spec = SPECS[id];
+          const order = save.log.findIndex((l) => l.item === id);
+          const lost =
+            order >= 0 &&
+            (save.log[order].outcome === "water" || save.log[order].outcome === "oob");
           return (
             <button
               key={id}
@@ -1116,13 +1217,18 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true }: Putt
               disabled={!left || !aiming || busy}
               onClick={() => pick(id)}
               aria-pressed={item === id}
-              aria-label={`${spec.name}${left ? "" : ", used"}`}
+              aria-label={`${spec.name}${left ? "" : `, used for shot ${order + 1}`}`}
               title={`${spec.name}: ${spec.blurb}`}
             >
               <span className="pt-item-emoji" aria-hidden="true">
                 {spec.emoji}
               </span>
               <span className="pt-item-name">{spec.name.split(" ")[0]}</span>
+              {order >= 0 && (
+                <span className={`pt-item-order${lost ? " lost" : ""}`} aria-hidden="true">
+                  {order + 1}
+                </span>
+              )}
             </button>
           );
         })}

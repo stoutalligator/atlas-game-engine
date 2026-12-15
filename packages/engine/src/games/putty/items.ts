@@ -1,4 +1,4 @@
-// The bag: nine things to get from the tee to the pin, each used once. Every
+// The bag: eight things to get from the tee to the pin, each used once. Every
 // item flies (or rolls) its own way: a carry, a height, a hang time, how much
 // it rolls out, how much the wind takes it and how the lie it's played from
 // changes it. A shot is simulated in fixed steps through the air (trees knock
@@ -21,7 +21,6 @@ import {
 
 export type ItemId =
   | "driver"
-  | "iron"
   | "softball"
   | "frisbee"
   | "football"
@@ -33,7 +32,6 @@ export type ItemId =
 /** The bag, longest first. */
 export const ITEMS: readonly ItemId[] = [
   "driver",
-  "iron",
   "softball",
   "frisbee",
   "football",
@@ -88,22 +86,6 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     lie: { rough: 0.65, sand: 0.4, fringe: 0.9, green: 0.9 },
     blurb: "Longest. Hooks or slices off a crooked swing",
   },
-  iron: {
-    id: "iron",
-    name: "Iron",
-    emoji: "⛳",
-    control: "golf",
-    carry: 150,
-    apex: 26,
-    time: 5.2,
-    roll: 4.4,
-    bounce: 0.25,
-    wind: 0.28,
-    bend: 0.08,
-    radius: 0.03,
-    lie: { rough: 0.8, sand: 0.65 },
-    blurb: "Accurate, stops quickly",
-  },
   softball: {
     id: "softball",
     name: "Softball",
@@ -150,7 +132,7 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     bend: 0,
     radius: 0.12,
     lie: {},
-    blurb: "Throw a spiral. Bounces wild",
+    blurb: "Throw a tight spiral or it bounces wild",
   },
   soccer: {
     id: "soccer",
@@ -561,10 +543,11 @@ export function simulate(
       rollSpeed = S.roll * lerp(1.6, 0.4, sw.loft) * Math.sqrt(power) * LANDING[landLie];
     else rollSpeed = S.roll * Math.sqrt(power) * LANDING[landLie];
     if (item === "football") {
-      // A wobbly ball kicks off sideways and runs on unpredictably.
+      // A tight spiral lands nose-first and skids on true; a wobbly ball kicks off
+      // sideways and runs on unpredictably.
       const wobble = 1 - sw.spiral;
-      heading += (luck() - 0.5) * (0.5 + wobble * 2.4);
-      rollSpeed *= 0.25 + luck() * (0.9 + wobble * 1.2);
+      heading += (luck() - 0.5) * (0.08 + wobble * wobble * 2.6);
+      rollSpeed *= Math.max(0.1, 0.55 + (luck() - 0.5) * (0.2 + wobble * 1.4));
     }
     if (item === "cornhole") rollSpeed = Math.min(rollSpeed, 1.2) * (0.5 + luck() * 0.5);
     // Hops before it settles.

@@ -54,8 +54,8 @@ describe("Putty holes", () => {
       Array.from({ length: 6 }, (_, k) => generateHole(1000 + k, { level }).length);
     for (const level of [0, 3, 6])
       for (const L of by(level)) {
-        expect(L).toBeGreaterThanOrEqual(480);
-        expect(L).toBeLessThanOrEqual(565);
+        expect(L).toBeGreaterThanOrEqual(410);
+        expect(L).toBeLessThanOrEqual(490);
       }
     const avg = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
     expect(avg(by(6))).toBeGreaterThan(avg(by(0)));
@@ -104,7 +104,6 @@ describe("Putty items", () => {
     const near = (v: number, want: number, tol: number) =>
       expect(Math.abs(v - want)).toBeLessThan(tol);
     near(total(h, "driver"), 250, 12);
-    near(total(h, "iron"), 158, 8);
     near(total(h, "softball"), 105, 10);
     near(total(h, "frisbee"), 115, 8);
     near(total(h, "bow"), 70, 1);
@@ -114,7 +113,7 @@ describe("Putty items", () => {
     near(total(h, "croquet"), 10, 0.6);
   });
 
-  it("lose distance from bad lies (driver and iron) but not the rest", () => {
+  it("lose distance from bad lies (the driver) but not the rest", () => {
     const h = field();
     // A strip of sand and one of rough for the ball to sit in.
     h.sand = [{ x: 0, y: 0, rx: 3, ry: 3, rot: 0 }];
@@ -175,13 +174,13 @@ describe("Putty items", () => {
     expect(Math.hypot(far.stop.x - h.pin.x, far.stop.y - h.pin.y)).toBeGreaterThan(HOLE_RADIUS);
   });
 
-  it("wind pushes a frisbee further than a golf ball's iron", () => {
+  it("wind pushes a frisbee further than a golf ball", () => {
     const h = field();
     h.wind = { angle: 0, speed: 6 };
     const disc = simulate(h, { x: 0, y: 0 }, "frisbee", swing(UP, 1), { record: false }).stop.x;
-    const iron = simulate(h, { x: 0, y: 0 }, "iron", swing(UP, 1), { record: false }).stop.x;
+    const ball = simulate(h, { x: 0, y: 0 }, "driver", swing(UP, 1), { record: false }).stop.x;
     expect(disc).toBeGreaterThan(5);
-    expect(disc / 110).toBeGreaterThan(iron / 150);
+    expect(disc / 110).toBeGreaterThan(ball / 230);
   });
 
   it("a chosen bend comes back to the aim line; a mistimed swing curves away", () => {
@@ -214,6 +213,8 @@ describe("Putty items", () => {
       return Math.max(...xs) - Math.min(...xs);
     };
     expect(spread(0)).toBeGreaterThan(spread(1));
+    // A tight spiral runs on true: it ends up within a couple of metres of the line.
+    expect(spread(1)).toBeLessThan(3);
   });
 
   it("plays softer on the green, full strength everywhere else", () => {

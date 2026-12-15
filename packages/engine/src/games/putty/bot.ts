@@ -115,7 +115,6 @@ export interface BotRound {
 /** How far off a person's swing usually is with each item: aim (radians), power (share) and curve. */
 export const WOBBLE: Record<ItemId, { aim: number; power: number; curve: number }> = {
   driver: { aim: 0.035, power: 0.06, curve: 0.25 },
-  iron: { aim: 0.025, power: 0.05, curve: 0.15 },
   softball: { aim: 0.04, power: 0.05, curve: 0.2 },
   frisbee: { aim: 0.04, power: 0.08, curve: 0.15 },
   football: { aim: 0.05, power: 0.08, curve: 0 },

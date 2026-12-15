@@ -14,7 +14,7 @@ import {
   groundZ,
   pointAlong,
 } from "./hole.js";
-import type { ItemId } from "./items.js";
+import { type ItemId, type ShotResult, frameAt } from "./items.js";
 import {
   type Item,
   type Projector,
@@ -29,6 +29,16 @@ import {
   tracePoly,
   tracePolyline,
 } from "./render.js";
+import {
+  drawArrow,
+  drawBag,
+  drawCroquetBall,
+  drawDisc,
+  drawFootball,
+  drawGolfBall,
+  drawSoccerBall,
+  drawSoftball,
+} from "./sprites.js";
 import { THEMES, type Theme } from "./themes.js";
 
 /** Something in play, where it is and which way it's going. */
@@ -44,6 +54,20 @@ export interface ItemPose {
   spin: number;
   /** An arrow stuck in the ground. */
   stuck: boolean;
+  /** Recent path through the air, oldest first: drawn as a fading streak. */
+  tracer?: V3[];
+}
+
+/** The last stretch of a shot's flight up to time t, for its tracer. */
+export function tracerOf(r: ShotResult, t: number, span = 0.9): V3[] {
+  const out: V3[] = [];
+  for (let u = Math.max(0, t - span); u < t; u += 1 / 30) {
+    const f = frameAt(r, u);
+    out.push([f.x, f.y, f.z]);
+  }
+  const f = frameAt(r, t);
+  out.push([f.x, f.y, f.z]);
+  return out;
 }
 
 export interface HoleScene {
@@ -62,7 +86,6 @@ export interface HoleScene {
 
 const BALL_COLORS: Record<ItemId, string> = {
   driver: "#ffffff",
-  iron: "#ffffff",
   softball: "#e6f24a",
   frisbee: "#f97316",
   football: "#8b4a26",
@@ -73,7 +96,6 @@ const BALL_COLORS: Record<ItemId, string> = {
 };
 const SIZES: Record<ItemId, number> = {
   driver: 0.021,
-  iron: 0.021,
   softball: 0.048,
   frisbee: 0.13,
   football: 0.14,
@@ -299,6 +321,22 @@ export function drawHole(
     items.push(it);
   }
   stakes(ctx, P, h, items);
+  // Tee markers: a pair of balls at the front of the tee box.
+  for (const dx of [-3.4, 3.4]) {
+    const x = h.tee.x + dx;
+    const y = h.tee.y + 5.5;
+    const z = groundZ(h, x, y);
+    items.push({
+      depth: depthOf(P, x, y, z),
+      draw: () => {
+        const c = P.project([x, y, z + 0.12]);
+        if (!c) return;
+        const r = Math.max(2, (P.view.focal / c[2]) * 0.12);
+        groundShadow(ctx, P, x, y, 0.1, 0, z);
+        drawCroquetBall(ctx, c[0], c[1], r, theme.flag);
+      },
+    });
+  }
   items.push(flagItem(ctx, P, h, theme, st.now));
   if (st.obj) items.push(objItem(ctx, P, h, st.obj));
   items.sort((a, b) => b.depth - a.depth);
@@ -353,9 +391,9 @@ function drawGreen(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, the
       const my = g.y + um * s + vm * c;
       const [, gx, gy] = groundAt(h, mx, my);
       // Lit when facing the sun (from the upper left).
-      const light = (gx * 0.45 + gy * 0.35) * 6;
-      const stripe = Math.floor((um + R) / 2.4) % 2 ? -0.025 : 0.02;
-      const amt = Math.max(-0.2, Math.min(0.2, light)) + stripe;
+      const light = (gx * 0.45 + gy * 0.35) * 4;
+      const stripe = Math.floor((um + R) / 2.4) % 2 ? -0.02 : 0.016;
+      const amt = Math.max(-0.13, Math.min(0.13, light)) + stripe;
       fillPoly(ctx, P, corners, shade(theme.felt, amt));
     }
   }
@@ -453,135 +491,106 @@ function flagItem(
   };
 }
 
-/** The item itself: a ball, disc, football, arrow or bag, with its shadow. */
+/** The item itself: a ball, disc, football, arrow or bag, with its shadow and tracer. */
 function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: ItemPose): Item {
   const gz = groundZ(h, o.x, o.y);
   const size = SIZES[o.item];
-  const color = BALL_COLORS[o.item];
   return {
     depth: depthOf(P, o.x, o.y, o.z) - 0.05,
     draw: () => {
       const height = Math.max(0, o.z - gz);
       if (o.item !== "bow" || !o.stuck)
         groundShadow(ctx, P, o.x, o.y, Math.max(size, 0.05), height, gz);
+      if (o.tracer && o.tracer.length > 1 && height > 0.25) drawTracer(ctx, P, o.tracer);
       const c = P.project([o.x, o.y, o.z + (o.item === "bow" ? 0 : size)]);
       if (!c) return;
       const px = P.view.focal / c[2];
-      const r = Math.max(o.item === "driver" || o.item === "iron" ? 2.2 : 3, px * size);
+      // Never smaller than a few pixels, so it can be followed in the air.
+      const flying = height > 0.3;
+      const r = Math.max(o.item === "driver" ? (flying ? 3 : 2.4) : flying ? 5 : 3.5, px * size);
+      // Heading relative to the view: 0 going straight away from us.
+      const rel = o.h - P.cam.yaw;
       ctx.save();
       switch (o.item) {
         case "bow": {
           // A shaft along the direction of travel (or stuck at an angle in the ground).
           const pitch = o.stuck ? 0.9 : o.pitch;
-          const dx = Math.cos(o.h) * Math.cos(pitch) * 0.4;
-          const dy = Math.sin(o.h) * Math.cos(pitch) * 0.4;
-          const dz = Math.sin(pitch) * 0.4;
-          const tail = P.project([o.x - dx, o.y - dy, o.z - dz + (o.stuck ? 0.35 : 0)]);
+          const dx = Math.cos(o.h) * Math.cos(pitch) * 0.7;
+          const dy = Math.sin(o.h) * Math.cos(pitch) * 0.7;
+          const dz = Math.sin(pitch) * 0.7;
+          const tail = P.project([o.x - dx, o.y - dy, o.z - dz + (o.stuck ? 0.55 : 0)]);
           const head = P.project([o.x, o.y, o.z + (o.stuck ? 0.02 : 0)]);
           if (!tail || !head) break;
           let tx = tail[0];
           let ty = tail[1];
-          // Keep it visible far away.
+          // Keep it visible far away (and when it flies straight away from us).
           const L = Math.hypot(tx - head[0], ty - head[1]);
-          if (L < 10) {
-            const k = 10 / Math.max(1e-3, L);
-            tx = head[0] + (tx - head[0]) * k;
-            ty = head[1] + (ty - head[1]) * k;
+          if (L < 16) {
+            if (L < 1) {
+              tx = head[0] - 2;
+              ty = head[1] + 14;
+            } else {
+              const k = 16 / L;
+              tx = head[0] + (tx - head[0]) * k;
+              ty = head[1] + (ty - head[1]) * k;
+            }
           }
-          ctx.strokeStyle = "#7a5230";
-          ctx.lineWidth = Math.max(1.5, px * 0.012);
-          ctx.lineCap = "round";
-          ctx.beginPath();
-          ctx.moveTo(tx, ty);
-          ctx.lineTo(head[0], head[1]);
-          ctx.stroke();
-          ctx.fillStyle = "#ef4444";
-          ctx.beginPath();
-          ctx.arc(tx, ty, Math.max(2, px * 0.025), 0, Math.PI * 2);
-          ctx.fill();
+          drawArrow(ctx, tx, ty, head[0], head[1], Math.max(1.6, px * 0.012));
           break;
         }
         case "frisbee": {
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.ellipse(c[0], c[1], r, r * 0.35, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = shade(color, -0.3);
-          ctx.lineWidth = Math.max(1, r * 0.15);
-          ctx.stroke();
+          const bank = o.z - gz > 0.2 ? Math.sin(rel) * 0.5 : 0;
+          drawDisc(ctx, c[0], c[1], r * 1.1, bank, o.z - gz > 0.2 ? 0.34 : 0.26);
           break;
         }
         case "football": {
-          const a = o.h - P.cam.yaw;
-          const along = Math.abs(Math.sin(a));
-          ctx.translate(c[0], c[1]);
-          ctx.rotate(o.z - gz > 0.2 ? -o.pitch * 0.6 : 0);
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.ellipse(0, 0, r * (0.65 + along * 0.6), r * 0.62, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = "rgba(255,255,255,0.9)";
-          ctx.lineWidth = Math.max(1, r * 0.12);
-          ctx.beginPath();
-          ctx.moveTo(-r * 0.3, -r * 0.2);
-          ctx.lineTo(r * 0.3, -r * 0.2);
-          ctx.stroke();
+          const along = Math.abs(Math.sin(rel));
+          const air = o.z - gz > 0.2;
+          // In the air it points along its flight; at rest it lies on its side.
+          const tilt = air ? -o.pitch * 0.7 * Math.sign(Math.cos(rel) || 1) : 0.15;
+          drawFootball(ctx, c[0], c[1], r, air ? along : Math.max(0.6, along), tilt, o.spin * 3);
           break;
         }
         case "cornhole": {
-          ctx.translate(c[0], c[1]);
-          ctx.rotate(o.spin);
-          ctx.fillStyle = color;
-          const flat = o.z - gz < 0.05 ? 0.45 : 1;
-          ctx.fillRect(-r, -r * flat, r * 2, r * 2 * flat);
-          ctx.strokeStyle = shade(color, -0.35);
-          ctx.lineWidth = 1;
-          ctx.strokeRect(-r, -r * flat, r * 2, r * 2 * flat);
+          const flat = o.z - gz < 0.05 ? 0.5 : 0.85;
+          drawBag(ctx, c[0], c[1], r, o.z - gz < 0.05 ? 0.2 : o.spin, flat);
           break;
         }
-        default: {
-          const g = ctx.createRadialGradient(
-            c[0] - r * 0.35,
-            c[1] - r * 0.35,
-            r * 0.1,
-            c[0],
-            c[1],
-            r,
-          );
-          g.addColorStop(0, shade(color, 0.3));
-          g.addColorStop(1, shade(color, -0.25));
-          ctx.fillStyle = g;
-          ctx.beginPath();
-          ctx.arc(c[0], c[1], r, 0, Math.PI * 2);
-          ctx.fill();
-          if (o.item === "soccer" && r > 4) {
-            ctx.fillStyle = "#111827";
-            for (let k = 0; k < 3; k++) {
-              const a = o.spin * 3 + (k * Math.PI * 2) / 3;
-              ctx.beginPath();
-              ctx.arc(
-                c[0] + Math.cos(a) * r * 0.5,
-                c[1] + Math.sin(a) * r * 0.5,
-                r * 0.22,
-                0,
-                Math.PI * 2,
-              );
-              ctx.fill();
-            }
-          }
-          if (o.item === "softball" && r > 4) {
-            ctx.strokeStyle = "#ef4444";
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.arc(c[0] - r * 0.9, c[1], r * 0.7, -0.9, 0.9);
-            ctx.arc(c[0] + r * 0.9, c[1], r * 0.7, Math.PI - 0.9, Math.PI + 0.9);
-            ctx.stroke();
-          }
-        }
+        case "soccer":
+          drawSoccerBall(ctx, c[0], c[1], r, o.spin);
+          break;
+        case "softball":
+          drawSoftball(ctx, c[0], c[1], r, o.spin);
+          break;
+        case "croquet":
+          drawCroquetBall(ctx, c[0], c[1], r, BALL_COLORS.croquet);
+          break;
+        default:
+          drawGolfBall(ctx, c[0], c[1], r);
       }
       ctx.restore();
     },
   };
+}
+
+/** A fading white streak behind the item through the air. */
+function drawTracer(ctx: CanvasRenderingContext2D, P: Projector, pts: V3[]) {
+  const sp = pts.map((p) => P.project(p));
+  ctx.save();
+  ctx.lineCap = "round";
+  for (let k = 1; k < sp.length; k++) {
+    const a = sp[k - 1];
+    const b = sp[k];
+    if (!a || !b) continue;
+    const u = k / (sp.length - 1);
+    ctx.strokeStyle = `rgba(255,255,255,${(0.75 * u * u).toFixed(3)})`;
+    ctx.lineWidth = 0.8 + 2.6 * u;
+    ctx.beginPath();
+    ctx.moveTo(a[0], a[1]);
+    ctx.lineTo(b[0], b[1]);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 // ── map ───────────────────────────────────────────────────────────────────

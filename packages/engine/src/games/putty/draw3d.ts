@@ -35,8 +35,9 @@ export function drawTargetMarker(
   if (dist < 12) return;
   const s = P.project([x, y, z]);
   if (!s) return;
-  const sx = Math.max(24, Math.min(P.view.w - 24, s[0]));
-  const sy = Math.max(30, s[1] - 18);
+  // Kept on screen, clear of the corner buttons.
+  const sx = Math.max(28, Math.min(P.view.w - 76, s[0]));
+  const sy = Math.max(66, s[1] - 22);
   ctx.save();
   ctx.fillStyle = color;
   ctx.strokeStyle = "rgba(255,255,255,0.95)";

@@ -1,5 +1,5 @@
 // Putty's daily hole: one par 5 at real golf scale (about 300–450 m), played
-// with a bag of nine items. Tee at the origin, the hole running up +y: a mown
+// with a bag of eight items. Tee at the origin, the hole running up +y: a mown
 // fairway along a centre line (straight, or a dogleg later in the week),
 // rough either side out to the out-of-bounds line, trees, sand and water, and
 // a pitched green whose slopes roll a croquet ball or a soccer ball.
@@ -332,7 +332,7 @@ export function generateHole(seed: number, { level, look: day }: HoleOptions): G
   const lv = level / 6;
 
   // Length and shape: Monday short and straight, Sunday long with a dogleg or two.
-  const length = Math.round(lerp(485, 515, lv) + rng() * 45);
+  const length = Math.round(lerp(415, 440, lv) + rng() * 45);
   const doglegs = level >= 2 && rng() < 0.35 + lv * 0.55 ? (level >= 5 && rng() < 0.45 ? 2 : 1) : 0;
   const line: Vec2[] = [{ x: 0, y: 0 }];
   let heading = Math.PI / 2;

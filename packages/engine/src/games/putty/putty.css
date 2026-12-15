@@ -75,15 +75,25 @@
 }
 .pt-turn {
   position: absolute;
-  bottom: 96px;
-  left: 10px;
-  right: 10px;
+  top: 40%;
+  left: 8px;
+  right: 8px;
   display: flex;
   justify-content: space-between;
   pointer-events: none;
 }
 .pt-turn .pt-tool {
   pointer-events: auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.38);
+  color: #fff;
+  box-shadow: none;
+}
+.pt-turn .pt-tool svg {
+  width: 18px;
+  height: 18px;
 }
 .pt-tool {
   width: 42px;
@@ -289,19 +299,6 @@
   display: flex;
   flex-direction: column;
 }
-.pt-trail {
-  background: #fff;
-  border-bottom: 1px solid #e2e8f0;
-  padding: 0 14px 8px;
-  font-size: 18px;
-  min-height: 30px;
-  letter-spacing: 2px;
-}
-.pt-trail span {
-  font-size: 12px;
-  letter-spacing: 0;
-  color: var(--pt-soft);
-}
 .pt-info {
   position: absolute;
   top: 10px;
@@ -320,8 +317,10 @@
   bottom: auto;
   top: 50px;
   left: 10px;
+  right: 62px;
   transform: none;
-  max-width: calc(100% - 76px);
+  width: auto;
+  max-width: none;
   text-align: left;
   border-radius: 12px;
   font-size: 12.5px;
@@ -329,12 +328,13 @@
 }
 .pt-bag {
   display: grid;
-  grid-template-columns: repeat(9, 1fr);
+  grid-template-columns: repeat(8, 1fr);
   gap: 3px;
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
   background: #0f172a;
 }
 .pt-item {
+  position: relative;
   display: grid;
   justify-items: center;
   gap: 1px;
@@ -352,18 +352,41 @@
   color: var(--pt-ink);
 }
 .pt-item.used {
-  opacity: 0.28;
-  text-decoration: line-through;
+  background: #172033;
+}
+.pt-item.used .pt-item-emoji,
+.pt-item.used .pt-item-name {
+  opacity: 0.3;
+}
+/* Which shot each used item was. */
+.pt-item-order {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  min-width: 15px;
+  height: 15px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: var(--pt-ink);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+}
+.pt-item-order.lost {
+  background: #ef4444;
+  color: #fff;
 }
 .pt-item:disabled {
   cursor: default;
 }
 .pt-item-emoji {
-  font-size: 20px;
+  font-size: 22px;
   line-height: 1.1;
 }
 .pt-item-name {
-  font-size: 9.5px;
+  font-size: 10px;
+  letter-spacing: -0.01em;
   font-weight: 700;
   max-width: 100%;
   overflow: hidden;

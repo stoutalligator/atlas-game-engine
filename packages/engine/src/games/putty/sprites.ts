@@ -1,0 +1,398 @@
+// Hand-drawn sprites for the items, shared by the 3D view and the control
+// overlays: a panelled soccer ball, a laced pigskin, a stitched softball, a
+// dimpled golf ball, a disc, a bean bag, a croquet ball and a fletched arrow.
+// Each is drawn centred on (x, y) with radius r in screen pixels.
+
+type Ctx = CanvasRenderingContext2D;
+
+const TAU = Math.PI * 2;
+
+/** A sphere's shading: lit from the upper left, darker toward the rim. */
+function sphere(ctx: Ctx, x: number, y: number, r: number, light: string, dark: string) {
+  const g = ctx.createRadialGradient(x - r * 0.38, y - r * 0.42, r * 0.08, x, y, r * 1.02);
+  g.addColorStop(0, light);
+  g.addColorStop(1, dark);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+}
+
+/** A soft white glint on a sphere. */
+function glint(ctx: Ctx, x: number, y: number, r: number, a = 0.55) {
+  const g = ctx.createRadialGradient(
+    x - r * 0.4,
+    y - r * 0.45,
+    0,
+    x - r * 0.4,
+    y - r * 0.45,
+    r * 0.45,
+  );
+  g.addColorStop(0, `rgba(255,255,255,${a})`);
+  g.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+}
+
+function mixHex(a: string, b: string, t: number): string {
+  const pa = Number.parseInt(a.slice(1), 16);
+  const pb = Number.parseInt(b.slice(1), 16);
+  const ch = (p: number, s: number) => (p >> s) & 255;
+  const m = (s: number) => Math.round(ch(pa, s) + (ch(pb, s) - ch(pa, s)) * t);
+  return `rgb(${m(16)},${m(8)},${m(0)})`;
+}
+
+function pentagon(ctx: Ctx, x: number, y: number, s: number, rot: number) {
+  ctx.beginPath();
+  for (let k = 0; k < 5; k++) {
+    const a = rot + (k / 5) * TAU - Math.PI / 2;
+    const px = x + Math.cos(a) * s;
+    const py = y + Math.sin(a) * s;
+    if (k) ctx.lineTo(px, py);
+    else ctx.moveTo(px, py);
+  }
+  ctx.closePath();
+}
+
+/**
+ * A classic panelled soccer ball: a black pentagon facing us, five more round
+ * the rim foreshortened over the edge, seams between, all turning with `spin`.
+ */
+export function drawSoccerBall(ctx: Ctx, x: number, y: number, r: number, spin = 0) {
+  ctx.save();
+  sphere(ctx, x, y, r, "#ffffff", "#aeb6c2");
+  if (r < 3.5) {
+    ctx.restore();
+    return;
+  }
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.clip();
+  // The pattern drifts across the face as it rolls.
+  const drift = Math.sin(spin) * r * 0.22;
+  const cx = x + drift;
+  const cy = y - Math.cos(spin * 0.7) * r * 0.08;
+  const rot = spin * 0.35;
+  const core = r * 0.3;
+  ctx.fillStyle = "#1f2430";
+  pentagon(ctx, cx, cy, core, rot);
+  ctx.fill();
+  if (r >= 6) {
+    ctx.strokeStyle = "rgba(60,66,80,0.55)";
+    ctx.lineWidth = Math.max(0.6, r * 0.035);
+  }
+  for (let k = 0; k < 5; k++) {
+    const a = rot + (k / 5) * TAU - Math.PI / 2 + Math.PI / 5;
+    const d = r * 0.86;
+    const ox = cx + Math.cos(a) * d;
+    const oy = cy + Math.sin(a) * d;
+    // Panels near the rim are squashed toward the centre.
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(a);
+    ctx.scale(0.6, 1);
+    ctx.fillStyle = "#1f2430";
+    pentagon(ctx, 0, 0, core * 0.95, Math.PI / 2);
+    ctx.fill();
+    ctx.restore();
+    if (r >= 6) {
+      // Seams: from each corner of the middle panel out to the next ring.
+      const ca = rot + (k / 5) * TAU - Math.PI / 2;
+      const sx = cx + Math.cos(ca) * core;
+      const sy = cy + Math.sin(ca) * core;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(cx + Math.cos(ca) * r * 0.62, cy + Math.sin(ca) * r * 0.62);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  ctx.save();
+  // Shade over the pattern so it reads as round.
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.2, x, y, r);
+  g.addColorStop(0, "rgba(255,255,255,0)");
+  g.addColorStop(0.7, "rgba(30,40,60,0.08)");
+  g.addColorStop(1, "rgba(30,40,60,0.38)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.fill();
+  glint(ctx, x, y, r, 0.7);
+  if (r >= 6) {
+    ctx.strokeStyle = "rgba(30,40,60,0.35)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(x, y, r - 0.5, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * An American football: a pointed pigskin with a white lace and stitches.
+ * `along` is how side-on it is (0 nose toward us, 1 broadside); `tilt` turns
+ * its long axis on screen; `roll` turns it about that axis (the spiral).
+ */
+export function drawFootball(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  along = 1,
+  tilt = 0,
+  roll = 0,
+) {
+  const half = r * (0.72 + 0.62 * along);
+  const fat = r * 0.66;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  // The lemon: two arcs meeting in points at the tips.
+  ctx.beginPath();
+  ctx.moveTo(-half, 0);
+  ctx.bezierCurveTo(-half * 0.55, -fat * 1.32, half * 0.55, -fat * 1.32, half, 0);
+  ctx.bezierCurveTo(half * 0.55, fat * 1.32, -half * 0.55, fat * 1.32, -half, 0);
+  ctx.closePath();
+  const g = ctx.createRadialGradient(-half * 0.2, -fat * 0.45, fat * 0.1, 0, 0, half);
+  g.addColorStop(0, "#b8693a");
+  g.addColorStop(0.5, "#874220");
+  g.addColorStop(1, "#4a2210");
+  ctx.fillStyle = g;
+  ctx.fill();
+  if (r < 3.5) {
+    ctx.restore();
+    return;
+  }
+  ctx.save();
+  ctx.clip();
+  // Grain: faint pebbling is too fine to draw, so a soft sheen along the top.
+  const sheen = ctx.createLinearGradient(0, -fat, 0, fat * 0.2);
+  sheen.addColorStop(0, "rgba(255,220,190,0.28)");
+  sheen.addColorStop(1, "rgba(255,220,190,0)");
+  ctx.fillStyle = sheen;
+  ctx.fillRect(-half, -fat, half * 2, fat * 1.2);
+  // White stripes near each tip, wrapping round with the spiral.
+  if (along > 0.35 && r >= 6) {
+    ctx.strokeStyle = "rgba(255,255,255,0.85)";
+    ctx.lineWidth = Math.max(1, r * 0.09);
+    for (const sx of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(sx * half * 0.6, 0, r * 0.1, fat * 0.95, 0, 0, TAU);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  // The lace rides round the ball as it spirals; hidden on the far side.
+  const c = Math.cos(roll);
+  if (c > -0.15) {
+    const ly = -fat * 0.62 * c;
+    const span = half * (0.3 + 0.12 * along);
+    ctx.globalAlpha = Math.min(1, (c + 0.15) * 2.5);
+    ctx.strokeStyle = "#f8f4ec";
+    ctx.lineCap = "round";
+    ctx.lineWidth = Math.max(1, r * 0.1);
+    ctx.beginPath();
+    ctx.moveTo(-span, ly);
+    ctx.lineTo(span, ly);
+    ctx.stroke();
+    if (r >= 5) {
+      ctx.lineWidth = Math.max(0.8, r * 0.075);
+      const n = 6;
+      for (let k = 0; k < n; k++) {
+        const sx = -span + ((k + 0.5) / n) * span * 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, ly - fat * 0.17);
+        ctx.lineTo(sx, ly + fat * 0.17);
+        ctx.stroke();
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+  // Seam running tip to tip.
+  if (r >= 6) {
+    ctx.strokeStyle = "rgba(40,16,6,0.55)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-half * 0.96, 0);
+    ctx.quadraticCurveTo(0, -fat * 1.25 * Math.cos(roll + 0.8), half * 0.96, 0);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** A yellow softball with its red figure-eight stitching. */
+export function drawSoftball(ctx: Ctx, x: number, y: number, r: number, spin = 0) {
+  ctx.save();
+  sphere(ctx, x, y, r, "#f4fb8a", "#a9b21c");
+  if (r >= 4) {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.clip();
+    ctx.translate(x, y);
+    ctx.rotate(spin);
+    ctx.strokeStyle = "#d62828";
+    ctx.lineWidth = Math.max(1, r * 0.07);
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(
+        s * r * 1.05,
+        0,
+        r * 0.72,
+        s < 0 ? -0.95 : Math.PI - 0.95,
+        s < 0 ? 0.95 : Math.PI + 0.95,
+      );
+      ctx.stroke();
+      if (r >= 10) {
+        // Stitches across each seam.
+        ctx.lineWidth = Math.max(0.8, r * 0.04);
+        for (let k = -3; k <= 3; k++) {
+          const a = (s < 0 ? 0 : Math.PI) + k * 0.25;
+          const mx = s * r * 1.05 + Math.cos(a) * r * 0.72;
+          const my = Math.sin(a) * r * 0.72;
+          const nx = Math.cos(a);
+          const ny = Math.sin(a);
+          ctx.beginPath();
+          ctx.moveTo(mx - nx * r * 0.07 - ny * r * 0.05, my - ny * r * 0.07 + nx * r * 0.05);
+          ctx.lineTo(mx + nx * r * 0.07 + ny * r * 0.05, my + ny * r * 0.07 - nx * r * 0.05);
+          ctx.stroke();
+        }
+        ctx.lineWidth = Math.max(1, r * 0.07);
+      }
+    }
+  }
+  ctx.restore();
+  ctx.save();
+  glint(ctx, x, y, r, 0.5);
+  ctx.restore();
+}
+
+/** A golf ball: white, softly dimpled. */
+export function drawGolfBall(ctx: Ctx, x: number, y: number, r: number) {
+  ctx.save();
+  sphere(ctx, x, y, r, "#ffffff", "#b9c0cb");
+  if (r >= 7) {
+    ctx.fillStyle = "rgba(120,130,145,0.22)";
+    for (let k = 0; k < 14; k++) {
+      const a = k * 2.4;
+      const d = Math.sqrt((k + 0.5) / 14) * r * 0.82;
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, r * 0.09, 0, TAU);
+      ctx.fill();
+    }
+  }
+  glint(ctx, x, y, r, 0.8);
+  ctx.restore();
+}
+
+/** A croquet ball: a glossy solid colour. */
+export function drawCroquetBall(ctx: Ctx, x: number, y: number, r: number, color = "#1d4ed8") {
+  ctx.save();
+  sphere(ctx, x, y, r, mixHex(color, "#ffffff", 0.4), mixHex(color, "#000000", 0.5));
+  glint(ctx, x, y, r, 0.75);
+  ctx.restore();
+}
+
+/**
+ * A flying disc seen from behind and a little above: top face, rim and an
+ * inner ring. `tilt` banks it; `flat` squashes it (1 face-on, small edge-on).
+ */
+export function drawDisc(ctx: Ctx, x: number, y: number, r: number, tilt = 0, flat = 0.38) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  // Underside rim.
+  ctx.fillStyle = "#b4480b";
+  ctx.beginPath();
+  ctx.ellipse(0, r * 0.08, r, r * flat, 0, 0, TAU);
+  ctx.fill();
+  const g = ctx.createLinearGradient(0, -r * flat, 0, r * flat);
+  g.addColorStop(0, "#fdba74");
+  g.addColorStop(1, "#f97316");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r, r * flat, 0, 0, TAU);
+  ctx.fill();
+  if (r >= 6) {
+    ctx.strokeStyle = "rgba(255,255,255,0.55)";
+    ctx.lineWidth = Math.max(1, r * 0.06);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.62, r * flat * 0.62, 0, 0, TAU);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(154,52,18,0.7)";
+    ctx.lineWidth = Math.max(1, r * 0.07);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 0.96, r * flat * 0.92, 0, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** A corn-filled bean bag: a puffy square with stitched edges. */
+export function drawBag(ctx: Ctx, x: number, y: number, r: number, rot = 0, flat = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+  ctx.scale(1, flat);
+  const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r * 1.4);
+  g.addColorStop(0, "#f05252");
+  g.addColorStop(1, "#8f1414");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.roundRect(-r, -r, r * 2, r * 2, r * 0.35);
+  ctx.fill();
+  if (r >= 5) {
+    ctx.strokeStyle = "rgba(255,230,230,0.6)";
+    ctx.setLineDash([Math.max(1.5, r * 0.18), Math.max(1.5, r * 0.14)]);
+    ctx.lineWidth = Math.max(0.8, r * 0.06);
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.78, -r * 0.78, r * 1.56, r * 1.56, r * 0.25);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+/**
+ * An arrow from its tail (tx, ty) to its head (hx, hy): wooden shaft, steel
+ * point and red fletching.
+ */
+export function drawArrow(ctx: Ctx, tx: number, ty: number, hx: number, hy: number, w: number) {
+  const L = Math.hypot(hx - tx, hy - ty) || 1;
+  const ux = (hx - tx) / L;
+  const uy = (hy - ty) / L;
+  const nx = -uy;
+  const ny = ux;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#8a5a2b";
+  ctx.lineWidth = w;
+  ctx.beginPath();
+  ctx.moveTo(tx, ty);
+  ctx.lineTo(hx, hy);
+  ctx.stroke();
+  // Point.
+  const p = Math.max(3, w * 2.6);
+  ctx.fillStyle = "#9ca3af";
+  ctx.beginPath();
+  ctx.moveTo(hx + ux * p, hy + uy * p);
+  ctx.lineTo(hx + nx * p * 0.45, hy + ny * p * 0.45);
+  ctx.lineTo(hx - nx * p * 0.45, hy - ny * p * 0.45);
+  ctx.closePath();
+  ctx.fill();
+  // Fletching: two vanes at the tail.
+  const f = Math.max(4, L * 0.22);
+  const fw = Math.max(2.5, w * 2.2);
+  ctx.fillStyle = "#e11d48";
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(tx + ux * f, ty + uy * f);
+    ctx.lineTo(tx + ux * f * 0.25 + nx * fw * s, ty + uy * f * 0.25 + ny * fw * s);
+    ctx.lineTo(tx - ux * f * 0.05 + nx * fw * s, ty - uy * f * 0.05 + ny * fw * s);
+    ctx.lineTo(tx, ty);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
