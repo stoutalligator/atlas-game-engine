@@ -104,6 +104,10 @@ export interface RoundSave {
   holed: boolean;
 }
 
+/** The wind arrow's turn on screen: where the wind blows, relative to the view. */
+const windTurn = (wind: number, yaw: number) =>
+  `rotate(${(180 - ((wind - yaw) * 180) / Math.PI).toFixed(1)}deg)`;
+
 export const freshRound = (h: GolfHole): RoundSave => ({
   strokes: 0,
   spot: { ...h.tee },
@@ -303,6 +307,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
   saveRef.current = save;
   const distRef = useRef<HTMLElement>(null);
   const lieRef = useRef<HTMLSpanElement>(null);
+  const windRef = useRef<SVGSVGElement>(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
@@ -1190,6 +1195,10 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         cam.pitch += (want - cam.pitch) * k;
         L.camPlaced = true;
       }
+      // The wind arrow turns with the view, so it reads true as you aim.
+      const turn = windTurn(hole.wind.angle, cam.yaw);
+      if (windRef.current && windRef.current.style.transform !== turn)
+        windRef.current.style.transform = turn;
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const P = makeProjector(cam, { w, h, focal: h * 1.05, cx: w / 2, cy: h * 0.44 });
@@ -1509,8 +1518,6 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     setToast(null);
     setItem((cur) => (cur === id ? null : id));
   };
-  const yawShown = live.current.cam.yaw;
-
   return (
     <div className="pt-play">
       <div className="pt-stage" ref={wrapRef}>
@@ -1600,11 +1607,10 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         {hole.wind.speed > 0 && phase !== "intro" && (
           <div className="pt-wind" aria-label={`Wind ${mph(hole.wind.speed)} miles per hour`}>
             <svg
+              ref={windRef}
               viewBox="0 0 24 24"
               aria-hidden="true"
-              style={{
-                transform: `rotate(${180 - ((hole.wind.angle - yawShown) * 180) / Math.PI}deg)`,
-              }}
+              style={{ transform: windTurn(hole.wind.angle, live.current.cam.yaw) }}
             >
               <path
                 d="M12 3v15M6 12l6 7 6-7"
