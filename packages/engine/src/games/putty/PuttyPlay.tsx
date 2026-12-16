@@ -1522,23 +1522,6 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           <button
             type="button"
             className="pt-tool"
-            onClick={() => setShowMap(true)}
-            aria-label="Hole map"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-              <path d="M9 4v14M15 6v14" stroke="currentColor" strokeWidth="2" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="pt-tool"
             onClick={() => {
               audio.unlock();
               setMuted((m) => !m);
