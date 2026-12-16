@@ -35,10 +35,12 @@ import {
 } from "./controls.js";
 import {
   type GolfHole,
+  LIQUIDS,
   type Vec2,
   alongLine,
   featureName,
   groundZ,
+  holeRule,
   lieAt,
   lieName,
   pointAlong,
@@ -54,6 +56,7 @@ import {
   SPECS,
   type ShotResult,
   carryFor,
+  decelOn,
   frameAt,
   reach,
   simulate,
@@ -61,6 +64,7 @@ import {
   swing,
 } from "./items.js";
 import { type Camera, type Projector, makeProjector } from "./render.js";
+import { IDENTITY, type Mat3, rollOn, spinInAir } from "./spin3d.js";
 import { drawJavelin, drawSoccerBall, drawSoftball } from "./sprites.js";
 import { THEMES, WEATHER } from "./themes.js";
 
@@ -249,7 +253,7 @@ const AIR_SPIN: Record<ItemId, number> = {
 };
 const ROLL_SPIN: Record<ItemId, number> = {
   driver: 0,
-  softball: 2.5,
+  softball: 8,
   frisbee: 0,
   football: 1.2,
   soccer: 1.6,
@@ -261,6 +265,8 @@ const ROLL_SPIN: Record<ItemId, number> = {
 /** Presses above this fraction of the view's height turn the aim instead of playing. */
 const PAN_ZONE = 0.34;
 const PLAY_RATE = 1.35;
+/** How long after a swing a click anywhere on the page is ignored. */
+const QUIET_MS = 500;
 
 export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title }: PuttyPlayProps) {
   const fresh = save.strokes === 0 && !save.done;
@@ -288,6 +294,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mapRef = useRef<HTMLCanvasElement>(null);
+  const miniRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const audio = useMemo(() => new PuttyAudio(), []);
   const size = useRef({ w: 360, h: 640, dpr: 1 });
@@ -306,7 +313,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
    */
   const toPin = (p: Vec2, it: ItemId | null = itemRef.current) => {
     const d = Math.hypot(hole.pin.x - p.x, hole.pin.y - p.y);
-    const range = it ? Math.max(10, reach(it, lieAt(hole, p.x, p.y))) : 220;
+    const range = it ? Math.max(10, reach(it, lieAt(hole, p.x, p.y), hole)) : 220;
     if (d <= (it ? range * 1.1 : 250)) return Math.atan2(hole.pin.y - p.y, hole.pin.x - p.x);
     const ahead = pointAlong(hole, Math.min(hole.length, alongLine(hole, p.x, p.y).s + range)).p;
     return Math.atan2(ahead.y - p.y, ahead.x - p.x);
@@ -331,8 +338,12 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
       rate: number;
       /** Turn so far, and where it was last frame (it turns as it moves, not after). */
       spin: number;
+      /** A ball's 3D turn, for markings that roll the way it moves (the softball). */
+      orient: Mat3;
       last: { el: number; x: number; y: number } | null;
     },
+    /** How the last ball played was turned when it stopped, so it lies as it came to rest. */
+    restOrient: IDENTITY as Mat3,
     pose: null as ItemPose | null,
     ctl: idleCtl(),
     confetti: [] as Confetti[],
@@ -473,7 +484,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
               ? "So close!"
               : flown > SPECS[used].carry * 1.05 && SPECS[used].carry > 50
                 ? "Huge!"
-                : lie === "sand"
+                : lie === "sand" && !hole.oases
                   ? "In the bunker"
                   : null;
         window.clearTimeout(toastTimer.current);
@@ -487,13 +498,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         toastTimer.current = window.setTimeout(() => setToast(null), 2600);
       }
       if (penalty) {
-        setBanner(
-          res.outcome === "oob"
-            ? "Out of bounds! +1 stroke"
-            : hole.liquid === "lava"
-              ? "Into the lava! +1 stroke"
-              : "Splash! +1 stroke",
-        );
+        setBanner(res.outcome === "oob" ? "Out of bounds! +1 stroke" : LIQUIDS[hole.liquid].banner);
         buzz(60);
         window.setTimeout(() => setBanner(null), 1800);
       } else setBanner(null);
@@ -527,6 +532,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
       played: 0,
       rate: used === "croquet" ? 1 : PLAY_RATE,
       spin: 0,
+      orient: IDENTITY,
       last: null,
     };
     setBanner(null);
@@ -574,7 +580,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         strong: true,
       };
     }
-    const d = carryFor(it, lie, { power, loft: it === "soccer" ? 1 : 0.5, spiral: 1 });
+    const d = carryFor(it, lie, { power, loft: it === "soccer" ? 1 : 0.5, spiral: 1 }, hole);
     return {
       to: { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d },
       r: Math.max(1.2, d * 0.035),
@@ -591,7 +597,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     const lie = lieAt(hole, S.spot.x, S.spot.y);
     const back = c.stage === "drag" ? malletBack(performance.now() / 1000 - c.t0) : 0;
     const p = c.stage === "drag" ? croquetSwing(back, c.x - c.x0, size.current.w) : null;
-    const roll = (CROQUET_GREEN * DECEL.green) / DECEL[lie];
+    const roll = (CROQUET_GREEN * DECEL.green) / decelOn(hole, lie);
     const angle = L.yawTarget + L.yawNudge + (p?.aimOff ?? 0);
     // Near the pin it shows where the putt will stop: at the hole for a full swing.
     const near = approachFor(hole, S.spot, "croquet", angle, lie);
@@ -933,7 +939,11 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         while (L.shot.played < res.events.length && res.events[L.shot.played].t <= el) {
           const ev = res.events[L.shot.played];
           const sfx =
-            ev.kind === "splash" && hole.liquid === "lava" ? "sizzle" : EVENT_SFX[ev.kind];
+            ev.kind === "splash" && hole.liquid !== "water"
+              ? hole.liquid === "lava"
+                ? "sizzle"
+                : "whoosh"
+              : EVENT_SFX[ev.kind];
           if (sfx) audio.play(sfx, Math.min(1, ev.speed / 12));
           if (ev.kind === "trunk" || ev.kind === "stick") buzz(14);
           const at = frameAt(res, ev.t);
@@ -941,7 +951,9 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
             (ev.kind === "land" || ev.kind === "bounce") &&
             ev.speed > 2.5 &&
             lieAt(hole, at.x, at.y) !== "green";
-          if (ev.kind === "splash" || ev.kind === "sand" || turf) {
+          // (A fall off an edge makes no splash.)
+          const splash = ev.kind === "splash" && LIQUIDS[hole.liquid].wet;
+          if (splash || ev.kind === "sand" || turf) {
             L.fx.push({
               x: at.x,
               y: at.y,
@@ -965,6 +977,10 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           const moved = Math.hypot(f.x - sh.last.x, f.y - sh.last.y);
           const dEl = Math.max(0, Math.min(el, res.duration) - sh.last.el);
           sh.spin += air ? dEl * AIR_SPIN[sh.item] : moved * ROLL_SPIN[sh.item];
+          if (sh.item === "softball")
+            sh.orient = air
+              ? spinInAir(sh.orient, f.x - sh.last.x, f.y - sh.last.y, dEl * AIR_SPIN.softball)
+              : rollOn(sh.orient, hole, sh.last.x, sh.last.y, f.x, f.y, ROLL_SPIN.softball);
           if (!air) sh.rolled += dEl;
         }
         sh.last = { el: Math.min(el, res.duration), x: f.x, y: f.y };
@@ -976,11 +992,13 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           h: f.h,
           pitch: Math.atan2(f.z - f0.z, Math.max(1e-3, dist)),
           spin: sh.spin,
+          orient: sh.orient,
           stuck: res.pose.stuck && el >= res.duration,
           tracer: tracerOf(hole, res, Math.min(el, res.duration)),
         };
         if (el >= res.duration + 0.5) {
           const used = L.shot.item;
+          L.restOrient = L.shot.orient;
           L.shot = null;
           settle(res, used);
         }
@@ -1006,6 +1024,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           h: L.yawTarget + L.yawNudge,
           pitch: 0,
           spin: 0,
+          orient: L.restOrient,
           stuck: sticks(last.item),
         };
       } else if (S.done && S.log.length) {
@@ -1018,6 +1037,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           h: 0,
           pitch: 0,
           spin: 0,
+          orient: L.restOrient,
           stuck: sticks(last.item),
         };
       }
@@ -1102,7 +1122,9 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         cam.yaw += dy * ease(2.2);
         const tx = pose.x - Math.cos(cam.yaw) * back;
         const ty = pose.y - Math.sin(cam.yaw) * back;
-        const tz = Math.max(groundZ(hole, tx, ty) + up, gz + up, pose.z + up * 0.6);
+        // Over a drop it stays up at the decks' level and watches the item fall away.
+        const rim = hole.decks ? Math.min(...hole.decks.map((d) => d.z)) + up + 1 : gz;
+        const tz = Math.max(groundZ(hole, tx, ty) + up, gz + up, pose.z + up * 0.6, rim);
         const k = ease(10);
         cam.x += (tx - cam.x) * k;
         cam.y += (ty - cam.y) * k;
@@ -1188,47 +1210,75 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     return () => cancelAnimationFrame(raf);
   }, [hole, settle]);
 
-  // Map, live while open.
+  // The side map (always up, like a golf game's course strip) and the full
+  // map when it is open. Each is drawn again only when something on it moved.
+  const sideMap = phase !== "intro";
   useEffect(() => {
-    if (!showMap) return;
+    if (!sideMap && !showMap) return;
     let raf = 0;
-    let drawn = "";
-    const draw = () => {
-      raf = requestAnimationFrame(draw);
-      const cv = mapRef.current;
+    const drawn = new Map<HTMLCanvasElement, string>();
+    const paint = (cv: HTMLCanvasElement | null, compact: boolean) => {
       const ctx = cv?.getContext("2d");
       if (!cv || !ctx) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = cv.clientWidth;
       const h = cv.clientHeight;
+      if (!w || !h) return;
       const S = saveRef.current;
       const L = live.current;
       const a = L.yawTarget + L.yawNudge;
       const it = itemRef.current;
-      // Only drawn again when something on it has moved.
       const at = L.pose ?? S.spot;
       const key = `${w}x${h} ${a.toFixed(3)} ${it} ${at.x.toFixed(1)},${at.y.toFixed(1)} ${S.log.length}`;
-      if (key === drawn) return;
-      drawn = key;
+      if (drawn.get(cv) === key) return;
+      drawn.set(cv, key);
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
         cv.width = Math.round(w * dpr);
         cv.height = Math.round(h * dpr);
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const lie = lieAt(hole, S.spot.x, S.spot.y);
-      const d = it ? (approachFor(hole, S.spot, it, a, lie)?.full ?? reach(it, lie)) : 0;
+      const d = it ? (approachFor(hole, S.spot, it, a, lie)?.full ?? reach(it, lie, hole)) : 0;
       drawPlan(ctx, hole, w, h, {
         ball: L.pose ? { x: L.pose.x, y: L.pose.y } : S.spot,
         trail: S.log.map((l) => l.from),
         aim:
           it && !L.shot ? { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d } : null,
+        compact,
       });
+    };
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      paint(miniRef.current, true);
+      paint(mapRef.current, false);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [showMap, hole]);
+  }, [sideMap, showMap, hole]);
 
   // ── input ───────────────────────────────────────────────────────────────
+
+  // A swing often ends past the canvas (a drag up through the ball lets go
+  // over the bar above it). The pointer is captured so the swing still ends
+  // here, and for a moment after it any click, wherever it lands on the page,
+  // is dropped so the release cannot press a button or follow a link.
+  const quietUntil = useRef(0);
+  const hush = () => {
+    quietUntil.current = performance.now() + QUIET_MS;
+  };
+  useEffect(() => {
+    const swallow = (e: MouseEvent) => {
+      if (performance.now() >= quietUntil.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("click", swallow, true);
+    window.addEventListener("auxclick", swallow, true);
+    return () => {
+      window.removeEventListener("click", swallow, true);
+      window.removeEventListener("auxclick", swallow, true);
+    };
+  }, []);
 
   const local = (e: RPointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -1237,6 +1287,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
 
   const onDown = (e: RPointerEvent<HTMLCanvasElement>) => {
     audio.unlock();
+    // No text selection or focus change while dragging over the page.
+    e.preventDefault();
     const L = live.current;
     if (phase === "intro") {
       L.start = performance.now() / 1000 - introTime(hole) - 1;
@@ -1262,6 +1314,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     const now = p.t / 1000;
     const ctl = SPECS[item].control;
     if (ctl === "toss") {
+      e.currentTarget.setPointerCapture(e.pointerId);
       if (c.stage === "idle") {
         c.stage = "up";
         c.t0 = now;
@@ -1282,6 +1335,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           window.setTimeout(() => setBanner(null), 1100);
           return;
         }
+        hush();
         shoot(item, res);
       }
       return;
@@ -1314,6 +1368,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
   const onUp = (e: RPointerEvent<HTMLCanvasElement>) => {
     const L = live.current;
     const c = L.ctl;
+    if (c.stage !== "idle") hush();
     if (c.stage === "pan") {
       L.ctl = idleCtl();
       return;
@@ -1383,6 +1438,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
   };
 
   const cancel = () => {
+    if (live.current.ctl.stage !== "idle") hush();
     live.current.ctl = idleCtl();
     setEngaged(false);
   };
@@ -1471,23 +1527,6 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           <button
             type="button"
             className="pt-tool"
-            onClick={() => setShowMap(true)}
-            aria-label="Hole map"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-              <path d="M9 4v14M15 6v14" stroke="currentColor" strokeWidth="2" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className="pt-tool"
             onClick={() => {
               audio.unlock();
               setMuted((m) => !m);
@@ -1571,10 +1610,11 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
               <span className="pt-title-par">
                 Par {hole.par} · {Math.round(hole.length)} m
               </span>
-              <span>
+              <span className="pt-title-look">
                 {THEMES[hole.theme].name} · {WEATHER[hole.weather].name}
                 {hole.wind.speed > 0 ? ` · wind ${mph(hole.wind.speed)} mph` : ""}
               </span>
+              {holeRule(hole) && <span className="pt-title-rule">{holeRule(hole)}</span>}
             </div>
             <div className="pt-hint pt-hint-skip">Tap to skip the flyover</div>
           </>
@@ -1604,6 +1644,16 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
             </div>
             {toast.cheer && <em>{toast.cheer}</em>}
           </div>
+        )}
+        {sideMap && !showMap && (
+          <button
+            type="button"
+            className="pt-minimap"
+            onClick={() => setShowMap(true)}
+            aria-label="Open the hole map"
+          >
+            <canvas ref={miniRef} />
+          </button>
         )}
         {showMap && (
           <button

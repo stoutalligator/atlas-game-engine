@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { addDays, formatDateLabel, localDateKey } from "../../../../packages/engine/src/core/daily";
 import { localStorageAdapter, progressKey } from "../../../../packages/engine/src/core/storage";
 import { Putty } from "../../../../packages/engine/src/games/putty/Putty";
+import "../../../../packages/engine/src/styles/atlas-games.css";
 import { dayPlan, featureFor } from "../../../../packages/engine/src/games/putty/day";
 import { FEATURES, type HoleFeature } from "../../../../packages/engine/src/games/putty/hole";
 import holesJson from "./holes.json";
@@ -104,7 +105,7 @@ export function PuttySandbox() {
           ))}
         </select>
       </div>
-      <div style={{ flex: 1, minHeight: 0, ["--pt-frame-height" as string]: "100%" }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", background: "#f8fafc", padding: 10 }}>
         <Putty key={`${date}:${round}`} date={date} scheduled={SCHEDULE} />
       </div>
     </div>

@@ -4,8 +4,20 @@
 
 import type { Rng } from "../../core/rng.js";
 
-export type ThemeId = "meadow" | "seaside" | "canyon" | "autumn" | "alpine" | "forest" | "volcano";
-export type WeatherId = "sunny" | "overcast" | "sunset" | "rain" | "snow" | "ash";
+export type ThemeId =
+  | "meadow"
+  | "seaside"
+  | "canyon"
+  | "autumn"
+  | "alpine"
+  | "forest"
+  | "volcano"
+  | "sky"
+  | "city"
+  | "moon"
+  | "glacier"
+  | "dunes";
+export type WeatherId = "sunny" | "overcast" | "sunset" | "rain" | "snow" | "ash" | "space";
 export type DecorKind = "tree" | "pine" | "palm" | "cactus" | "rock" | "bush" | "flowers";
 
 export interface Theme {
@@ -26,6 +38,10 @@ export interface Theme {
   rock: string;
   /** Only for the hole that calls for it (a volcano): never in the weekly rotation. */
   special?: boolean;
+  /** The playing surface's own colours where it isn't grass (ice, regolith, roof turf). */
+  turf?: { fairway: string; rough: string };
+  /** What lies past the horizon instead of the park's hills. */
+  horizon?: "clouds" | "skyline" | "moon";
   /** Decorations scattered around the course, by weight. */
   decor: [DecorKind, number][];
   /** Canopy colours for trees. */
@@ -210,6 +226,134 @@ export const THEMES: Record<ThemeId, Theme> = {
     flag: "#facc15",
     weathers: [["ash", 1]],
   },
+  sky: {
+    id: "sky",
+    name: "Sky Islands",
+    special: true,
+    horizon: "clouds",
+    ground: "#6cc35a",
+    groundFar: "#e8f3fb",
+    felt: "#2f9e5a",
+    sand: "#efd9a0",
+    water: "#47a8e8",
+    waterHi: "#a9dcff",
+    hills: "#ffffff",
+    hillsFar: "#e3eef7",
+    // The islands' undersides: earth and roots.
+    rock: "#8a6a4f",
+    decor: [
+      ["tree", 6],
+      ["flowers", 3],
+      ["bush", 2],
+    ],
+    leaves: ["#3e9a43", "#4fae4a", "#62b84f"],
+    flag: "#ef4444",
+    weathers: [
+      ["sunny", 5],
+      ["sunset", 3],
+    ],
+  },
+  city: {
+    id: "city",
+    name: "Downtown",
+    special: true,
+    horizon: "skyline",
+    // The street far below.
+    ground: "#4b5563",
+    groundFar: "#6b7280",
+    felt: "#2f9e5a",
+    sand: "#d6cbb5",
+    water: "#38bdf8",
+    waterHi: "#bae6fd",
+    hills: "#475569",
+    hillsFar: "#94a3b8",
+    // The buildings' walls.
+    rock: "#7c8a9e",
+    turf: { fairway: "#5fbf6a", rough: "#9aa3ad" },
+    decor: [
+      ["tree", 4],
+      ["bush", 3],
+    ],
+    leaves: ["#3e9a43", "#4fae4a"],
+    flag: "#f97316",
+    weathers: [
+      ["sunny", 4],
+      ["sunset", 4],
+      ["overcast", 2],
+    ],
+  },
+  moon: {
+    id: "moon",
+    name: "The Moon",
+    special: true,
+    horizon: "moon",
+    ground: "#9a9ca3",
+    groundFar: "#7d8088",
+    felt: "#3fae6c",
+    sand: "#d9d9de",
+    water: "#3f9be0",
+    waterHi: "#8fd0ff",
+    hills: "#55585f",
+    hillsFar: "#7b7e86",
+    rock: "#6b6e75",
+    turf: { fairway: "#b9bbc2", rough: "#8e9098" },
+    decor: [["rock", 1]],
+    leaves: ["#3fae6c"],
+    flag: "#3b82f6",
+    weathers: [["space", 1]],
+  },
+  glacier: {
+    id: "glacier",
+    name: "Glacier",
+    special: true,
+    ground: "#f4f8fc",
+    groundFar: "#fbfdff",
+    felt: "#2f8f6f",
+    sand: "#ffffff",
+    // Crevasses: deep blue ice.
+    water: "#1e5f8f",
+    waterHi: "#7cc6f0",
+    hills: "#a9bfd4",
+    hillsFar: "#dbe7f2",
+    rock: "#7f8fa0",
+    turf: { fairway: "#bfe4f5", rough: "#e9f1f7" },
+    decor: [
+      ["pine", 3],
+      ["rock", 4],
+    ],
+    leaves: ["#2f6f52", "#3a7f5e"],
+    flag: "#dc2626",
+    weathers: [
+      ["sunny", 5],
+      ["snow", 3],
+      ["overcast", 1],
+    ],
+  },
+  dunes: {
+    id: "dunes",
+    name: "Dune Sea",
+    special: true,
+    ground: "#ecc98a",
+    groundFar: "#f2d7a2",
+    felt: "#3d9a5e",
+    sand: "#f0d49a",
+    water: "#2fb0c9",
+    waterHi: "#a7ecf5",
+    hills: "#dca866",
+    hillsFar: "#efcf98",
+    rock: "#c08a52",
+    decor: [
+      ["cactus", 3],
+      ["rock", 3],
+      ["palm", 2],
+    ],
+    leaves: ["#3a9a4f", "#4caf5c"],
+    flag: "#2563eb",
+    weathers: [
+      ["sunny", 6],
+      ["sunset", 4],
+    ],
+  },
 };
 
 export interface Weather {
@@ -284,6 +428,16 @@ export const WEATHER: Record<WeatherId, Weather> = {
     tintAlpha: 0.12,
     sun: false,
     clouds: 7,
+  },
+  space: {
+    id: "space",
+    name: "No air, no wind",
+    skyTop: "#02030a",
+    skyBottom: "#141829",
+    tint: "#ffffff",
+    tintAlpha: 0,
+    sun: true,
+    clouds: 0,
   },
 };
 

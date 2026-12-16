@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
-import { addDays, formatClock, msUntilLocalMidnight } from "../../core/daily.js";
-import { ItemIcon } from "./ItemIcon.js";
+import { useEffect, useRef, useState } from "react";
+import { addDays } from "../../core/daily.js";
+import { withShareLink } from "../../core/share.js";
+import type { GameStats } from "../../core/types.js";
+import { Button, GameShell, ResultPanel } from "../../ui/Shell.js";
 import { PuttyPlay, type RoundSave, freshRound, scoreName } from "./PuttyPlay.js";
 import { maxStrokes } from "./bot.js";
 import { dayPlan } from "./day.js";
-import { type GolfHole, featureName } from "./hole.js";
+import { type GolfHole, LIQUIDS, type Liquid, featureName } from "./hole.js";
 import { SPECS } from "./items.js";
 import { THEMES } from "./themes.js";
 import "./putty.css";
@@ -59,21 +61,11 @@ export function withDay(
   };
 }
 
-/** Time to the next hole, ticking. */
-function useCountdown(): string {
-  const [ms, setMs] = useState(() => msUntilLocalMidnight());
-  useEffect(() => {
-    const id = window.setInterval(() => setMs(msUntilLocalMidnight()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-  return formatClock(Math.ceil(ms / 1000));
-}
-
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-/** The items played, in order, with a mark after any that went in the water (or lava) or out. */
-export function itemTrail(save: RoundSave, lava = false): string {
-  const wet = lava ? "🔥" : "💦";
+/** The items played, in order, with a mark after any that went in the water (or lava, or over an edge) or out. */
+export function itemTrail(save: RoundSave, liquid: Liquid = "water"): string {
+  const wet = LIQUIDS[liquid].mark;
   return save.log
     .map(
       (l) =>
@@ -82,10 +74,15 @@ export function itemTrail(save: RoundSave, lava = false): string {
     .join("");
 }
 
-/** e.g. "Putty #12 · Birdie (4) 🏌️🥏🏈🌽". */
-export function shareText(number: number, par: number, save: RoundSave, lava = false): string {
+/** e.g. "ATLAS Putty #12 · Birdie (4) 🏌️🥏🏈🌽" (the game link goes under it). */
+export function shareText(
+  number: number,
+  par: number,
+  save: RoundSave,
+  liquid: Liquid = "water",
+): string {
   const name = scoreName(save.strokes, par, save.holed).replace(/!$/, "");
-  return `Putty #${number} · ${name} (${save.holed ? save.strokes : maxStrokes(par)}) ${itemTrail(save, lava)}`;
+  return `ATLAS Putty #${number} · ${name} (${save.holed ? save.strokes : maxStrokes(par)}) ${itemTrail(save, liquid)}`;
 }
 
 export function PuttyDay({ date, hole, round, onRound, history, note }: PuttyDayProps) {
@@ -97,12 +94,20 @@ export function PuttyDay({ date, hole, round, onRound, history, note }: PuttyDay
     key: number;
     finished: boolean;
   } | null>(null);
-  const [copied, setCopied] = useState(false);
-  const countdown = useCountdown();
+  const resultRef = useRef<HTMLDivElement>(null);
 
   const save = practice ? practice.save : round;
   const theme = THEMES[hole.theme];
-  const share = round.done ? shareText(plan.number, hole.par, round, hole.liquid === "lava") : null;
+  const liquid = hole.liquid;
+  const showResult = !practice && finished && round.done;
+
+  // Bring the scorecard into view when the round ends (not when a finished day is reopened).
+  const ended = useRef(round.done);
+  useEffect(() => {
+    if (showResult && !ended.current)
+      resultRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    ended.current = round.done;
+  }, [showResult, round.done]);
 
   const onSave = (s: RoundSave) => {
     if (practice) setPractice((p) => (p ? { ...p, save: s } : p));
@@ -115,137 +120,107 @@ export function PuttyDay({ date, hole, round, onRound, history, note }: PuttyDay
   const newPractice = () =>
     setPractice({ save: freshRound(hole), key: Date.now(), finished: false });
 
+  const strokesOf = (s: RoundSave) => (s.holed ? s.strokes : maxStrokes(hole.par));
+  const day = `${DAY_NAMES[plan.level]} · ${featureName(hole)} · ${theme.name}`;
+
   return (
-    <div className="pt-root">
-      <div className="pt-hud">
-        <div className="pt-title">
-          <span className="pt-brand">
-            Putty <span className="pt-num">#{plan.number}</span>
+    <GameShell
+      game="putty"
+      date={date}
+      number={plan.number}
+      chips={[
+        { label: "Par", value: `${hole.par} · ${Math.round(hole.length)}m` },
+        { label: practice ? "Practice" : "Strokes", value: String(save.strokes) },
+      ]}
+      actions={
+        practice && (
+          <Button variant="ghost" onClick={() => setPractice(null)}>
+            Back to my round
+          </Button>
+        )
+      }
+      banner={
+        practice?.finished ? (
+          <span className="pt-practice-line">
+            <span>
+              Practice · <b>{scoreName(practice.save.strokes, hole.par, practice.save.holed)}</b> in{" "}
+              {strokesOf(practice.save)} · {itemTrail(practice.save, liquid)}
+            </span>
+            <Button variant="accent" onClick={newPractice}>
+              Again
+            </Button>
           </span>
-          <span className="pt-sub">
-            {DAY_NAMES[plan.level]} · {featureName(hole)} · {theme.name}
-            {practice ? " · practice" : ""}
-          </span>
-          {note && <span className="pt-note-line">{note}</span>}
-        </div>
-        <div className="pt-chips">
-          <span className="pt-chip">
-            Par <b>{hole.par}</b> {Math.round(hole.length)}m
-          </span>
-          <span className="pt-chip">
-            Strokes <b>{save.strokes}</b>
-          </span>
+        ) : (
+          <>
+            {day}
+            {practice ? " · practice, not saved" : ""}
+            {note && <span className="pt-note-line">{note}</span>}
+          </>
+        )
+      }
+    >
+      <div className="pt-frame">
+        <div className="pt-root">
+          <div className="pt-main">
+            <PuttyPlay
+              key={practice ? `p${practice.key}` : "official"}
+              hole={hole}
+              save={save}
+              onSave={onSave}
+              onFinished={onFinished}
+              intro={!practice}
+              title={`Putty #${plan.number}`}
+            />
+          </div>
         </div>
       </div>
-      <div className="pt-main">
-        <PuttyPlay
-          key={practice ? `p${practice.key}` : "official"}
-          hole={hole}
-          save={save}
-          onSave={onSave}
-          onFinished={onFinished}
-          intro={!practice}
-          title={`Putty #${plan.number}`}
-        />
-        {!practice && finished && round.done && (
-          <div className="pt-result">
-            <div className="pt-result-card">
-              <div className="pt-result-name">
-                {scoreName(round.strokes, hole.par, round.holed)}
-              </div>
-              <div className="pt-result-line">
-                {round.holed
-                  ? `${round.strokes} stroke${round.strokes === 1 ? "" : "s"} · par ${hole.par}`
-                  : `${maxStrokes(hole.par)} strokes · the most a par ${hole.par} scores`}
-              </div>
-              <div className="pt-rows">
-                {round.log.map((l, i) => (
-                  <div key={`${l.item}${i}`}>
-                    <span>
-                      <ItemIcon item={l.item} size={20} /> {SPECS[l.item].name}
-                    </span>
-                    <span>
-                      {l.outcome === "water"
-                        ? `${hole.liquid === "lava" ? "Lava" : "Water"} +1`
-                        : l.outcome === "oob"
-                          ? "Out +1"
-                          : l.outcome === "holed"
-                            ? "In!"
-                            : `${Math.round(Math.hypot(l.to.x - l.from.x, l.to.y - l.from.y))} m`}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              {share && <pre className="pt-share">{share}</pre>}
-              {history && <StatsRow stats={puttyStats(history, date)} />}
-              <div className="pt-result-actions">
-                {share && (
-                  <button
-                    type="button"
-                    className="pt-btn pt-btn-primary"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(share).then(() => {
-                        setCopied(true);
-                        window.setTimeout(() => setCopied(false), 1500);
-                      });
-                    }}
-                  >
-                    {copied ? "Copied" : "Copy result"}
-                  </button>
-                )}
-                <button type="button" className="pt-btn" onClick={newPractice}>
-                  Practice this hole
-                </button>
-              </div>
-              <p className="pt-note">
-                Next hole in <b className="pt-clock">{countdown}</b> · practice rounds don't count
-              </p>
-            </div>
-          </div>
-        )}
-        {practice?.finished && (
-          <div className="pt-result">
-            <div className="pt-result-card">
-              <div className="pt-result-name">
-                {scoreName(practice.save.strokes, hole.par, practice.save.holed)}
-              </div>
-              <div className="pt-result-line">
-                Practice · {practice.save.holed ? practice.save.strokes : maxStrokes(hole.par)}{" "}
-                strokes · {itemTrail(practice.save, hole.liquid === "lava")}
-              </div>
-              <div className="pt-result-actions">
-                <button type="button" className="pt-btn pt-btn-primary" onClick={newPractice}>
-                  Again
-                </button>
-                <button type="button" className="pt-btn" onClick={() => setPractice(null)}>
-                  Back to my round
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+      {showResult && (
+        <div ref={resultRef}>
+          <ResultPanel
+            solved={round.holed}
+            headline={scoreName(round.strokes, hole.par, round.holed)}
+            detail={
+              round.holed
+                ? `${round.strokes} stroke${round.strokes === 1 ? "" : "s"} on a par ${hole.par}. A new hole tees off at midnight.`
+                : `Picked up at ${maxStrokes(hole.par)}, the most a par ${hole.par} scores. A new hole tees off at midnight.`
+            }
+            stats={round.log.map((l, i) => ({
+              label: `Shot ${i + 1}`,
+              value:
+                l.outcome === "water"
+                  ? LIQUIDS[liquid].tile
+                  : l.outcome === "oob"
+                    ? "Out +1"
+                    : l.outcome === "holed"
+                      ? "In!"
+                      : `${Math.round(Math.hypot(l.to.x - l.from.x, l.to.y - l.from.y))} m`,
+              note: `${SPECS[l.item].emoji} ${SPECS[l.item].name}`,
+            }))}
+            shareText={withShareLink("putty", shareText(plan.number, hole.par, round, liquid))}
+            history={NO_STATS}
+            historyCells={historyCells(puttyStats(history ?? {}, date))}
+            actions={
+              <Button variant="ghost" onClick={newPractice}>
+                Practice this hole
+              </Button>
+            }
+          />
+        </div>
+      )}
+    </GameShell>
   );
 }
 
-function StatsRow({ stats }: { stats: PuttyStats }) {
+const NO_STATS: GameStats = { played: 0, solved: 0, solveRate: 0, currentStreak: 0, maxStreak: 0 };
+
+/** Putty's history row: played, streak, and best and average against par. */
+function historyCells(stats: PuttyStats): { label: string; value: string | number }[] {
   const toPar = (v: number | null, dp: number) =>
     v === null ? "–" : Math.abs(v) < 0.05 ? "E" : `${v > 0 ? "+" : "−"}${Math.abs(v).toFixed(dp)}`;
-  const cells: [string, string][] = [
-    ["Played", String(stats.played)],
-    ["Streak", String(stats.streak)],
-    ["Best", toPar(stats.best, 0)],
-    ["Average", toPar(stats.avgToPar, 1)],
+  return [
+    { label: "Played", value: stats.played },
+    { label: "Streak", value: stats.streak },
+    { label: "Best", value: toPar(stats.best, 0) },
+    { label: "Average", value: toPar(stats.avgToPar, 1) },
   ];
-  return (
-    <div className="pt-stats">
-      {cells.map(([label, value]) => (
-        <div key={label} className="pt-stat">
-          <b>{value}</b>
-          <span>{label}</span>
-        </div>
-      ))}
-    </div>
-  );
 }

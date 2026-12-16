@@ -854,9 +854,9 @@ describe("Putty days", () => {
         }
       });
     }
-    // About one week in six or seven: special, but not so rare it never comes.
+    // About one week in five: special, but not so rare it never comes.
     expect(rare).toBeGreaterThan(weeks / 12);
-    expect(rare).toBeLessThan(weeks / 4);
+    expect(rare).toBeLessThan(weeks / 3.5);
     // The volcano's park never turns up in the ordinary rotation.
     for (let k = 0; k < 120; k++) {
       const date = addDays("2027-01-04", k);
@@ -885,7 +885,7 @@ describe("Putty days", () => {
         outcome: "rest" as const,
       })),
     };
-    expect(shareText(12, 5, save)).toBe("Putty #12 · Birdie (4) 🏌️🥏🏈🌽");
+    expect(shareText(12, 5, save)).toBe("ATLAS Putty #12 · Birdie (4) 🏌️🥏🏈🌽");
     const wet = { ...save, log: [{ ...save.log[0], outcome: "water" as const }, ...save.log] };
     expect(shareText(3, 5, { ...wet, strokes: 9, holed: false })).toContain("Picked up (9) 🏌️💦");
   });

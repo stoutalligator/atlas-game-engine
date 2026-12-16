@@ -8,13 +8,14 @@ import {
   FRINGE,
   type GolfHole,
   HOLE_RADIUS,
+  OASIS_MOWN,
   type Patch,
   type Vec2,
+  deckHalf,
   fairwayHalfAt,
   groundAt,
   groundZ,
   inPatch,
-  lieNear,
   pointAlong,
   seaOn,
   shoreAt,
@@ -34,6 +35,7 @@ import {
   tracePoly,
   tracePolyline,
 } from "./render.js";
+import { type Mat3, apply } from "./spin3d.js";
 import {
   drawArrow,
   drawBag,
@@ -45,7 +47,7 @@ import {
   drawSoccerBall,
   drawSoftball,
 } from "./sprites.js";
-import { groundColors, terrainItems } from "./terrainRender.js";
+import { SUN, groundColors, terrainItems } from "./terrainRender.js";
 import { THEMES, type Theme } from "./themes.js";
 
 /** Something in play, where it is and which way it's going. */
@@ -59,6 +61,8 @@ export interface ItemPose {
   pitch: number;
   /** Turn so far (a ball's roll, a disc's spin). */
   spin: number;
+  /** A ball's 3D turn (the softball), so its seams roll over the turf the way it moves. */
+  orient?: Mat3;
   /** An arrow stuck in the ground. */
   stuck: boolean;
   /** Recent path through the air, oldest first: drawn as a fading streak. */
@@ -164,6 +168,44 @@ function patchPts(
   });
 }
 
+const BOWL_N = 28;
+/** A bunker's rings, rim to floor, and how steep its wall is between each. */
+const BOWL: [number, number][] = [
+  [1, 1.3],
+  [0.84, 0.8],
+  [0.64, 0.4],
+  [0.42, 0],
+];
+/**
+ * A bunker as a hollow: rings stepping in from the rim, each piece of wall
+ * lit by the ground's sun, so the wall facing it is bright and the wall the
+ * rim shades is dark, round a flat floor. Pieces as [outline, fill].
+ */
+function bowlOf(sp: Patch, z: (x: number, y: number) => number, sand: string): [V3[], string][] {
+  const rings = BOWL.map(([t]) => patchPts({ ...sp, rx: sp.rx * t, ry: sp.ry * t }, z, BOWL_N));
+  const out: [V3[], string][] = [[rings[0], sand]];
+  for (let r = 0; r + 1 < rings.length; r++) {
+    const k = BOWL[r][1];
+    for (let j = 0; j < BOWL_N; j++) {
+      const a = rings[r][j];
+      const b = rings[r][(j + 1) % BOWL_N];
+      // The wall's inward normal: down the slope towards the middle, and up.
+      const mx = (a[0] + b[0]) / 2 - sp.x;
+      const my = (a[1] + b[1]) / 2 - sp.y;
+      const m = Math.hypot(mx, my) || 1;
+      const n = Math.hypot(k, 1);
+      const lit = (((-k * mx) / m) * SUN[0] + ((-k * my) / m) * SUN[1] + SUN[2]) / n;
+      const amt = Math.max(-0.32, Math.min(0.2, (lit - SUN[2]) * 1.4));
+      out.push([
+        [a, b, rings[r + 1][(j + 1) % BOWL_N], rings[r + 1][j]],
+        shade(sand, amt - 0.04 * r),
+      ]);
+    }
+  }
+  out.push([rings[rings.length - 1], shade(sand, -0.1)]);
+  return out;
+}
+
 /**
  * Shapes on the ground that never change for a hole (the green and its
  * shading, bunkers, ponds, the tee), worked out once rather than every frame.
@@ -229,84 +271,127 @@ export function drawHole(
       [h.tee.x - 4, h.tee.y + 6],
     ].map(([x, y]) => [x, y, groundZ(h, x, y) + 0.03] as V3),
   );
+  const drawTee = () => fillPoly(ctx, P, tee, shade(fair, 0.06));
   onGround(
     tee,
-    () => fillPoly(ctx, P, tee, shade(fair, 0.06)),
+    drawTee,
     (x, y) => Math.abs(x - h.tee.x) <= 4.5 && y >= h.tee.y - 4.5 && y <= h.tee.y + 6.5,
   );
 
   h.sand.forEach((sp, i) => {
-    const lip = once(h, `lip${i}`, () => patchPts(sp, drape(0.05), 32, 0.6));
-    const bed = once(h, `bed${i}`, () => patchPts(sp, drape(0.04)));
+    const lip = once(h, `lip${i}`, () => patchPts(sp, drape(0.05), BOWL_N, 0.6));
+    const bowl = once(h, `bowl${i}`, () => bowlOf(sp, drape(0.04), theme.sand));
     onGround(
       lip,
       () => {
         fillPoly(ctx, P, lip, shade(theme.sand, -0.2));
-        fillPoly(ctx, P, bed, theme.sand);
+        for (const [pts, fill] of bowl) fillPoly(ctx, P, pts, fill, fill, 0.8);
       },
       (x, y) => inPatch(sp, x, y, 1),
     );
   });
+  /** Each pond's drawing, so an oasis can draw its pool again over itself. */
+  const ponds: (() => void)[] = [];
   h.water.forEach((w, i) => {
     const wz = w.z ?? 0;
     const shore = once(h, `shore${i}`, () => patchPts(w, drape(0.05), 40, 1.4));
     const surface = once(h, `water${i}`, () => patchPts(w, wz, 40));
-    onGround(
-      shore,
-      () => {
-        const lava = h.liquid === "lava";
-        fillPoly(ctx, P, shore, lava ? "#241b18" : shade(theme.sand, -0.1));
-        fillPoly(ctx, P, surface, theme.water);
-        if (lava) {
-          // A glowing rim where the crust breaks, pulsing slowly.
-          ctx.save();
-          ctx.strokeStyle = theme.waterHi;
-          ctx.globalAlpha = 0.35 + 0.25 * Math.sin(st.now * 1.7 + i);
-          ctx.lineWidth = Math.max(1, P.view.focal * 0.004);
-          if (tracePoly(ctx, P, surface)) ctx.stroke();
-          ctx.restore();
-        }
+    const draw = () => {
+      const lava = h.liquid === "lava";
+      if (h.liquid === "crevasse") {
+        // A crack in the ice: a snowy lip, blue walls, and dark at the bottom.
+        fillPoly(ctx, P, shore, "#ffffff");
+        fillPoly(ctx, P, surface, theme.waterHi);
+        fillPoly(
+          ctx,
+          P,
+          once(h, `crack${i}`, () => patchPts({ ...w, rx: w.rx * 0.92, ry: w.ry * 0.55 }, wz, 40)),
+          theme.water,
+        );
+        fillPoly(
+          ctx,
+          P,
+          once(h, `deep${i}`, () => patchPts({ ...w, rx: w.rx * 0.8, ry: w.ry * 0.2 }, wz, 40)),
+          shade(theme.water, -0.5),
+        );
+        return;
+      }
+      fillPoly(ctx, P, shore, lava ? "#241b18" : shade(theme.sand, -0.1));
+      fillPoly(ctx, P, surface, theme.water);
+      if (lava) {
+        // A glowing rim where the crust breaks, pulsing slowly.
         ctx.save();
         ctx.strokeStyle = theme.waterHi;
-        ctx.globalAlpha = 0.6;
-        ctx.lineWidth = Math.max(1, P.view.focal * 0.002);
-        const rows = 7;
-        for (let k = 0; k < rows; k++) {
-          const v = ((k + 0.5) / rows - 0.5) * 1.4 * w.ry;
-          const shift = ((st.now * 0.05 + k * 0.37) % 1) - 0.5;
-          const u0 = shift * w.rx * 1.4;
-          const pts: V3[] = [u0, u0 + w.rx * 0.2].map((u) => [
-            w.x + u * Math.cos(w.rot) - v * Math.sin(w.rot),
-            w.y + u * Math.sin(w.rot) + v * Math.cos(w.rot),
-            wz + 0.01,
-          ]);
-          tracePolyline(ctx, P, pts);
-          ctx.stroke();
-        }
+        ctx.globalAlpha = 0.35 + 0.25 * Math.sin(st.now * 1.7 + i);
+        ctx.lineWidth = Math.max(1, P.view.focal * 0.004);
+        if (tracePoly(ctx, P, surface)) ctx.stroke();
         ctx.restore();
-        const isle = w.isle;
-        if (isle) {
-          // The island: a sandy bank, its grass, and the green on it, all
-          // drawn with the water so the water can't cover them.
-          fillPoly(
-            ctx,
-            P,
-            once(h, `isleBank${i}`, () => patchPts(isle, drape(0.03), 40, 1.2)),
-            shade(theme.sand, -0.12),
-          );
-          fillPoly(
-            ctx,
-            P,
-            once(h, `isle${i}`, () => patchPts(isle, drape(0.04), 40)),
-            roughColor(theme),
-          );
-          drawGreen(ctx, P, h, theme);
-        }
-      },
-      (x, y) => inPatch(w, x, y, 2),
-    );
+      }
+      ctx.save();
+      ctx.strokeStyle = theme.waterHi;
+      ctx.globalAlpha = 0.6;
+      ctx.lineWidth = Math.max(1, P.view.focal * 0.002);
+      const rows = 7;
+      for (let k = 0; k < rows; k++) {
+        const v = ((k + 0.5) / rows - 0.5) * 1.4 * w.ry;
+        const shift = ((st.now * 0.05 + k * 0.37) % 1) - 0.5;
+        const u0 = shift * w.rx * 1.4;
+        const pts: V3[] = [u0, u0 + w.rx * 0.2].map((u) => [
+          w.x + u * Math.cos(w.rot) - v * Math.sin(w.rot),
+          w.y + u * Math.sin(w.rot) + v * Math.cos(w.rot),
+          wz + 0.01,
+        ]);
+        tracePolyline(ctx, P, pts);
+        ctx.stroke();
+      }
+      ctx.restore();
+      const isle = w.isle;
+      if (isle) {
+        // The island: a sandy bank, its grass, and the green on it, all
+        // drawn with the water so the water can't cover them.
+        fillPoly(
+          ctx,
+          P,
+          once(h, `isleBank${i}`, () => patchPts(isle, drape(0.03), 40, 1.2)),
+          shade(theme.sand, -0.12),
+        );
+        fillPoly(
+          ctx,
+          P,
+          once(h, `isle${i}`, () => patchPts(isle, drape(0.04), 40)),
+          roughColor(theme),
+        );
+        drawGreen(ctx, P, h, theme);
+      }
+    };
+    ponds.push(draw);
+    onGround(shore, draw, (x, y) => inPatch(w, x, y, 2));
   });
   const g = h.green;
+  // Oases in the dunes: a soft sandy edge, rough, and mown grass in the
+  // middle, with whatever sits on them drawn again on top.
+  h.oases?.forEach((o, i) => {
+    const edge = once(h, `oasisEdge${i}`, () => patchPts(o, drape(0.02), 40, 1.6));
+    const grass = once(h, `oasis${i}`, () => patchPts(o, drape(0.03), 40));
+    const mown = once(h, `oasisMown${i}`, () =>
+      patchPts({ ...o, rx: o.rx * OASIS_MOWN, ry: o.ry * OASIS_MOWN }, drape(0.035), 40),
+    );
+    const onIt = h.water.map((w, k) => (inPatch(o, w.x, w.y, 2) ? k : -1)).filter((k) => k >= 0);
+    const holdsGreen = inPatch(o, g.x, g.y);
+    const holdsTee = inPatch(o, h.tee.x, h.tee.y);
+    onGround(
+      edge,
+      () => {
+        fillPoly(ctx, P, edge, mix(theme.sand, roughColor(theme), 0.35));
+        fillPoly(ctx, P, grass, roughColor(theme));
+        fillPoly(ctx, P, mown, fair);
+        for (const k of onIt) ponds[k]();
+        if (holdsTee) drawTee();
+        if (holdsGreen) drawGreen(ctx, P, h, theme);
+      },
+      (x, y) => inPatch(o, x, y, 1.6),
+    );
+  });
   if (!h.water.some((w) => w.isle))
     onGround(
       once(h, "greenEdge", () => patchPts(g, drape(0.02), 24, FRINGE)),
@@ -314,7 +399,6 @@ export function drawHole(
       (x, y) => inPatch(g, x, y, FRINGE + 0.5),
     );
 
-  grassTufts(ctx, P, h, theme, st.now, items);
   surf(ctx, P, h, st.now, items);
   lavaSmoke(ctx, P, h, st.now, items);
   // Objects, far to near, among the ground.
@@ -325,6 +409,8 @@ export function drawHole(
   for (const t of h.trees) {
     const it = decorItem(ctx, P, t, theme, st.now);
     if (!it) continue;
+    // (Over an oasis it stands on.)
+    if (h.oases) above(it, t.x, t.y);
     // Trees right by the camera fade so they don't block the view.
     if (it.depth < 14) {
       const draw = it.draw;
@@ -338,7 +424,8 @@ export function drawHole(
     }
     items.push(it);
   }
-  stakes(ctx, P, h, items);
+  // (Decks have no boundary: off them is the drop.)
+  if (!h.decks) stakes(ctx, P, h, items);
   // Tee markers: a pair of balls at the front of the tee box.
   for (const dx of [-3.4, 3.4]) {
     const x = h.tee.x + dx;
@@ -426,6 +513,7 @@ const lookOf = (h: GolfHole) =>
     seed: h.seed,
     theme: h.theme,
     weather: h.weather,
+    ahead: Math.atan2(h.pin.y - h.tee.y, h.pin.x - h.tee.x),
     sea: !h.sea
       ? undefined
       : h.sea.side === 0
@@ -617,95 +705,6 @@ function drawGreen(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, the
     once(h, "cup", () => patchPts(pin(0.06, -0.008), pz + 0.017, 20)),
     "#101a12",
   );
-}
-
-/** A steady hash of a grid cell, 0 … 1. */
-const hash2 = (i: number, j: number, k: number) => {
-  const n = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453;
-  return n - Math.floor(n);
-};
-
-/**
- * Tufts of grass close to the camera, so the ground right in front has some
- * texture rather than flat colour. They stay put in the world and sway a
- * little in the wind.
- */
-function grassTufts(
-  ctx: CanvasRenderingContext2D,
-  P: Projector,
-  h: GolfHole,
-  theme: Theme,
-  now: number,
-  items: Item[],
-) {
-  const C = groundColors(theme);
-  const tones = {
-    fairway: [shade(css(C.fairway), -0.11), shade(css(C.fairway), 0.12)],
-    rough: [shade(css(C.rough), -0.2), shade(css(C.rough), 0.1)],
-  };
-  const cell = 0.75;
-  const R = 15;
-  const fx = Math.cos(P.cam.yaw);
-  const fy = Math.sin(P.cam.yaw);
-  const { focal, w, h: vh } = P.view;
-  const sway = 0.15 + Math.min(1, h.wind.speed / 8) * 0.35;
-  const i0 = Math.floor((P.cam.x - R) / cell);
-  const j0 = Math.floor((P.cam.y - R) / cell);
-  for (let i = i0; i <= i0 + (2 * R) / cell; i++) {
-    for (let j = j0; j <= j0 + (2 * R) / cell; j++) {
-      // Only cells in front, inside the view: cheap checks before the ground's.
-      const ax = (i + 0.5) * cell - P.cam.x;
-      const ay = (j + 0.5) * cell - P.cam.y;
-      const ahead = ax * fx + ay * fy;
-      if (ahead < 0.3 || Math.abs(ax * fy - ay * fx) > ahead * 0.75 + 1) continue;
-      // Thicker close by, where each tuft is big enough to see.
-      const per = ahead < 7 ? 3 : 2;
-      for (let k = 0; k < per; k++) {
-        const x = (i + hash2(i, j, k)) * cell;
-        const y = (j + hash2(j, i, k + 7)) * cell;
-        const gz = groundZ(h, x, y);
-        const c = P.toCam([x, y, gz]);
-        const d = c[2];
-        if (d < 0.7 || d > R) continue;
-        const lie = lieNear(h, x, y);
-        if (lie !== "fairway" && lie !== "rough") continue;
-        const b = P.project([x, y, gz]);
-        if (!b || b[0] < -20 || b[0] > w + 20 || b[1] < 0 || b[1] > vh + 20) continue;
-        const r = hash2(i + 3, j - 5, k);
-        const tall = lie === "rough" ? 0.05 + 0.06 * r : 0.028 + 0.02 * r;
-        const hp = (focal * tall) / d;
-        if (hp < 1.2) continue;
-        const color = tones[lie][r > 0.7 ? 1 : 0];
-        const lw = Math.max(0.7, (focal * 0.005) / d);
-        const phase = x * 0.7 + y * 0.4;
-        items.push({
-          depth: d,
-          draw: () => {
-            const lean = Math.sin(now * 1.8 + phase) * sway * hp * 0.35;
-            ctx.strokeStyle = color;
-            ctx.lineWidth = lw;
-            ctx.lineCap = "round";
-            ctx.beginPath();
-            for (const [dx, tip] of [
-              [-0.35, -0.5],
-              [0, 0.1],
-              [0.35, 0.55],
-            ]) {
-              const bx = b[0] + dx * hp * 0.5;
-              ctx.moveTo(bx, b[1]);
-              ctx.quadraticCurveTo(
-                bx + tip * hp * 0.15,
-                b[1] - hp * 0.6,
-                bx + tip * hp * 0.4 + lean,
-                b[1] - hp * (0.85 + 0.25 * Math.abs(tip)),
-              );
-            }
-            ctx.stroke();
-          },
-        });
-      }
-    }
-  }
 }
 
 /** White stakes along the boundary every so often. */
@@ -930,9 +929,18 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
         case "soccer":
           drawSoccerBall(ctx, c[0], c[1], r, o.spin);
           break;
-        case "softball":
-          drawSoftball(ctx, c[0], c[1], r, o.spin);
+        case "softball": {
+          const m = o.orient;
+          // Body → camera space (right, up, forward): the world turn, then the view's.
+          const view = m
+            ? (q: V3) => {
+                const w = apply(m, q);
+                return P.toCam([P.cam.x + w[0], P.cam.y + w[1], P.cam.z + w[2]]);
+              }
+            : undefined;
+          drawSoftball(ctx, c[0], c[1], r, o.spin, view);
           break;
+        }
         case "croquet":
           drawCroquetBall(ctx, c[0], c[1], r, BALL_COLORS.croquet);
           break;
@@ -970,6 +978,8 @@ export interface PlanOpts {
   ball: Vec2 | null;
   trail: Vec2[];
   aim: Vec2 | null;
+  /** The small side map: tighter, smaller marks and no heading. */
+  compact?: boolean;
 }
 
 /** The whole hole from above, tee at the bottom. */
@@ -996,7 +1006,8 @@ export function drawPlan(
   const maxX = Math.max(...pts.map(rx));
   const minY = Math.min(...pts.map(ry));
   const maxY = Math.max(...pts.map(ry));
-  const pad = 14;
+  const small = !!o.compact;
+  const pad = small ? 5 : 14;
   const k = Math.min((w - pad * 2) / (maxX - minX), (hh - pad * 2) / (maxY - minY));
   const ox = w / 2 - ((minX + maxX) / 2) * k;
   const oy = hh / 2 - ((minY + maxY) / 2) * k;
@@ -1033,8 +1044,52 @@ export function drawPlan(
     band(-30, h.length + 50, () => h.corridor + 14, shade(theme.rock, -0.1));
     band(-26, h.length + 46, () => h.corridor + 5, theme.rock);
   }
-  band(-18, h.length + 38, () => h.corridor, roughColor(theme));
-  band(h.fairwayFrom, h.length, (s) => fairwayHalfAt(h, s), fairColor(theme));
+  if (h.decks) {
+    // Islands or roofs over the drop: the sky's blue, or the street.
+    ctx.fillStyle = h.feature === "skyIslands" ? "#bfe3fb" : shade(theme.ground, -0.15);
+    ctx.fillRect(0, 0, w, hh);
+    const decks = new Path2D();
+    for (const d of h.decks) {
+      if (!d.play) continue;
+      const c = Math.cos(d.rot);
+      const sn = Math.sin(d.rot);
+      const n = 24;
+      const ring: Vec2[] = [];
+      for (let k = 0; k <= n; k++) {
+        const u = -d.hl + (2 * d.hl * k) / n;
+        const v = Math.max(0.4, deckHalf(d, u * 0.999));
+        ring.push({ x: d.x + u * c - v * sn, y: d.y + u * sn + v * c });
+      }
+      for (let k = n; k >= 0; k--) {
+        const u = -d.hl + (2 * d.hl * k) / n;
+        const v = -Math.max(0.4, deckHalf(d, u * 0.999));
+        ring.push({ x: d.x + u * c - v * sn, y: d.y + u * sn + v * c });
+      }
+      ring.forEach((p, i) => (i ? decks.lineTo(X(p), Y(p)) : decks.moveTo(X(p), Y(p))));
+      decks.closePath();
+    }
+    ctx.fillStyle = h.feature === "skyIslands" ? shade(theme.rock, 0.1) : shade(theme.rock, -0.2);
+    ctx.save();
+    ctx.translate(0, 2);
+    ctx.fill(decks);
+    ctx.restore();
+    ctx.fillStyle = roughColor(theme);
+    ctx.fill(decks);
+    ctx.save();
+    ctx.clip(decks);
+    band(h.fairwayFrom, h.length, (s) => fairwayHalfAt(h, s), fairColor(theme));
+    ctx.restore();
+  } else if (h.oases) {
+    // Sand right across, grass only on the oases.
+    band(-18, h.length + 38, () => h.corridor, theme.sand);
+    for (const o of h.oases) {
+      ellipse(o, roughColor(theme));
+      ellipse({ ...o, rx: o.rx * OASIS_MOWN, ry: o.ry * OASIS_MOWN }, fairColor(theme));
+    }
+  } else {
+    band(-18, h.length + 38, () => h.corridor, roughColor(theme));
+    band(h.fairwayFrom, h.length, (s) => fairwayHalfAt(h, s), fairColor(theme));
+  }
   for (const side of [1, -1] as const) {
     if (!seaOn(sea, side)) continue;
     // From a line along the shore out to the map's edge on that side (the
@@ -1077,13 +1132,14 @@ export function drawPlan(
     ctx.fill();
   }
   // Tee and the shots so far.
+  const tee = small ? 3 : 4;
   ctx.fillStyle = shade(fairColor(theme), 0.2);
-  ctx.fillRect(X(h.tee) - 4, Y(h.tee) - 4, 8, 8);
+  ctx.fillRect(X(h.tee) - tee, Y(h.tee) - tee, tee * 2, tee * 2);
   const path = [...o.trail, ...(o.ball ? [o.ball] : [])];
   if (path.length > 1) {
     ctx.strokeStyle = "rgba(255,255,255,0.85)";
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = small ? 1.2 : 1.5;
+    ctx.setLineDash(small ? [2, 2] : [3, 3]);
     ctx.beginPath();
     path.forEach((p, i) => (i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p))));
     ctx.stroke();
@@ -1097,31 +1153,33 @@ export function drawPlan(
     ctx.lineTo(X(o.aim), Y(o.aim));
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(X(o.aim), Y(o.aim), 4, 0, Math.PI * 2);
+    ctx.arc(X(o.aim), Y(o.aim), small ? 3 : 4, 0, Math.PI * 2);
     ctx.stroke();
   }
   // The flag.
+  const pole = small ? 9 : 12;
   ctx.strokeStyle = "#fff";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(X(h.pin), Y(h.pin));
-  ctx.lineTo(X(h.pin), Y(h.pin) - 12);
+  ctx.lineTo(X(h.pin), Y(h.pin) - pole);
   ctx.stroke();
   ctx.fillStyle = theme.flag;
   ctx.beginPath();
-  ctx.moveTo(X(h.pin), Y(h.pin) - 12);
-  ctx.lineTo(X(h.pin) + 8, Y(h.pin) - 9);
-  ctx.lineTo(X(h.pin), Y(h.pin) - 6);
+  ctx.moveTo(X(h.pin), Y(h.pin) - pole);
+  ctx.lineTo(X(h.pin) + pole * 0.65, Y(h.pin) - pole * 0.75);
+  ctx.lineTo(X(h.pin), Y(h.pin) - pole * 0.5);
   ctx.fill();
   if (o.ball) {
     ctx.fillStyle = "#fff";
     ctx.strokeStyle = "#111";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(X(o.ball), Y(o.ball), 4, 0, Math.PI * 2);
+    ctx.arc(X(o.ball), Y(o.ball), small ? 3 : 4, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
+  if (small) return;
   // Distance.
   ctx.fillStyle = "rgba(255,255,255,0.95)";
   ctx.font = "700 12px system-ui, sans-serif";

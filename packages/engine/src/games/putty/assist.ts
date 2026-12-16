@@ -67,7 +67,7 @@ export function approachFor(
 ): Approach | null {
   if (!assisted(item)) return null;
   const d = Math.hypot(h.pin.x - from.x, h.pin.y - from.y);
-  if (d > ASSIST_RANGE || d > reach(item, lie) * 1.05) return null;
+  if (d > ASSIST_RANGE || d > reach(item, lie, h) * 1.05) return null;
   const toPin = Math.atan2(h.pin.y - from.y, h.pin.x - from.x);
   const off = Math.atan2(Math.sin(aim - toPin), Math.cos(aim - toPin));
   if (d > 4 && Math.abs(off) > ASSIST_CONE) return null;
@@ -102,7 +102,10 @@ export function powerFor(
   // Bracket it: nothing goes nowhere; grow a guess until it gets there.
   let lo = 0;
   let loD = 0;
-  let hi = Math.min(MAX_POWER, (1.1 * target) / Math.max(1, reach(item, lieAt(h, from.x, from.y))));
+  let hi = Math.min(
+    MAX_POWER,
+    (1.1 * target) / Math.max(1, reach(item, lieAt(h, from.x, from.y), h)),
+  );
   let hiD = along(hi);
   while (hiD < target && hi < MAX_POWER) {
     lo = hi;

@@ -174,10 +174,10 @@ export const GAME_CATALOG: readonly GameInfo[] = [
     howToPlay: [
       "Pick an item from the bag. Each plays once a round, so save the right one for the right shot.",
       "Every item has its own gesture: a hint above the bag shows how. Drag at the top of the view to turn your aim.",
-      "Wind, slopes, sand, trees and water all matter. Open the map to see the whole hole.",
-      "Water (or lava) and out of bounds cost a stroke, and you play again from where you were.",
+      "Wind, slopes, sand, trees and water all matter. The map at the side shows the whole hole: tap it to see it bigger.",
+      "Water and out of bounds cost a stroke, and you play again from where you were.",
       "Hole out in as few strokes as you can. A round stops at par + 4 or when the bag is empty.",
-      "Monday is gentle; the weekend is long. Rare holes turn up at weekends now and then.",
+      "Monday is gentle; the weekend is long.",
     ],
     accent: "lime",
     minutes: "3–5 min",

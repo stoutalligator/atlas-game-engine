@@ -32,9 +32,9 @@ export function estimate(h: GolfHole, at: Vec2, bag: ItemId[], lie?: Lie): numbe
   const d = Math.hypot(h.pin.x - at.x, h.pin.y - at.y);
   if (d <= HOLE_RADIUS) return 0;
   const l = lie ?? lieAt(h, at.x, at.y);
-  const ranges = bag.map((it, k) => reach(it, k === 0 ? l : "fairway")).sort((a, b) => b - a);
+  const ranges = bag.map((it, k) => reach(it, k === 0 ? l : "fairway", h)).sort((a, b) => b - a);
   // The first shot is from here; later ones from somewhere decent.
-  const first = bag.map((it) => reach(it, l)).sort((a, b) => b - a);
+  const first = bag.map((it) => reach(it, l, h)).sort((a, b) => b - a);
   let left = d - HOLE_RADIUS;
   let k = 0;
   const pool = [first[0], ...ranges.slice(1)];
@@ -75,7 +75,7 @@ export function bestShot(h: GolfHole, from: Vec2, bag: ItemId[], dt = 1 / 60): P
     if (seen.has(item)) continue;
     seen.add(item);
     const rest = bag.filter((_, k) => k !== bag.indexOf(item));
-    const r = reach(item, lie);
+    const r = reach(item, lie, h);
     // A softball is always hit hard: its distance comes from the launch.
     const powers = item === "softball" ? [0.92, 1] : [0.35, 0.55, 0.75, 0.9, 1];
     // A power that should finish at the pin.

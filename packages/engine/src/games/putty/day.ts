@@ -81,8 +81,8 @@ export function parFor(date: string): number {
 
 const featureWeeks = new Map<string, HoleFeature[]>();
 
-/** Share of weeks with a rare hole (a volcano…) on one of their weekend days, never two running. */
-const RARE_WEEKS = 0.2;
+/** Share of weeks with a rare hole (a volcano, the Moon…) on one of their weekend days, never two running. */
+const RARE_WEEKS = 0.25;
 
 /**
  * One week's features, Monday first: each fits its day's par, none twice in a
