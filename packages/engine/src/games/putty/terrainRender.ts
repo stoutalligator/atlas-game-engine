@@ -7,6 +7,7 @@
 import {
   BLUFF,
   type GolfHole,
+  PAST_PIN,
   fairwayHalfAt,
   groundZ,
   pastShore,
@@ -172,6 +173,10 @@ function buildMesh(h: GolfHole): Mesh {
       const wetSide = seaOn(sea, side);
       const isSea = wetSide && j >= SHORE_COL;
       const bluff = wetSide && j === SHORE_COL - 1;
+      // Past the boundary: off the sides, or on a walled hole (a canyon, a crater) past either
+      // end too, where the end walls rise behind the tee and the green.
+      const beyond =
+        inner >= h.corridor - 0.01 || (!!h.terrain.wall && (s < -18 || s > h.length + PAST_PIN));
       const fairway =
         !bluff &&
         outer <= Math.min(fw, h.corridor - 4) + 0.01 &&
@@ -198,11 +203,11 @@ function buildMesh(h: GolfHole): Mesh {
       const steep = nz / len < 0.72;
       const zone: keyof typeof C = isSea
         ? "sea"
-        : steep && (bluff || inner >= h.corridor - 0.01)
+        : steep && (bluff || beyond)
           ? "rock"
           : bluff
             ? "beach"
-            : inner >= h.corridor - 0.01
+            : beyond
               ? "out"
               : fairway
                 ? "fairway"

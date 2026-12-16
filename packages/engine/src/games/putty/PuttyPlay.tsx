@@ -262,6 +262,8 @@ const ROLL_SPIN: Record<ItemId, number> = {
 /** Presses above this fraction of the view's height turn the aim instead of playing. */
 const PAN_ZONE = 0.34;
 const PLAY_RATE = 1.35;
+/** How long after a swing a click anywhere on the page is ignored. */
+const QUIET_MS = 500;
 
 export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title }: PuttyPlayProps) {
   const fresh = save.strokes === 0 && !save.done;
@@ -289,6 +291,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const mapRef = useRef<HTMLCanvasElement>(null);
+  const miniRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const audio = useMemo(() => new PuttyAudio(), []);
   const size = useRef({ w: 360, h: 640, dpr: 1 });
@@ -1202,28 +1205,28 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     return () => cancelAnimationFrame(raf);
   }, [hole, settle]);
 
-  // Map, live while open.
+  // The side map (always up, like a golf game's course strip) and the full
+  // map when it is open. Each is drawn again only when something on it moved.
+  const sideMap = phase !== "intro";
   useEffect(() => {
-    if (!showMap) return;
+    if (!sideMap && !showMap) return;
     let raf = 0;
-    let drawn = "";
-    const draw = () => {
-      raf = requestAnimationFrame(draw);
-      const cv = mapRef.current;
+    const drawn = new Map<HTMLCanvasElement, string>();
+    const paint = (cv: HTMLCanvasElement | null, compact: boolean) => {
       const ctx = cv?.getContext("2d");
       if (!cv || !ctx) return;
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = cv.clientWidth;
       const h = cv.clientHeight;
+      if (!w || !h) return;
       const S = saveRef.current;
       const L = live.current;
       const a = L.yawTarget + L.yawNudge;
       const it = itemRef.current;
-      // Only drawn again when something on it has moved.
       const at = L.pose ?? S.spot;
       const key = `${w}x${h} ${a.toFixed(3)} ${it} ${at.x.toFixed(1)},${at.y.toFixed(1)} ${S.log.length}`;
-      if (key === drawn) return;
-      drawn = key;
+      if (drawn.get(cv) === key) return;
+      drawn.set(cv, key);
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
         cv.width = Math.round(w * dpr);
         cv.height = Math.round(h * dpr);
@@ -1236,13 +1239,41 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         trail: S.log.map((l) => l.from),
         aim:
           it && !L.shot ? { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d } : null,
+        compact,
       });
+    };
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      paint(miniRef.current, true);
+      paint(mapRef.current, false);
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [showMap, hole]);
+  }, [sideMap, showMap, hole]);
 
   // ── input ───────────────────────────────────────────────────────────────
+
+  // A swing often ends past the canvas (a drag up through the ball lets go
+  // over the bar above it). The pointer is captured so the swing still ends
+  // here, and for a moment after it any click, wherever it lands on the page,
+  // is dropped so the release cannot press a button or follow a link.
+  const quietUntil = useRef(0);
+  const hush = () => {
+    quietUntil.current = performance.now() + QUIET_MS;
+  };
+  useEffect(() => {
+    const swallow = (e: MouseEvent) => {
+      if (performance.now() >= quietUntil.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("click", swallow, true);
+    window.addEventListener("auxclick", swallow, true);
+    return () => {
+      window.removeEventListener("click", swallow, true);
+      window.removeEventListener("auxclick", swallow, true);
+    };
+  }, []);
 
   const local = (e: RPointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -1251,6 +1282,8 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
 
   const onDown = (e: RPointerEvent<HTMLCanvasElement>) => {
     audio.unlock();
+    // No text selection or focus change while dragging over the page.
+    e.preventDefault();
     const L = live.current;
     if (phase === "intro") {
       L.start = performance.now() / 1000 - introTime(hole) - 1;
@@ -1276,6 +1309,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     const now = p.t / 1000;
     const ctl = SPECS[item].control;
     if (ctl === "toss") {
+      e.currentTarget.setPointerCapture(e.pointerId);
       if (c.stage === "idle") {
         c.stage = "up";
         c.t0 = now;
@@ -1296,6 +1330,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           window.setTimeout(() => setBanner(null), 1100);
           return;
         }
+        hush();
         shoot(item, res);
       }
       return;
@@ -1328,6 +1363,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
   const onUp = (e: RPointerEvent<HTMLCanvasElement>) => {
     const L = live.current;
     const c = L.ctl;
+    if (c.stage !== "idle") hush();
     if (c.stage === "pan") {
       L.ctl = idleCtl();
       return;
@@ -1397,6 +1433,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
   };
 
   const cancel = () => {
+    if (live.current.ctl.stage !== "idle") hush();
     live.current.ctl = idleCtl();
     setEngaged(false);
   };
@@ -1618,6 +1655,16 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
             </div>
             {toast.cheer && <em>{toast.cheer}</em>}
           </div>
+        )}
+        {sideMap && !showMap && (
+          <button
+            type="button"
+            className="pt-minimap"
+            onClick={() => setShowMap(true)}
+            aria-label="Open the hole map"
+          >
+            <canvas ref={miniRef} />
+          </button>
         )}
         {showMap && (
           <button

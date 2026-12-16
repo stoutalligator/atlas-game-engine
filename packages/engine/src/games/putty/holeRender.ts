@@ -14,7 +14,6 @@ import {
   groundAt,
   groundZ,
   inPatch,
-  lieNear,
   pointAlong,
   seaOn,
   shoreAt,
@@ -317,7 +316,6 @@ export function drawHole(
       (x, y) => inPatch(g, x, y, FRINGE + 0.5),
     );
 
-  grassTufts(ctx, P, h, theme, st.now, items);
   surf(ctx, P, h, st.now, items);
   lavaSmoke(ctx, P, h, st.now, items);
   // Objects, far to near, among the ground.
@@ -622,95 +620,6 @@ function drawGreen(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, the
   );
 }
 
-/** A steady hash of a grid cell, 0 … 1. */
-const hash2 = (i: number, j: number, k: number) => {
-  const n = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453;
-  return n - Math.floor(n);
-};
-
-/**
- * Tufts of grass close to the camera, so the ground right in front has some
- * texture rather than flat colour. They stay put in the world and sway a
- * little in the wind.
- */
-function grassTufts(
-  ctx: CanvasRenderingContext2D,
-  P: Projector,
-  h: GolfHole,
-  theme: Theme,
-  now: number,
-  items: Item[],
-) {
-  const C = groundColors(theme);
-  const tones = {
-    fairway: [shade(css(C.fairway), -0.11), shade(css(C.fairway), 0.12)],
-    rough: [shade(css(C.rough), -0.2), shade(css(C.rough), 0.1)],
-  };
-  const cell = 0.75;
-  const R = 15;
-  const fx = Math.cos(P.cam.yaw);
-  const fy = Math.sin(P.cam.yaw);
-  const { focal, w, h: vh } = P.view;
-  const sway = 0.15 + Math.min(1, h.wind.speed / 8) * 0.35;
-  const i0 = Math.floor((P.cam.x - R) / cell);
-  const j0 = Math.floor((P.cam.y - R) / cell);
-  for (let i = i0; i <= i0 + (2 * R) / cell; i++) {
-    for (let j = j0; j <= j0 + (2 * R) / cell; j++) {
-      // Only cells in front, inside the view: cheap checks before the ground's.
-      const ax = (i + 0.5) * cell - P.cam.x;
-      const ay = (j + 0.5) * cell - P.cam.y;
-      const ahead = ax * fx + ay * fy;
-      if (ahead < 0.3 || Math.abs(ax * fy - ay * fx) > ahead * 0.75 + 1) continue;
-      // Thicker close by, where each tuft is big enough to see.
-      const per = ahead < 7 ? 3 : 2;
-      for (let k = 0; k < per; k++) {
-        const x = (i + hash2(i, j, k)) * cell;
-        const y = (j + hash2(j, i, k + 7)) * cell;
-        const gz = groundZ(h, x, y);
-        const c = P.toCam([x, y, gz]);
-        const d = c[2];
-        if (d < 0.7 || d > R) continue;
-        const lie = lieNear(h, x, y);
-        if (lie !== "fairway" && lie !== "rough") continue;
-        const b = P.project([x, y, gz]);
-        if (!b || b[0] < -20 || b[0] > w + 20 || b[1] < 0 || b[1] > vh + 20) continue;
-        const r = hash2(i + 3, j - 5, k);
-        const tall = lie === "rough" ? 0.05 + 0.06 * r : 0.028 + 0.02 * r;
-        const hp = (focal * tall) / d;
-        if (hp < 1.2) continue;
-        const color = tones[lie][r > 0.7 ? 1 : 0];
-        const lw = Math.max(0.7, (focal * 0.005) / d);
-        const phase = x * 0.7 + y * 0.4;
-        items.push({
-          depth: d,
-          draw: () => {
-            const lean = Math.sin(now * 1.8 + phase) * sway * hp * 0.35;
-            ctx.strokeStyle = color;
-            ctx.lineWidth = lw;
-            ctx.lineCap = "round";
-            ctx.beginPath();
-            for (const [dx, tip] of [
-              [-0.35, -0.5],
-              [0, 0.1],
-              [0.35, 0.55],
-            ]) {
-              const bx = b[0] + dx * hp * 0.5;
-              ctx.moveTo(bx, b[1]);
-              ctx.quadraticCurveTo(
-                bx + tip * hp * 0.15,
-                b[1] - hp * 0.6,
-                bx + tip * hp * 0.4 + lean,
-                b[1] - hp * (0.85 + 0.25 * Math.abs(tip)),
-              );
-            }
-            ctx.stroke();
-          },
-        });
-      }
-    }
-  }
-}
-
 /** White stakes along the boundary every so often. */
 function stakes(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, items: Item[]) {
   for (let s = 0; s < h.length + 30; s += 30) {
@@ -982,6 +891,8 @@ export interface PlanOpts {
   ball: Vec2 | null;
   trail: Vec2[];
   aim: Vec2 | null;
+  /** The small side map: tighter, smaller marks and no heading. */
+  compact?: boolean;
 }
 
 /** The whole hole from above, tee at the bottom. */
@@ -1008,7 +919,8 @@ export function drawPlan(
   const maxX = Math.max(...pts.map(rx));
   const minY = Math.min(...pts.map(ry));
   const maxY = Math.max(...pts.map(ry));
-  const pad = 14;
+  const small = !!o.compact;
+  const pad = small ? 5 : 14;
   const k = Math.min((w - pad * 2) / (maxX - minX), (hh - pad * 2) / (maxY - minY));
   const ox = w / 2 - ((minX + maxX) / 2) * k;
   const oy = hh / 2 - ((minY + maxY) / 2) * k;
@@ -1089,13 +1001,14 @@ export function drawPlan(
     ctx.fill();
   }
   // Tee and the shots so far.
+  const tee = small ? 3 : 4;
   ctx.fillStyle = shade(fairColor(theme), 0.2);
-  ctx.fillRect(X(h.tee) - 4, Y(h.tee) - 4, 8, 8);
+  ctx.fillRect(X(h.tee) - tee, Y(h.tee) - tee, tee * 2, tee * 2);
   const path = [...o.trail, ...(o.ball ? [o.ball] : [])];
   if (path.length > 1) {
     ctx.strokeStyle = "rgba(255,255,255,0.85)";
-    ctx.lineWidth = 1.5;
-    ctx.setLineDash([3, 3]);
+    ctx.lineWidth = small ? 1.2 : 1.5;
+    ctx.setLineDash(small ? [2, 2] : [3, 3]);
     ctx.beginPath();
     path.forEach((p, i) => (i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p))));
     ctx.stroke();
@@ -1109,31 +1022,33 @@ export function drawPlan(
     ctx.lineTo(X(o.aim), Y(o.aim));
     ctx.stroke();
     ctx.beginPath();
-    ctx.arc(X(o.aim), Y(o.aim), 4, 0, Math.PI * 2);
+    ctx.arc(X(o.aim), Y(o.aim), small ? 3 : 4, 0, Math.PI * 2);
     ctx.stroke();
   }
   // The flag.
+  const pole = small ? 9 : 12;
   ctx.strokeStyle = "#fff";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(X(h.pin), Y(h.pin));
-  ctx.lineTo(X(h.pin), Y(h.pin) - 12);
+  ctx.lineTo(X(h.pin), Y(h.pin) - pole);
   ctx.stroke();
   ctx.fillStyle = theme.flag;
   ctx.beginPath();
-  ctx.moveTo(X(h.pin), Y(h.pin) - 12);
-  ctx.lineTo(X(h.pin) + 8, Y(h.pin) - 9);
-  ctx.lineTo(X(h.pin), Y(h.pin) - 6);
+  ctx.moveTo(X(h.pin), Y(h.pin) - pole);
+  ctx.lineTo(X(h.pin) + pole * 0.65, Y(h.pin) - pole * 0.75);
+  ctx.lineTo(X(h.pin), Y(h.pin) - pole * 0.5);
   ctx.fill();
   if (o.ball) {
     ctx.fillStyle = "#fff";
     ctx.strokeStyle = "#111";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.arc(X(o.ball), Y(o.ball), 4, 0, Math.PI * 2);
+    ctx.arc(X(o.ball), Y(o.ball), small ? 3 : 4, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
   }
+  if (small) return;
   // Distance.
   ctx.fillStyle = "rgba(255,255,255,0.95)";
   ctx.font = "700 12px system-ui, sans-serif";

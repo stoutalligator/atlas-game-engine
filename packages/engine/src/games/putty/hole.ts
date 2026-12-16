@@ -236,7 +236,7 @@ export const CUP_RADIUS = 0.054;
 /** Width of the fringe round the green. */
 export const FRINGE = 1.8;
 /** How far past the pin the hole stays in bounds. */
-const PAST_PIN = 38;
+export const PAST_PIN = 38;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
