@@ -721,15 +721,17 @@ export function simulate(
     }
     v.x -= gx * ROLL_G * G * rollDt;
     v.y -= gy * ROLL_G * G * rollDt;
+    const x0 = p.x;
+    const y0 = p.y;
     p.x += v.x * rollDt;
     p.y += v.y * rollDt;
     p.z = gz;
     if (Math.hypot(v.x, v.y) > 0.05) heading = Math.atan2(v.y, v.x);
     pose.spin += Math.hypot(v.x, v.y) * rollDt;
     push();
-    // Over the cup slowly enough: in it goes.
-    const dc = Math.hypot(p.x - h.pin.x, p.y - h.pin.y);
-    if (dc < CUP_RADIUS && Math.hypot(v.x, v.y) < 1.6) {
+    // Rolling over the cup: in it goes if it's slow enough, more so the
+    // nearer the middle it runs (it clips the edge and skims on otherwise).
+    if (dropsIn(h, x0, y0, p, Math.hypot(v.x, v.y), S.radius)) {
       ev("cup", Math.hypot(v.x, v.y));
       p.x = h.pin.x;
       p.y = h.pin.y;
@@ -778,6 +780,35 @@ export function simulate(
     }
   }
   return done(outcomeAt(h, p), { x: p.x, y: p.y });
+}
+
+/** Fastest a ball still drops in when it runs over the middle of the cup. */
+export const CUP_SPEED = 3.2;
+/** A little give round the cup: what looks like over it on screen counts. */
+const CUP_GIVE = 0.04;
+/**
+ * Whether a ball rolling from (x0, y0) to p this step drops into the cup:
+ * its edge has to reach the cup, and the further off the middle it runs the
+ * slower it must be going.
+ */
+export function dropsIn(
+  h: GolfHole,
+  x0: number,
+  y0: number,
+  p: Vec2,
+  speed: number,
+  radius: number,
+): boolean {
+  // Nearest the pin anywhere along the step, so a quick ball can't skip it.
+  const dx = p.x - x0;
+  const dy = p.y - y0;
+  const len2 = dx * dx + dy * dy;
+  const u =
+    len2 > 0 ? Math.max(0, Math.min(1, ((h.pin.x - x0) * dx + (h.pin.y - y0) * dy) / len2)) : 1;
+  const off = Math.hypot(x0 + dx * u - h.pin.x, y0 + dy * u - h.pin.y);
+  const reach = CUP_RADIUS + Math.min(radius, 0.06) + CUP_GIVE;
+  if (off >= reach) return false;
+  return speed < CUP_SPEED * Math.sqrt(1 - (off / reach) ** 2);
 }
 
 function outcomeAt(h: GolfHole, p: Vec2): Outcome {

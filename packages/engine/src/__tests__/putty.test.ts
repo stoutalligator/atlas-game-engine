@@ -36,6 +36,7 @@ import {
 } from "../games/putty/day.js";
 import {
   BLUFF,
+  CUP_RADIUS,
   FEATURES,
   FRINGE,
   type GolfHole,
@@ -57,6 +58,7 @@ import {
   DECEL,
   ITEMS,
   type ItemId,
+  dropsIn,
   reach,
   simulate,
   sticks,
@@ -931,5 +933,47 @@ describe("Putty bot", () => {
     expect(r.strokes).toBeGreaterThanOrEqual(1);
     expect(r.strokes).toBeLessThanOrEqual(h.par + 2);
     expect(new Set(r.items).size).toBe(r.items.length);
+  });
+});
+
+describe("Putty cup", () => {
+  /** A flat green round the pin, nothing in the way. */
+  const green = (pin: { x: number; y: number }) => {
+    const h = field();
+    h.pin = pin;
+    h.green = { ...h.green, x: 0, y: 60, rx: 22, ry: 22, grade: 0, tier: null, bumps: [] };
+    return h;
+  };
+  /** Where a mallet shot from 8 m short of (0, 60) would stop with no cup in the way. */
+  const runOut = (power: number) =>
+    simulate(green({ x: 40, y: 400 }), { x: 0, y: 52 }, "croquet", swing(UP, power), {
+      record: false,
+    }).stop.y;
+
+  it("drops a ball that rolls over the cup, even too quick to stop in the ring", () => {
+    // A putt that would run well past the ring if the cup weren't there.
+    const power = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6].find((p) => runOut(p) > 62.5);
+    expect(power).toBeDefined();
+    const r = simulate(green({ x: 0, y: 60 }), { x: 0, y: 52 }, "croquet", swing(UP, power ?? 0));
+    expect(r.outcome).toBe("holed");
+    expect(r.events.some((e) => e.kind === "cup")).toBe(true);
+  });
+
+  it("lets a ball wide of the cup, or racing over it, run on", () => {
+    const power = [0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6].find((p) => runOut(p) > 62.5) ?? 0;
+    const wide = simulate(green({ x: 0.4, y: 60 }), { x: 0, y: 52 }, "croquet", swing(UP, power));
+    expect(wide.outcome).toBe("rest");
+    const hard = simulate(green({ x: 0, y: 60 }), { x: 0, y: 52 }, "croquet", swing(UP, 1));
+    expect(runOut(1)).toBeGreaterThan(64);
+    expect(hard.outcome).toBe("rest");
+  });
+
+  it("catches the edge only when slow", () => {
+    const h = green({ x: 0, y: 60 });
+    const edge = CUP_RADIUS + 0.06;
+    expect(dropsIn(h, edge, 59, { x: edge, y: 61 }, 1, 0.045)).toBe(true);
+    expect(dropsIn(h, edge, 59, { x: edge, y: 61 }, 3, 0.045)).toBe(false);
+    expect(dropsIn(h, 0, 59, { x: 0, y: 61 }, 3, 0.045)).toBe(true);
+    expect(dropsIn(h, 0.3, 59, { x: 0.3, y: 61 }, 0.5, 0.045)).toBe(false);
   });
 });
