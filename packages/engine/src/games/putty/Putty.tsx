@@ -138,10 +138,7 @@ function PuttyGame({
       ],
       score: { moves: strokes, par: hole.par },
       proof,
-      shareText: withShareLink(
-        "putty",
-        shareText(plan.number, hole.par, round, hole.liquid === "lava"),
-      ),
+      shareText: withShareLink("putty", shareText(plan.number, hole.par, round, hole.liquid)),
     };
   }, [round, date, hole, variant]);
   // The day's history entry also keeps strokes and par, for Putty's averages.

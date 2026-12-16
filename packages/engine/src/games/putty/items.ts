@@ -12,6 +12,7 @@ import {
   HOLE_RADIUS,
   type Lie,
   type Vec2,
+  deckAt,
   groundAt,
   groundZ,
   lieAt,
@@ -263,6 +264,20 @@ const SPRING: Record<Lie, number> = {
   water: 0,
   oob: 0.5,
 };
+/** How much further things run on an icy fairway (a glacier's). */
+export const ICE_RUN = 1.5;
+/** The lies that are ice on a glacier. */
+const ICY: ReadonlySet<Lie> = new Set(["fairway", "tee"]);
+
+/** How fast something rolling on a lie slows down on this hole (gravity and ice change it). */
+export function decelOn(h: Pick<GolfHole, "gravity" | "ice"> | undefined, lie: Lie): number {
+  const g = h?.gravity ?? 1;
+  return (DECEL[lie] * g) / (h?.ice && ICY.has(lie) ? ICE_RUN : 1);
+}
+
+/** How much further everything flies on this hole than on Earth (twice as far on the Moon). */
+export const flightScale = (h: Pick<GolfHole, "gravity"> | undefined) => 1 / (h?.gravity ?? 1);
+
 /** Croquet: full power rolls this far on the green (10 m on fairway, 3 m in the rough). */
 export const CROQUET_GREEN = 25;
 const CROQUET_SPEED = Math.sqrt(2 * DECEL.green * CROQUET_GREEN);
@@ -358,24 +373,34 @@ export function carryFor(
   item: ItemId,
   lie: Lie,
   s: Pick<Swing, "power" | "loft" | "spiral">,
+  h?: Pick<GolfHole, "gravity">,
 ): number {
   const S = SPECS[item];
   const p = Math.max(0, s.power);
-  let c = S.carry * p * (S.lie[lie] ?? 1);
+  let c = S.carry * p * (S.lie[lie] ?? 1) * flightScale(h);
   if (item === "softball") c *= 1 - 2.6 * (s.loft - 0.5) ** 2;
   if (item === "soccer") c = lerp(6 * p, c, s.loft);
   if (item === "football") c *= 0.72 + 0.28 * s.spiral;
   return c;
 }
 
-/** Roughly how far an item goes in total on a fairway at full power (for the bag and bots). */
-export function reach(item: ItemId, lie: Lie = "fairway"): number {
+/**
+ * Roughly how far an item goes in total on a fairway at full power (for the
+ * bag and bots), on this hole if it's given (the Moon's gravity, a glacier's ice).
+ */
+export function reach(
+  item: ItemId,
+  lie: Lie = "fairway",
+  h?: Pick<GolfHole, "gravity" | "ice">,
+): number {
+  const run = decelOn(h, "fairway");
   if (item === "croquet")
-    return (CROQUET_SPEED ** 2 / (2 * DECEL[lie === "green" ? "green" : lie])) | 0;
+    return (CROQUET_SPEED ** 2 / (2 * decelOn(h, lie === "green" ? "green" : lie))) | 0;
   const S = SPECS[item];
-  const roll = (S.roll * (LANDING[lie] ?? 1)) ** 2 / (2 * DECEL.fairway);
-  if (item === "soccer") return Math.round(6 + 13.6 ** 2 / (2 * DECEL.fairway));
-  return Math.round(S.carry * (S.lie[lie] ?? 1) + roll);
+  const roll = (S.roll * (LANDING[lie] ?? 1)) ** 2 / (2 * run);
+  const air = flightScale(h);
+  if (item === "soccer") return Math.round(6 * air + 13.6 ** 2 / (2 * run));
+  return Math.round(S.carry * (S.lie[lie] ?? 1) * air + roll);
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -422,6 +447,8 @@ export function simulate(
     ),
   );
   const power = Math.max(0, Math.min(MAX_POWER, sw.power));
+  /** Gravity as a share of Earth's. */
+  const G = h.gravity ?? 1;
   const done = (outcome: Outcome, stop: Vec2): ShotResult => {
     push(true);
     const lie = outcome === "water" || outcome === "oob" ? startLie : lieAt(h, stop.x, stop.y);
@@ -441,7 +468,7 @@ export function simulate(
   // ── air ──
   let rollSpeed = 0;
   if (item !== "croquet") {
-    const carry = carryFor(item, startLie, { ...sw, power });
+    const carry = carryFor(item, startLie, { ...sw, power }, h);
     const loftH =
       item === "softball"
         ? lerp(0.25, 1.7, sw.loft)
@@ -455,8 +482,10 @@ export function simulate(
           ? lerp(0.35, 1, sw.loft)
           : 1;
     const frac = Math.max(0.02, power);
-    const T = Math.max(0.25, S.time * Math.sqrt(frac) * loftT);
-    const H = Math.max(0.15, S.apex * frac * loftH);
+    // Lower gravity: the same throw goes higher and hangs longer, as far again.
+    const air = flightScale(h);
+    const T = Math.max(0.25, S.time * Math.sqrt(frac) * loftT) * air;
+    const H = Math.max(0.15, S.apex * frac * loftH) * air;
     const gEff = (8 * H) / (T * T);
     // Sideways pull for a curve, and the wind's push.
     const bendM = S.bend * carry * Math.max(-1, Math.min(1, sw.curve));
@@ -492,9 +521,12 @@ export function simulate(
     let g = gEff;
     let knocked = false;
     let airTime = 0;
+    // Below this it has fallen past the decks: no need to watch it all the way down.
+    const gone = h.decks ? Math.min(...h.decks.map((d) => d.z)) - 14 : Number.NEGATIVE_INFINITY;
     for (;;) {
       t += dt;
       airTime += dt;
+      const was = { x: p.x, y: p.y, z: p.z };
       if (!knocked) {
         v.x += ax * dt;
         v.y += ay * dt;
@@ -557,15 +589,29 @@ export function simulate(
           v.z = Math.min(v.z, 0) * 0.3;
         }
         knocked = true;
-        g = 9.81;
+        g = 9.81 * G;
       }
       push();
       const gz = groundZ(h, p.x, p.y);
       if (p.z <= gz) {
+        if (h.decks && gz - was.z > 0.4) {
+          // The side of an island or a building: it bounces off and drops.
+          p.x = was.x;
+          p.y = was.y;
+          p.z = was.z;
+          v.x *= -0.3;
+          v.y *= -0.3;
+          v.z = Math.min(v.z, 0);
+          if (!knocked) ev("trunk", Math.hypot(v.x, v.y));
+          knocked = true;
+          g = 9.81 * G;
+          if (airTime > 20) break;
+          continue;
+        }
         p.z = gz;
         break;
       }
-      if (airTime > 20) break;
+      if (p.z < gone || airTime > 20) break;
     }
     const landLie = lieAt(h, p.x, p.y);
     const landSpeed = Math.hypot(v.x, v.y);
@@ -606,7 +652,7 @@ export function simulate(
       const hy = Math.sin(heading) * rollSpeed;
       do {
         t += dt;
-        vzz -= 9.81 * dt;
+        vzz -= 9.81 * G * dt;
         z += vzz * dt;
         p.x += hx * dt;
         p.y += hy * dt;
@@ -655,8 +701,8 @@ export function simulate(
     const [gz, gx, gy] = groundAt(h, p.x, p.y);
     const lie = lieAt(h, p.x, p.y);
     const sp = Math.hypot(v.x, v.y);
-    const slope = Math.hypot(gx, gy) * ROLL_G;
-    const dec = DECEL[lie];
+    const slope = Math.hypot(gx, gy) * ROLL_G * G;
+    const dec = decelOn(h, lie);
     if (sp < 0.04 && slope < dec) break;
     crawl = sp < 0.35 ? crawl + rollDt : 0;
     if (crawl > 1.5) break;
@@ -673,8 +719,8 @@ export function simulate(
         spinA *= 1 - 0.6 * rollDt;
       }
     }
-    v.x -= gx * ROLL_G * rollDt;
-    v.y -= gy * ROLL_G * rollDt;
+    v.x -= gx * ROLL_G * G * rollDt;
+    v.y -= gy * ROLL_G * G * rollDt;
     p.x += v.x * rollDt;
     p.y += v.y * rollDt;
     p.z = gz;
@@ -705,6 +751,25 @@ export function simulate(
     }
     if (lie === "water") {
       ev("splash", sp);
+      if (h.decks) {
+        // Over the edge: it tips off and drops out of sight.
+        const z0 = p.z;
+        let vz = 0;
+        for (let k = 0; k < 50; k++) {
+          t += 1 / 60;
+          vz -= 9.81 / 60;
+          // It drifts on as it drops, but not in under the next deck.
+          const nx = p.x + (v.x / 60) * 0.9;
+          const ny = p.y + (v.y / 60) * 0.9;
+          const under = deckAt(h, nx, ny);
+          if (!under || p.z > under.z) {
+            p.x = nx;
+            p.y = ny;
+          }
+          p.z = z0 + vz * (k / 60);
+          push(true);
+        }
+      }
       return done("water", { x: p.x, y: p.y });
     }
     if (lie === "oob" && sp < 0.1) {

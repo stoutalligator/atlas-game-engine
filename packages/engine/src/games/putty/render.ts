@@ -179,6 +179,8 @@ export interface Look {
   weather: WeatherId;
   /** Which way the open sea lies (world radians), if there is one, or "all" round: water to the horizon there. */
   sea?: number | "all";
+  /** Which way the hole runs from the tee (world radians): the Earth hangs over it on the Moon. */
+  ahead?: number;
 }
 
 interface Scenery {
@@ -186,6 +188,8 @@ interface Scenery {
   hills: number[][];
   clouds: { az: number; el: number; s: number }[];
   drops: { x: number; y: number; l: number; s: number }[];
+  /** Fixed in the sky (for a night with no air: the Moon's). */
+  stars: { az: number; el: number; s: number }[];
 }
 let scenery: Scenery | null = null;
 
@@ -211,7 +215,12 @@ function sceneryFor(seed: number): Scenery {
     l: 0.6 + rnd() * 0.8,
     s: 0.8 + rnd() * 0.6,
   }));
-  scenery = { seed, hills, clouds, drops };
+  const stars = Array.from({ length: 160 }, () => ({
+    az: rnd() * Math.PI * 2,
+    el: 0.01 + rnd() ** 0.8 * 0.6,
+    s: 0.4 + rnd() * 1.1,
+  }));
+  scenery = { seed, hills, clouds, drops, stars };
   return scenery;
 }
 
@@ -222,9 +231,15 @@ export function drawBackdrop(ctx: CanvasRenderingContext2D, P: Projector, look: 
   const weather = WEATHER[look.weather];
   const { w, h } = P.view;
   const horizon = P.view.cy - P.view.focal * Math.tan(P.cam.pitch);
-  drawSky(ctx, P, weather, S, horizon);
+  drawSky(ctx, P, weather, S, horizon, look.ahead);
+  if (theme.horizon === "clouds") {
+    // Islands in the sky: a sea of cloud below, to the horizon.
+    drawCloudSea(ctx, P, weather, S, horizon);
+    return;
+  }
   const land = landToward(P, look.sea);
-  drawHills(ctx, P, theme, S, horizon, land);
+  if (theme.horizon === "skyline") drawSkyline(ctx, P, theme, S, horizon);
+  else drawHills(ctx, P, theme, S, horizon, land);
   // Ground below the horizon, hazier towards it.
   const g = ctx.createLinearGradient(0, horizon, 0, h);
   g.addColorStop(0, mix(theme.groundFar, weather.skyBottom, 0.35));
@@ -287,6 +302,7 @@ function drawSky(
   weather: Weather,
   C: Scenery,
   horizon: number,
+  holeAz = 0,
 ) {
   const { w } = P.view;
   const g = ctx.createLinearGradient(0, 0, 0, Math.max(1, horizon));
@@ -299,6 +315,25 @@ function drawSky(
     d = Math.atan2(Math.sin(d), Math.cos(d));
     return P.view.cx - P.view.focal * Math.tan(d);
   };
+  const ahead = (az: number) => {
+    const d = az - P.cam.yaw;
+    return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 1.3;
+  };
+  if (weather.id === "space") {
+    // Stars that stay put as you turn, and the Earth low in the sky.
+    ctx.fillStyle = "#ffffff";
+    for (const st of C.stars) {
+      if (!ahead(st.az)) continue;
+      const y = horizon - P.view.focal * Math.tan(st.el);
+      if (y < 0 || y > horizon) continue;
+      ctx.globalAlpha = 0.45 + 0.5 * (st.s / 1.5);
+      ctx.fillRect(azToX(st.az), y, st.s, st.s);
+    }
+    ctx.globalAlpha = 1;
+    const earthAz = holeAz + (C.seed % 2 ? 1 : -1) * (0.25 + (C.seed % 100) / 400);
+    if (ahead(earthAz))
+      drawEarth(ctx, azToX(earthAz), horizon - P.view.focal * 0.2, P.view.focal * 0.055);
+  }
   if (weather.sun) {
     const sx = azToX(P.cam.yaw + 0.5);
     const sy = horizon - P.view.focal * (weather.id === "sunset" ? 0.08 : 0.3);
@@ -340,6 +375,114 @@ function drawSky(
     ctx.ellipse(x + s * 0.7, y - s * 0.45, s * 1.1, s * 0.9, 0, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+/** The Earth from the Moon: blue sea, green land, white cloud, half in shadow. */
+function drawEarth(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  ctx.save();
+  const glow = ctx.createRadialGradient(x, y, r * 0.9, x, y, r * 1.6);
+  glow.addColorStop(0, "rgba(120,170,255,0.35)");
+  glow.addColorStop(1, "rgba(120,170,255,0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - r * 1.6, y - r * 1.6, r * 3.2, r * 3.2);
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.fillStyle = "#2f6fd6";
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.fillStyle = "#4fae5a";
+  for (const [ox, oy, rx, ry] of [
+    [-0.35, -0.2, 0.35, 0.25],
+    [0.25, 0.3, 0.3, 0.22],
+    [0.1, -0.45, 0.18, 0.12],
+  ]) {
+    ctx.beginPath();
+    ctx.ellipse(x + ox * r, y + oy * r, rx * r, ry * r, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = "rgba(255,255,255,0.8)";
+  for (const [ox, oy, rx, ry] of [
+    [0, 0.05, 0.6, 0.07],
+    [-0.2, 0.55, 0.45, 0.08],
+    [0.3, -0.62, 0.4, 0.07],
+  ]) {
+    ctx.beginPath();
+    ctx.ellipse(x + ox * r, y + oy * r, rx * r, ry * r, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Night on one side.
+  ctx.fillStyle = "rgba(2,3,10,0.65)";
+  ctx.beginPath();
+  ctx.arc(x + r * 0.9, y, r * 1.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Under islands in the sky: cloud tops right out to the horizon. */
+function drawCloudSea(
+  ctx: CanvasRenderingContext2D,
+  P: Projector,
+  weather: Weather,
+  C: Scenery,
+  horizon: number,
+) {
+  const { w, h } = P.view;
+  const g = ctx.createLinearGradient(0, horizon, 0, h);
+  g.addColorStop(0, mix(weather.skyBottom, "#ffffff", 0.55));
+  g.addColorStop(0.35, mix(weather.skyBottom, "#ffffff", 0.75));
+  g.addColorStop(1, mix(weather.skyTop, "#ffffff", 0.55));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, horizon, w, h - horizon);
+  // Rolls of cloud, flatter and smaller towards the horizon.
+  ctx.fillStyle = weather.id === "sunset" ? "rgba(255,226,206,0.8)" : "rgba(255,255,255,0.85)";
+  for (const [i, cl] of [...C.clouds, ...C.stars.slice(0, 30)].entries()) {
+    let d = cl.az - P.cam.yaw;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    if (Math.abs(d) > 1.3) continue;
+    const dip = 0.02 + (i % 7) * 0.035;
+    const y = horizon + P.view.focal * dip;
+    if (y > h + 40) continue;
+    const x = P.view.cx - P.view.focal * Math.tan(d);
+    const s = P.view.focal * (0.03 + dip * 0.5) * (0.7 + cl.s * 0.4);
+    ctx.beginPath();
+    ctx.ellipse(x, y, s * 3, s * 0.45, 0, 0, Math.PI * 2);
+    ctx.ellipse(x - s, y - s * 0.2, s * 1.2, s * 0.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(x + s * 1.1, y - s * 0.15, s * 1.3, s * 0.45, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** A city's towers on the horizon, two layers deep. */
+function drawSkyline(
+  ctx: CanvasRenderingContext2D,
+  P: Projector,
+  theme: Theme,
+  C: Scenery,
+  horizon: number,
+) {
+  const { w } = P.view;
+  C.hills.forEach((heights, layer) => {
+    ctx.fillStyle = layer === 0 ? theme.hillsFar : theme.hills;
+    ctx.beginPath();
+    ctx.moveTo(0, horizon + 1);
+    const n = 160;
+    // Square steps: straight up or down where one tower meets the next.
+    let prev = horizon;
+    for (let px = 0; px <= w + 3; px += 3) {
+      const az = P.cam.yaw + Math.atan((P.view.cx - px) / P.view.focal);
+      const k = Math.floor(((((az / (Math.PI * 2)) % 1) + 1) % 1) * n);
+      const a = heights[k % heights.length];
+      const b = heights[(k * 7 + 3 + layer * 11) % heights.length];
+      const hh = (a * b * 1.6 + 0.08) * (layer === 0 ? 0.11 : 0.06);
+      const y = horizon - P.view.focal * hh;
+      ctx.lineTo(px, prev);
+      ctx.lineTo(px, y);
+      prev = y;
+    }
+    ctx.lineTo(w, horizon + 1);
+    ctx.closePath();
+    ctx.fill();
+  });
 }
 
 function drawHills(

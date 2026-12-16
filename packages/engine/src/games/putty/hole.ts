@@ -6,7 +6,9 @@
 // has a feature that gives it its character: an island green, a valley, a
 // green up on a plateau, the sea (or a big lake) along one side, a canyon's
 // floor between rock walls, and now and then something rarer: a crater with
-// lava in it, or a causeway with water on both sides.
+// lava in it, a causeway with water on both sides, islands floating in the sky,
+// rooftops downtown, a sea of dunes with grass only round its oases, the Moon
+// (everything flies twice as far) or a glacier with an icy fairway.
 
 import { type Rng, mulberry32 } from "../../core/rng.js";
 import {
@@ -143,7 +145,12 @@ export type HoleFeature =
   | "coast"
   | "canyon"
   | "volcano"
-  | "causeway";
+  | "causeway"
+  | "skyIslands"
+  | "rooftops"
+  | "dunes"
+  | "moon"
+  | "glacier";
 
 export interface FeatureSpec {
   name: string;
@@ -170,7 +177,75 @@ export const FEATURES: Record<HoleFeature, FeatureSpec> = {
   canyon: { name: "Canyon Floor", pars: [3, 4, 5] },
   volcano: { name: "Volcano Crater", pars: [4, 5], rare: true, theme: "volcano" },
   causeway: { name: "The Causeway", pars: [4, 5], rare: true },
+  skyIslands: { name: "Sky Islands", pars: [4, 5], rare: true, theme: "sky" },
+  rooftops: { name: "Rooftops", pars: [4, 5], rare: true, theme: "city" },
+  dunes: { name: "Dune Sea", pars: [4, 5], rare: true, theme: "dunes" },
+  moon: { name: "The Moon", pars: [4, 5], rare: true, theme: "moon" },
+  glacier: { name: "Glacier", pars: [4, 5], rare: true, theme: "glacier" },
 };
+
+/**
+ * What a hazard holds, and so what it's called. On sky islands and rooftops it
+ * is the drop off the edge; on a glacier, a crevasse. They all play the same:
+ * a stroke, and the shot again from where it was played.
+ */
+export type Liquid = "water" | "lava" | "sky" | "street" | "crevasse";
+
+export const LIQUIDS: Record<
+  Liquid,
+  { name: string; mark: string; tile: string; banner: string; wet: boolean }
+> = {
+  water: { name: "Water", mark: "💦", tile: "Water +1", banner: "Splash! +1 stroke", wet: true },
+  lava: {
+    name: "Lava",
+    mark: "🔥",
+    tile: "Lava +1",
+    banner: "Into the lava! +1 stroke",
+    wet: true,
+  },
+  sky: {
+    name: "Over the edge",
+    mark: "☁️",
+    tile: "Fell +1",
+    banner: "Over the edge! +1 stroke",
+    wet: false,
+  },
+  street: {
+    name: "Off the roof",
+    mark: "🏙️",
+    tile: "Fell +1",
+    banner: "Off the roof! +1 stroke",
+    wet: false,
+  },
+  crevasse: {
+    name: "Crevasse",
+    mark: "🧊",
+    tile: "Crevasse +1",
+    banner: "Down a crevasse! +1 stroke",
+    wet: false,
+  },
+};
+
+/**
+ * A flat top to play on, with nothing but a drop round it: a floating island or
+ * a roof. Its long axis runs along the hole. Scenery decks (`play` false) are
+ * only drawn.
+ */
+export interface Deck {
+  x: number;
+  y: number;
+  /** Heading of the long axis. */
+  rot: number;
+  /** Half its length and its width. */
+  hl: number;
+  hw: number;
+  /** Its top. */
+  z: number;
+  /** A roof is square-cut; an island rounds off at its ends and has a ragged edge. */
+  shape: "roof" | "isle";
+  wob: number;
+  play: boolean;
+}
 
 /** A hole's name: a coastline in a park without a sea is on a lake. */
 export function featureName(h: Pick<GolfHole, "feature" | "theme">): string {
@@ -202,14 +277,26 @@ export interface GolfHole {
   terrain: Terrain;
   sand: Patch[];
   water: Patch[];
-  /** What the ponds hold: water, or on a volcano, lava. It plays the same. */
-  liquid: "water" | "lava";
+  /** What the ponds hold: water, or on a volcano, lava (see `Liquid`). It plays the same. */
+  liquid: Liquid;
   sea: Sea | null;
   trees: Tree[];
   decor: Decor[];
   theme: ThemeId;
   weather: WeatherId;
   wind: Wind;
+  // Only on the holes that have them (left off the rest, so their shape and
+  // fingerprint stay as they were):
+  /** Gravity as a share of Earth's: on the Moon everything flies and rolls further. */
+  gravity?: number;
+  /** An icy fairway: things run on twice as far on it. */
+  ice?: boolean;
+  /** Islands or roofs to play on (sky islands, rooftops); off them is a fall. */
+  decks?: Deck[];
+  /** How far down the drop round the decks goes (the street, or the clouds). */
+  floor?: number;
+  /** A sea of dunes: grass only on these oases, sand everywhere else. */
+  oases?: Patch[];
 }
 
 export type Lie = "tee" | "fairway" | "fringe" | "green" | "rough" | "sand" | "water" | "oob";
@@ -225,9 +312,17 @@ export const LIE_NAMES: Record<Lie, string> = {
   oob: "Out of bounds",
 };
 
-/** What a lie is called on this hole (its water may be lava). */
-export const lieName = (h: Pick<GolfHole, "liquid">, lie: Lie): string =>
-  lie === "water" && h.liquid === "lava" ? "Lava" : LIE_NAMES[lie];
+/** What a lie is called on this hole (its water may be lava, or a drop). */
+export const lieName = (h: Pick<GolfHole, "liquid" | "oases" | "ice">, lie: Lie): string =>
+  lie === "water"
+    ? LIQUIDS[h.liquid].name
+    : lie === "sand" && h.oases
+      ? "Dunes"
+      : lie === "sand" && h.ice
+        ? "Snowbank"
+        : lie === "fairway" && h.ice
+          ? "Ice"
+          : LIE_NAMES[lie];
 
 /** Holed: at rest within this distance of the pin. */
 export const HOLE_RADIUS = 1;
@@ -334,9 +429,44 @@ export const inTeeBox = (h: GolfHole, x: number, y: number) =>
 export const inWater = (w: Patch, x: number, y: number, grow = 0): boolean =>
   inPatch(w, x, y, grow) && !(w.isle && inPatch(w.isle, x, y, 1 - grow));
 
+// ── decks ─────────────────────────────────────────────────────────────────
+
+/** A point in a deck's own frame: along its long axis, and across it. */
+export function deckLocal(d: Deck, x: number, y: number): [number, number] {
+  const c = Math.cos(d.rot);
+  const s = Math.sin(d.rot);
+  const dx = x - d.x;
+  const dy = y - d.y;
+  return [dx * c + dy * s, -dx * s + dy * c];
+}
+
+/** A deck's half width at `u` along it (0 past its ends). */
+export function deckHalf(d: Deck, u: number): number {
+  const a = Math.abs(u);
+  if (a > d.hl) return 0;
+  if (d.shape === "roof") return d.hw;
+  const t = a / d.hl;
+  return d.hw * Math.sqrt(Math.max(0, 1 - t ** 4)) * (1 + 0.07 * Math.sin(u / 6 + d.wob));
+}
+
+/** Whether a point is on a deck, at least `margin` in from its edge. */
+export function onDeck(d: Deck, x: number, y: number, margin = 0): boolean {
+  const [u, v] = deckLocal(d, x, y);
+  if (Math.abs(u) > d.hl - margin) return false;
+  return Math.abs(v) <= deckHalf(d, u) - margin;
+}
+
+/** The deck in play under a point, if any. */
+export function deckAt(h: Pick<GolfHole, "decks">, x: number, y: number): Deck | null {
+  for (const d of h.decks ?? []) if (d.play && onDeck(d, x, y)) return d;
+  return null;
+}
+
 /** What the ground is at a point. */
 export function lieAt(h: GolfHole, x: number, y: number): Lie {
   for (const w of h.water) if (inWater(w, x, y)) return "water";
+  // Off the islands (or the roofs) there is only the drop.
+  if (h.decks && !deckAt(h, x, y)) return "water";
   // One look along the line serves both the bounds and the fairway.
   const { s, d } = alongLine(h, x, y);
   const past = pastShore(h, s, d);
@@ -347,12 +477,24 @@ export function lieAt(h: GolfHole, x: number, y: number): Lie {
   if (g <= 1) return "green";
   if (inPatch(h.green, x, y, FRINGE)) return "fringe";
   if (inTeeBox(h, x, y)) return "tee";
+  if (h.oases) {
+    // Grass only round the oases: mown in the middle, rough at the edge.
+    for (const o of h.oases) {
+      const r = patchRadius(o, x, y);
+      if (r <= OASIS_MOWN) return "fairway";
+      if (r <= 1) return "rough";
+    }
+    return "sand";
+  }
   if (s >= h.fairwayFrom && s <= h.length && Math.abs(d) <= fairwayHalfAt(h, s)) {
     // The mowing stops short of the bluff above the water.
     if (past <= -BLUFF - 2) return "fairway";
   }
   return "rough";
 }
+
+/** How far out an oasis is mown, as a share of its size: rough round the rest. */
+export const OASIS_MOWN = 0.72;
 
 /** How wide the bluff is that the land falls to the sea over, metres. */
 export const BLUFF = 7;
@@ -520,6 +662,8 @@ function landGrid(h: GolfHole): LandGrid {
 
 /** The land's height at a point (smoothly interpolated from the grid). */
 export function landZ(h: GolfHole, x: number, y: number): number {
+  // Decks are flat and sharp-edged: no grid to soften their edges.
+  if (h.decks) return deckAt(h, x, y)?.z ?? h.floor ?? -60;
   const L = landGrid(h);
   const fx = clamp((x - L.x0) / LAND_STEP, 0, L.nx - 1.001);
   const fy = clamp((y - L.y0) / LAND_STEP, 0, L.ny - 1.001);
@@ -678,7 +822,10 @@ export function generateHole(
 
   // Length and shape: short and straight early in the week, long with doglegs later.
   const L = LENGTHS[par];
-  const length = Math.round(lerp(L.min, L.max, lv) + rng() * L.spread);
+  // On the Moon everything goes twice as far, so the hole is too.
+  const length = Math.round(
+    (lerp(L.min, L.max, lv) + rng() * L.spread) * (is("moon") ? MOON_LENGTH : 1),
+  );
   let doglegs = 0;
   if (is("sBend")) doglegs = 2;
   else if (is("lakeDogleg")) doglegs = 1;
@@ -727,15 +874,17 @@ export function generateHole(
   let fairwayHalf = lerp(22, 13, lv) + rng() * 3;
   if (is("chute")) fairwayHalf *= 0.8;
   if (is("links")) fairwayHalf *= 1.15;
+  // Longer shots stray further: the Moon's hole is wider to match.
+  if (is("moon")) fairwayHalf *= 1.3;
   const walled = is("canyon", "volcano");
   const corridor = is("chute")
     ? fairwayHalf + 13 + rng() * 4
     : walled
       ? fairwayHalf + 15 + rng() * 6
-      : fairwayHalf + lerp(38, 22, lv) + rng() * 6;
+      : (fairwayHalf + lerp(38, 22, lv) + rng() * 6) * (is("moon") ? 1.35 : 1);
 
   // The green: an ellipse round the end of the line, smaller later in the week.
-  const gr = lerp(17, 10.5, lv) + rng() * 2.5 + (is("island") ? 3 : 0);
+  const gr = (lerp(17, 10.5, lv) + rng() * 2.5 + (is("island") ? 3 : 0)) * (is("moon") ? 1.3 : 1);
   const green: Green = {
     x: pin0.x,
     y: pin0.y,
@@ -818,15 +967,30 @@ export function generateHole(
     },
     sand: [],
     water: [],
-    liquid: is("volcano") ? "lava" : "water",
+    liquid: is("volcano")
+      ? "lava"
+      : is("skyIslands")
+        ? "sky"
+        : is("rooftops")
+          ? "street"
+          : is("glacier")
+            ? "crevasse"
+            : "water",
     sea: null,
     trees: [],
     decor: [],
     theme: look.theme,
     weather: look.weather,
-    // The trees either side of a chute shelter it from most of the wind.
-    wind: is("chute") ? { ...look.wind, speed: Math.min(look.wind.speed, 3) } : look.wind,
+    // The trees either side of a chute shelter it from most of the wind; the
+    // Moon has no air to blow.
+    wind: is("chute")
+      ? { ...look.wind, speed: Math.min(look.wind.speed, 3) }
+      : is("moon")
+        ? { ...look.wind, speed: 0 }
+        : look.wind,
   };
+  if (is("moon")) hole.gravity = MOON_GRAVITY;
+  if (is("glacier")) hole.ice = true;
   hole.length = alongLine(hole, pin.x, pin.y).s;
   const scale = hole.length / 500;
 
@@ -915,6 +1079,28 @@ export function generateHole(
       Math.abs(sp - s) > pool.rx + 20
     )
       hole.water.push(pool);
+  } else if (is("glacier")) {
+    // Crevasses: long, narrow cracks across the ice, one right across the
+    // hole where a drive comes down and others part of the way.
+    const n = 2;
+    for (let k = 0; k < n; k++) {
+      const s = lerp(0.3, 0.75, (k + 0.2 + rng() * 0.6) / n) * hole.length;
+      const { p, a } = pointAlong(hole, s);
+      const full = k === 1;
+      const off = full ? 0 : (rng() < 0.5 ? -1 : 1) * fairwayHalf * (0.5 + rng() * 0.4);
+      const c = sideOffset(s, off);
+      const crack: Patch = {
+        x: full ? p.x : c.x,
+        y: full ? p.y : c.y,
+        rx: full ? across : fairwayHalf * (0.7 + rng() * 0.4),
+        ry: 1.8 + rng() * 1.4,
+        rot: a + Math.PI / 2 + (rng() - 0.5) * 0.5,
+      };
+      if (clearOfTeeAndGreen(crack.x, crack.y, 8)) hole.water.push(crack);
+    }
+  } else if (is("skyIslands", "rooftops", "moon", "dunes")) {
+    // No ponds: the drops, the dust or the sand are the trouble here (an
+    // oasis gets its pool below).
   } else if (is("lakeDogleg") && corners.length) {
     const { c: corner, prev, next } = corners[0];
     const a0 = Math.atan2(corner.y - prev.y, corner.x - prev.x);
@@ -955,7 +1141,11 @@ export function generateHole(
       if (clearOfTeeAndGreen(w.x, w.y, Math.max(w.rx, w.ry)) && clearOfWalls(w)) hole.water.push(w);
     }
   }
-  if (level >= 4 && !is("island", "lakeCarry", "coast", "causeway") && rng() < 0.25 + lv * 0.3) {
+  if (
+    level >= 4 &&
+    !is("island", "lakeCarry", "coast", "causeway", ...NO_GREEN_POND) &&
+    rng() < 0.25 + lv * 0.3
+  ) {
     // A pond tucked against the green.
     const a = endHeading + (rng() < 0.5 ? -1 : 1) * (0.9 + rng() * 0.8);
     const r = Math.max(green.rx, green.ry) + 9;
@@ -968,6 +1158,8 @@ export function generateHole(
     };
     if (clearOfWalls(pond)) hole.water.push(pond);
   }
+  if (is("skyIslands", "rooftops")) makeDecks(hole, rng, is("skyIslands"));
+  if (is("dunes")) makeOases(hole, rng);
   makeTerrain(hole, mulberry32(seed ^ 0x5bd1e995));
   const sea = hole.sea;
   if (sea) {
@@ -994,8 +1186,13 @@ export function generateHole(
   // Sand: fairway bunkers where long first shots land, and bunkers round the green.
   const wet = (b: Patch, grow: number) =>
     hole.water.some((w) => patchRadius(w, b.x, b.y, grow) < 1) ||
-    bySea(b.x, b.y, Math.max(b.rx, b.ry) + 2);
-  const fb = par === 3 ? 0 : 1 + Math.floor(rng() * (1 + level * 0.4));
+    bySea(b.x, b.y, Math.max(b.rx, b.ry) + 2) ||
+    // A bunker on a deck stays well in from its edge.
+    (!!hole.decks &&
+      !hole.decks.some((d) => d.play && onDeck(d, b.x, b.y, Math.max(b.rx, b.ry) + 2)));
+  // The dunes are all sand already.
+  const sandy = !is("dunes");
+  const fb = par === 3 || !sandy ? 0 : 1 + Math.floor(rng() * (1 + level * 0.4));
   for (let k = 0; k < fb; k++) {
     const s = (lerp(0.42, 0.68, rng()) + (k ? 0.1 : 0)) * hole.length;
     const side = rng() < 0.5 ? -1 : 1;
@@ -1025,7 +1222,8 @@ export function generateHole(
         hole.sand.push(b);
     }
   }
-  const gb = is("island") ? 0 : 1 + Math.floor(rng() * (1.5 + lv * 2));
+  if (is("moon")) moonDust(hole, rng);
+  const gb = is("island") || !sandy ? 0 : 1 + Math.floor(rng() * (1.5 + lv * 2));
   for (let k = 0; k < gb; k++) {
     const a = endHeading + Math.PI + (rng() - 0.5) * Math.PI * 1.6;
     const ux = Math.cos(a - green.rot);
@@ -1049,8 +1247,14 @@ export function generateHole(
     .map(([k]) => k)
     .filter((k): k is Tree["kind"] => k === "tree" || k === "pine" || k === "palm");
   const treeKinds: Tree["kind"][] = kinds.length ? kinds : ["palm"];
+  // Nothing grows on the Moon.
+  const bare = is("moon");
   const plant = (x: number, y: number, s: number) => {
+    if (bare) return;
     if (!clearOfTeeAndGreen(x, y, s * 0.8)) return;
+    if (hole.decks && !hole.decks.some((d) => d.play && onDeck(d, x, y, 3))) return;
+    // In the dunes, palms only round the oases.
+    if (hole.oases && !hole.oases.some((o) => inPatch(o, x, y, 4) && !inPatch(o, x, y, -3))) return;
     if (hole.water.some((w) => inPatch(w, x, y, 2))) return;
     if (bySea(x, y, s * 0.6)) return;
     if (hole.sand.some((p) => inPatch(p, x, y, 1.5))) return;
@@ -1064,7 +1268,15 @@ export function generateHole(
     });
   };
   // Links land is open: only now and then a tree along the boundary.
-  const rowGap = is("chute") ? 4 : is("links") ? 40 : is("volcano") ? 22 : 7;
+  const rowGap = is("chute")
+    ? 4
+    : is("links")
+      ? 40
+      : is("volcano")
+        ? 22
+        : is("glacier", "rooftops")
+          ? 18
+          : 7;
   const rowJitter = is("chute") ? 4 : 9;
   for (const side of [-1, 1]) {
     for (let s = -10; s < hole.length + PAST_PIN; s += rowGap + rng() * rowJitter) {
@@ -1112,7 +1324,23 @@ export function generateHole(
     if (rng() < 0.3 + lv * 0.3) plant(c.x, c.y, 4 + rng() * 2);
   }
 
-  hole.decor = scenery(rng, hole, treeKinds);
+  if (hole.oases) {
+    // Palms round each oasis, and a pool in some.
+    for (const o of hole.oases) {
+      const n = 2 + Math.floor(rng() * 4);
+      for (let k = 0; k < n; k++) {
+        const a = rng() * Math.PI * 2;
+        const c = {
+          x: o.x + Math.cos(a) * o.rx * Math.cos(o.rot) - Math.sin(a) * o.ry * Math.sin(o.rot),
+          y: o.y + Math.cos(a) * o.rx * Math.sin(o.rot) + Math.sin(a) * o.ry * Math.cos(o.rot),
+        };
+        plant(c.x, c.y, 3.5 + rng() * 2);
+      }
+    }
+  }
+  hole.decor = hole.decks
+    ? deckScenery(rng, hole, treeKinds)
+    : scenery(rng, hole, bare ? [] : treeKinds);
   // Ponds lie level, just below the lowest point of their banks; an island
   // stands well clear of its water.
   for (const w of hole.water) {
@@ -1137,8 +1365,202 @@ export function generateHole(
     w.z = low - 0.25;
   }
   for (const t of hole.trees) t.z = groundZ(hole, t.x, t.y);
-  for (const d of hole.decor) d.z = groundZ(hole, d.x, d.y);
+  // (Scenery on a deck out of play already knows its height.)
+  for (const d of hole.decor) d.z ??= groundZ(hole, d.x, d.y);
   return hole;
+}
+
+/** On the Moon: how much longer the hole is, and how strong gravity is. */
+const MOON_LENGTH = 1.9;
+export const MOON_GRAVITY = 0.5;
+/** Rare holes with no pond tucked by the green. */
+const NO_GREEN_POND: HoleFeature[] = ["skyIslands", "rooftops", "moon", "dunes", "glacier"];
+
+/**
+ * Islands in the sky or roofs downtown, end to end up the hole with drops
+ * between them: the tee's, a few to land on, and the green's. A drive has
+ * to carry each gap; short things are only good on a deck.
+ */
+function makeDecks(h: GolfHole, rng: Rng, isles: boolean) {
+  const lv = h.level / 6;
+  const g = h.green;
+  const gS = alongLine(h, g.x, g.y).s;
+  const gR = Math.max(g.rx, g.ry) + FRINGE;
+  const greenStart = gS - gR - (isles ? 16 : 12);
+  const end = h.length + PAST_PIN - 10;
+  const gapMin = isles ? 10 + lv * 6 : 8 + lv * 6;
+  const gapMax = gapMin + (isles ? 10 : 8);
+  const span = greenStart + 16;
+  const n = Math.max(1, Math.round(span / (isles ? 135 : 115)));
+  const gaps = Array.from({ length: n }, () => lerp(gapMin, gapMax, rng()));
+  const lens = Array.from({ length: n }, () => 0.7 + rng() * 0.6);
+  const room = span - gaps.reduce((a, b) => a + b, 0);
+  const tot = lens.reduce((a, b) => a + b, 0);
+  const segs: [number, number][] = [];
+  let s0 = -16;
+  for (let k = 0; k < n; k++) {
+    const len = (room * lens[k]) / tot;
+    segs.push([s0, s0 + len]);
+    s0 += len + gaps[k];
+  }
+  segs.push([s0, end]);
+  const decks: Deck[] = [];
+  let z = 0;
+  segs.forEach(([a, b], k) => {
+    const pa = pointAlong(h, a).p;
+    const pb = pointAlong(h, b).p;
+    const mid = pointAlong(h, (a + b) / 2).p;
+    // A long deck on a bend: its middle sits between the line and the chord.
+    const cx = (mid.x + (pa.x + pb.x) / 2) / 2;
+    const cy = (mid.y + (pa.y + pb.y) / 2) / 2;
+    if (k > 0)
+      // Islands step up and down by a few metres (often down, so the drops
+      // between them show from the tee); the next roof up or down a floor or two.
+      z = isles
+        ? clamp(z + (rng() < 0.6 ? -1 : 1) * (3 + rng() * 6), -16, 10)
+        : Math.round(clamp(z + (rng() - 0.5) * 10, -4, 10) * 2) / 2;
+    decks.push({
+      x: cx,
+      y: cy,
+      rot: Math.atan2(pb.y - pa.y, pb.x - pa.x),
+      hl: Math.hypot(pb.x - pa.x, pb.y - pa.y) / 2,
+      hw: h.fairwayHalf + (isles ? 12 + rng() * 8 : 11 + rng() * 7),
+      z,
+      shape: isles ? "isle" : "roof",
+      wob: rng() * Math.PI * 2,
+      play: true,
+    });
+  });
+  // The tee and the green (with room round them) are on their decks.
+  const cover = (d: Deck, pts: Vec2[]) => {
+    for (let k = 0; k < 40 && pts.some((p) => !onDeck(d, p.x, p.y)); k++) {
+      d.hw *= 1.06;
+      d.hl *= 1.03;
+    }
+  };
+  const ring = (p: Patch, grow: number) =>
+    Array.from({ length: 24 }, (_, k) => {
+      const a = (k / 24) * Math.PI * 2;
+      const u = Math.cos(a) * (p.rx + grow);
+      const v = Math.sin(a) * (p.ry + grow);
+      return {
+        x: p.x + u * Math.cos(p.rot) - v * Math.sin(p.rot),
+        y: p.y + u * Math.sin(p.rot) + v * Math.cos(p.rot),
+      };
+    });
+  cover(decks[0], ring({ x: h.tee.x, y: h.tee.y + 1, rx: 9, ry: 10, rot: 0 }, 0));
+  cover(decks[decks.length - 1], ring(g, FRINGE + 4));
+  h.decks = decks;
+  h.corridor = Math.max(...decks.map((d) => d.hw)) + 12;
+  h.floor = Math.min(...decks.map((d) => d.z)) - (isles ? 70 : 32);
+}
+
+/**
+ * The dunes' oases: patches of grass where shots come down, one round the
+ * tee and one round the green, and sand everywhere else.
+ */
+function makeOases(h: GolfHole, rng: Rng) {
+  const g = h.green;
+  const gS = alongLine(h, g.x, g.y).s;
+  const oases: Patch[] = [{ x: h.tee.x, y: h.tee.y + 4, rx: 16, ry: 18, rot: 0 }];
+  const along = (s: number, d: number) => {
+    const { p, a } = pointAlong(h, s);
+    return { x: p.x - Math.sin(a) * d, y: p.y + Math.cos(a) * d, a };
+  };
+  const lv = h.level / 6;
+  for (let s = 85 + rng() * 40; s < gS - 70; s += 85 + rng() * 45 + lv * 15) {
+    const c = along(s, (rng() - 0.5) * h.fairwayHalf * 1.1);
+    oases.push({
+      x: c.x,
+      y: c.y,
+      rx: lerp(26, 18, lv) + rng() * 8,
+      ry: lerp(17, 12, lv) + rng() * 6,
+      rot: c.a + (rng() - 0.5) * 0.6,
+    });
+  }
+  oases.push({ x: g.x, y: g.y, rx: g.rx + FRINGE + 9, ry: g.ry + FRINGE + 9, rot: g.rot });
+  // Now and then a pool at the edge of an oasis (not the tee's or the green's).
+  for (const o of oases.slice(1, -1)) {
+    if (rng() > 0.45) continue;
+    const a = rng() * Math.PI * 2;
+    h.water.push({
+      x: o.x + Math.cos(a) * o.rx * 0.75,
+      y: o.y + Math.sin(a) * o.ry * 0.75,
+      rx: 5 + rng() * 4,
+      ry: 4 + rng() * 2.5,
+      rot: rng() * Math.PI,
+    });
+  }
+  h.oases = oases;
+}
+
+/** Craters on the Moon, some with soft dust in the bottom that plays like sand. */
+function moonDust(h: GolfHole, rng: Rng) {
+  for (const f of h.terrain.forms) {
+    if (f.kind !== "mesa" || f.h >= 0 || rng() < 0.4) continue;
+    const r = f.r * (0.55 + rng() * 0.2);
+    h.sand.push({ x: f.x, y: f.y, rx: r, ry: r * (0.85 + rng() * 0.15), rot: rng() * Math.PI });
+  }
+}
+
+/**
+ * Scenery round a hole of decks: more islands floating off in the distance,
+ * or the towers of the city round the roofs, each with a tree or two.
+ */
+function deckScenery(rng: Rng, h: GolfHole, kinds: Tree["kind"][]): Decor[] {
+  const isles = h.feature === "skyIslands";
+  const out: Decor[] = [];
+  const decks = h.decks ?? [];
+  const clear = (x: number, y: number, r: number) =>
+    !decks.some((d) =>
+      d.play
+        ? onDeck(d, x, y, -(r + 10))
+        : Math.hypot(d.x - x, d.y - y) < r + Math.max(d.hl, d.hw) + 4,
+    );
+  const tries = isles ? 140 : 600;
+  const want = isles ? 16 : 70;
+  let made = 0;
+  for (let k = 0; k < tries && made < want; k++) {
+    const s = -120 + rng() * (h.length + 260);
+    const side = rng() < 0.5 ? -1 : 1;
+    const d = side * (h.corridor + (isles ? 25 + rng() ** 1.3 * 230 : 2 + rng() ** 1.2 * 170));
+    const { p, a } = pointAlong(h, clamp(s, 0, h.length));
+    const over = s < 0 ? s : s > h.length ? s - h.length : 0;
+    const x = p.x - Math.sin(a) * d + Math.cos(a) * over;
+    const y = p.y + Math.cos(a) * d + Math.sin(a) * over;
+    const hl = isles ? 14 + rng() * 34 : 9 + rng() * 12;
+    const hw = isles ? hl * (0.55 + rng() * 0.35) : 8 + rng() * 10;
+    if (!clear(x, y, Math.max(hl, hw))) continue;
+    const z = isles ? (rng() - 0.45) * 70 : (h.floor ?? -30) + 18 + rng() ** 1.6 * 75;
+    const deck: Deck = {
+      x,
+      y,
+      rot: isles ? rng() * Math.PI : a,
+      hl,
+      hw,
+      z,
+      shape: isles ? "isle" : "roof",
+      wob: rng() * Math.PI * 2,
+      play: false,
+    };
+    decks.push(deck);
+    made++;
+    // A tree or two on top.
+    const trees = isles ? 1 + Math.floor(rng() * 4) : rng() < 0.3 ? 1 : 0;
+    for (let t = 0; t < trees; t++) {
+      const u = (rng() - 0.5) * hl * 1.2;
+      const v = (rng() - 0.5) * deckHalf(deck, u) * 1.2;
+      out.push({
+        kind: kinds[Math.floor(rng() * kinds.length)],
+        x: x + u * Math.cos(deck.rot) - v * Math.sin(deck.rot),
+        y: y + u * Math.sin(deck.rot) + v * Math.cos(deck.rot),
+        z,
+        s: 4 + rng() * 3,
+        v: Math.floor(rng() * 8),
+      });
+    }
+  }
+  return out;
 }
 
 /** A polyline with its corners turned into arcs of radius up to R, as points every few metres. */
@@ -1227,6 +1649,29 @@ function makeTerrain(h: GolfHole, rng: Rng) {
   if (f === "canyon" || f === "volcano") {
     T.wall = f === "volcano" ? 42 + rng() * 14 : 28 + rng() * 14;
     T.bank = 0;
+  }
+  if (f === "dunes") {
+    // Dunes: taller, rounder hills, the sand banked high past the boundary.
+    for (const b of T.hills) b.h *= 1.4;
+    T.bank = 10 + rng() * 6;
+  }
+  if (f === "moon") {
+    // Craters: a bowl with a raised rim, big and small, clear of the tee and the green.
+    const n = Math.round((6 + rng() * 5) * Math.max(0.6, h.length / 800));
+    for (let k = 0; k < n; k++) {
+      const s = lerp(0.12, 0.88, rng()) * h.length;
+      const { p, a } = pointAlong(h, s);
+      const off = (rng() - 0.5) * 1.6 * h.corridor;
+      const x = p.x - Math.sin(a) * off;
+      const y = p.y + Math.cos(a) * off;
+      const r = 9 + rng() ** 1.5 * 22;
+      if (Math.hypot(x - h.tee.x, y - h.tee.y) < r + 30) continue;
+      if (Math.hypot(x - g.x, y - g.y) < r + gr + 14) continue;
+      if (T.forms.some((o) => Math.hypot(o.x - x, o.y - y) < o.r + r + 6)) continue;
+      const deep = r * (0.12 + rng() * 0.08);
+      T.forms.push({ kind: "mesa", x, y, r: r * 0.75, w: r * 0.5, h: -deep });
+      T.forms.push({ kind: "ring", x, y, r: r * 1.05, w: r * 0.35, h: deep * 0.45 });
+    }
   }
   // The levels the tee and green are cut at: the land as it is there.
   const at = (x: number, y: number) => {

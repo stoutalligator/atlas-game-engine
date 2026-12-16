@@ -8,8 +8,10 @@ import {
   FRINGE,
   type GolfHole,
   HOLE_RADIUS,
+  OASIS_MOWN,
   type Patch,
   type Vec2,
+  deckHalf,
   fairwayHalfAt,
   groundAt,
   groundZ,
@@ -231,9 +233,10 @@ export function drawHole(
       [h.tee.x - 4, h.tee.y + 6],
     ].map(([x, y]) => [x, y, groundZ(h, x, y) + 0.03] as V3),
   );
+  const drawTee = () => fillPoly(ctx, P, tee, shade(fair, 0.06));
   onGround(
     tee,
-    () => fillPoly(ctx, P, tee, shade(fair, 0.06)),
+    drawTee,
     (x, y) => Math.abs(x - h.tee.x) <= 4.5 && y >= h.tee.y - 4.5 && y <= h.tee.y + 6.5,
   );
 
@@ -249,66 +252,108 @@ export function drawHole(
       (x, y) => inPatch(sp, x, y, 1),
     );
   });
+  /** Each pond's drawing, so an oasis can draw its pool again over itself. */
+  const ponds: (() => void)[] = [];
   h.water.forEach((w, i) => {
     const wz = w.z ?? 0;
     const shore = once(h, `shore${i}`, () => patchPts(w, drape(0.05), 40, 1.4));
     const surface = once(h, `water${i}`, () => patchPts(w, wz, 40));
-    onGround(
-      shore,
-      () => {
-        const lava = h.liquid === "lava";
-        fillPoly(ctx, P, shore, lava ? "#241b18" : shade(theme.sand, -0.1));
-        fillPoly(ctx, P, surface, theme.water);
-        if (lava) {
-          // A glowing rim where the crust breaks, pulsing slowly.
-          ctx.save();
-          ctx.strokeStyle = theme.waterHi;
-          ctx.globalAlpha = 0.35 + 0.25 * Math.sin(st.now * 1.7 + i);
-          ctx.lineWidth = Math.max(1, P.view.focal * 0.004);
-          if (tracePoly(ctx, P, surface)) ctx.stroke();
-          ctx.restore();
-        }
+    const draw = () => {
+      const lava = h.liquid === "lava";
+      if (h.liquid === "crevasse") {
+        // A crack in the ice: a snowy lip, blue walls, and dark at the bottom.
+        fillPoly(ctx, P, shore, "#ffffff");
+        fillPoly(ctx, P, surface, theme.waterHi);
+        fillPoly(
+          ctx,
+          P,
+          once(h, `crack${i}`, () => patchPts({ ...w, rx: w.rx * 0.92, ry: w.ry * 0.55 }, wz, 40)),
+          theme.water,
+        );
+        fillPoly(
+          ctx,
+          P,
+          once(h, `deep${i}`, () => patchPts({ ...w, rx: w.rx * 0.8, ry: w.ry * 0.2 }, wz, 40)),
+          shade(theme.water, -0.5),
+        );
+        return;
+      }
+      fillPoly(ctx, P, shore, lava ? "#241b18" : shade(theme.sand, -0.1));
+      fillPoly(ctx, P, surface, theme.water);
+      if (lava) {
+        // A glowing rim where the crust breaks, pulsing slowly.
         ctx.save();
         ctx.strokeStyle = theme.waterHi;
-        ctx.globalAlpha = 0.6;
-        ctx.lineWidth = Math.max(1, P.view.focal * 0.002);
-        const rows = 7;
-        for (let k = 0; k < rows; k++) {
-          const v = ((k + 0.5) / rows - 0.5) * 1.4 * w.ry;
-          const shift = ((st.now * 0.05 + k * 0.37) % 1) - 0.5;
-          const u0 = shift * w.rx * 1.4;
-          const pts: V3[] = [u0, u0 + w.rx * 0.2].map((u) => [
-            w.x + u * Math.cos(w.rot) - v * Math.sin(w.rot),
-            w.y + u * Math.sin(w.rot) + v * Math.cos(w.rot),
-            wz + 0.01,
-          ]);
-          tracePolyline(ctx, P, pts);
-          ctx.stroke();
-        }
+        ctx.globalAlpha = 0.35 + 0.25 * Math.sin(st.now * 1.7 + i);
+        ctx.lineWidth = Math.max(1, P.view.focal * 0.004);
+        if (tracePoly(ctx, P, surface)) ctx.stroke();
         ctx.restore();
-        const isle = w.isle;
-        if (isle) {
-          // The island: a sandy bank, its grass, and the green on it, all
-          // drawn with the water so the water can't cover them.
-          fillPoly(
-            ctx,
-            P,
-            once(h, `isleBank${i}`, () => patchPts(isle, drape(0.03), 40, 1.2)),
-            shade(theme.sand, -0.12),
-          );
-          fillPoly(
-            ctx,
-            P,
-            once(h, `isle${i}`, () => patchPts(isle, drape(0.04), 40)),
-            roughColor(theme),
-          );
-          drawGreen(ctx, P, h, theme);
-        }
-      },
-      (x, y) => inPatch(w, x, y, 2),
-    );
+      }
+      ctx.save();
+      ctx.strokeStyle = theme.waterHi;
+      ctx.globalAlpha = 0.6;
+      ctx.lineWidth = Math.max(1, P.view.focal * 0.002);
+      const rows = 7;
+      for (let k = 0; k < rows; k++) {
+        const v = ((k + 0.5) / rows - 0.5) * 1.4 * w.ry;
+        const shift = ((st.now * 0.05 + k * 0.37) % 1) - 0.5;
+        const u0 = shift * w.rx * 1.4;
+        const pts: V3[] = [u0, u0 + w.rx * 0.2].map((u) => [
+          w.x + u * Math.cos(w.rot) - v * Math.sin(w.rot),
+          w.y + u * Math.sin(w.rot) + v * Math.cos(w.rot),
+          wz + 0.01,
+        ]);
+        tracePolyline(ctx, P, pts);
+        ctx.stroke();
+      }
+      ctx.restore();
+      const isle = w.isle;
+      if (isle) {
+        // The island: a sandy bank, its grass, and the green on it, all
+        // drawn with the water so the water can't cover them.
+        fillPoly(
+          ctx,
+          P,
+          once(h, `isleBank${i}`, () => patchPts(isle, drape(0.03), 40, 1.2)),
+          shade(theme.sand, -0.12),
+        );
+        fillPoly(
+          ctx,
+          P,
+          once(h, `isle${i}`, () => patchPts(isle, drape(0.04), 40)),
+          roughColor(theme),
+        );
+        drawGreen(ctx, P, h, theme);
+      }
+    };
+    ponds.push(draw);
+    onGround(shore, draw, (x, y) => inPatch(w, x, y, 2));
   });
   const g = h.green;
+  // Oases in the dunes: a soft sandy edge, rough, and mown grass in the
+  // middle, with whatever sits on them drawn again on top.
+  h.oases?.forEach((o, i) => {
+    const edge = once(h, `oasisEdge${i}`, () => patchPts(o, drape(0.02), 40, 1.6));
+    const grass = once(h, `oasis${i}`, () => patchPts(o, drape(0.03), 40));
+    const mown = once(h, `oasisMown${i}`, () =>
+      patchPts({ ...o, rx: o.rx * OASIS_MOWN, ry: o.ry * OASIS_MOWN }, drape(0.035), 40),
+    );
+    const onIt = h.water.map((w, k) => (inPatch(o, w.x, w.y, 2) ? k : -1)).filter((k) => k >= 0);
+    const holdsGreen = inPatch(o, g.x, g.y);
+    const holdsTee = inPatch(o, h.tee.x, h.tee.y);
+    onGround(
+      edge,
+      () => {
+        fillPoly(ctx, P, edge, mix(theme.sand, roughColor(theme), 0.35));
+        fillPoly(ctx, P, grass, roughColor(theme));
+        fillPoly(ctx, P, mown, fair);
+        for (const k of onIt) ponds[k]();
+        if (holdsTee) drawTee();
+        if (holdsGreen) drawGreen(ctx, P, h, theme);
+      },
+      (x, y) => inPatch(o, x, y, 1.6),
+    );
+  });
   if (!h.water.some((w) => w.isle))
     onGround(
       once(h, "greenEdge", () => patchPts(g, drape(0.02), 24, FRINGE)),
@@ -326,6 +371,8 @@ export function drawHole(
   for (const t of h.trees) {
     const it = decorItem(ctx, P, t, theme, st.now);
     if (!it) continue;
+    // (Over an oasis it stands on.)
+    if (h.oases) above(it, t.x, t.y);
     // Trees right by the camera fade so they don't block the view.
     if (it.depth < 14) {
       const draw = it.draw;
@@ -339,7 +386,8 @@ export function drawHole(
     }
     items.push(it);
   }
-  stakes(ctx, P, h, items);
+  // (Decks have no boundary: off them is the drop.)
+  if (!h.decks) stakes(ctx, P, h, items);
   // Tee markers: a pair of balls at the front of the tee box.
   for (const dx of [-3.4, 3.4]) {
     const x = h.tee.x + dx;
@@ -427,6 +475,7 @@ const lookOf = (h: GolfHole) =>
     seed: h.seed,
     theme: h.theme,
     weather: h.weather,
+    ahead: Math.atan2(h.pin.y - h.tee.y, h.pin.x - h.tee.x),
     sea: !h.sea
       ? undefined
       : h.sea.side === 0
@@ -957,8 +1006,52 @@ export function drawPlan(
     band(-30, h.length + 50, () => h.corridor + 14, shade(theme.rock, -0.1));
     band(-26, h.length + 46, () => h.corridor + 5, theme.rock);
   }
-  band(-18, h.length + 38, () => h.corridor, roughColor(theme));
-  band(h.fairwayFrom, h.length, (s) => fairwayHalfAt(h, s), fairColor(theme));
+  if (h.decks) {
+    // Islands or roofs over the drop: the sky's blue, or the street.
+    ctx.fillStyle = h.feature === "skyIslands" ? "#bfe3fb" : shade(theme.ground, -0.15);
+    ctx.fillRect(0, 0, w, hh);
+    const decks = new Path2D();
+    for (const d of h.decks) {
+      if (!d.play) continue;
+      const c = Math.cos(d.rot);
+      const sn = Math.sin(d.rot);
+      const n = 24;
+      const ring: Vec2[] = [];
+      for (let k = 0; k <= n; k++) {
+        const u = -d.hl + (2 * d.hl * k) / n;
+        const v = Math.max(0.4, deckHalf(d, u * 0.999));
+        ring.push({ x: d.x + u * c - v * sn, y: d.y + u * sn + v * c });
+      }
+      for (let k = n; k >= 0; k--) {
+        const u = -d.hl + (2 * d.hl * k) / n;
+        const v = -Math.max(0.4, deckHalf(d, u * 0.999));
+        ring.push({ x: d.x + u * c - v * sn, y: d.y + u * sn + v * c });
+      }
+      ring.forEach((p, i) => (i ? decks.lineTo(X(p), Y(p)) : decks.moveTo(X(p), Y(p))));
+      decks.closePath();
+    }
+    ctx.fillStyle = h.feature === "skyIslands" ? shade(theme.rock, 0.1) : shade(theme.rock, -0.2);
+    ctx.save();
+    ctx.translate(0, 2);
+    ctx.fill(decks);
+    ctx.restore();
+    ctx.fillStyle = roughColor(theme);
+    ctx.fill(decks);
+    ctx.save();
+    ctx.clip(decks);
+    band(h.fairwayFrom, h.length, (s) => fairwayHalfAt(h, s), fairColor(theme));
+    ctx.restore();
+  } else if (h.oases) {
+    // Sand right across, grass only on the oases.
+    band(-18, h.length + 38, () => h.corridor, theme.sand);
+    for (const o of h.oases) {
+      ellipse(o, roughColor(theme));
+      ellipse({ ...o, rx: o.rx * OASIS_MOWN, ry: o.ry * OASIS_MOWN }, fairColor(theme));
+    }
+  } else {
+    band(-18, h.length + 38, () => h.corridor, roughColor(theme));
+    band(h.fairwayFrom, h.length, (s) => fairwayHalfAt(h, s), fairColor(theme));
+  }
   for (const side of [1, -1] as const) {
     if (!seaOn(sea, side)) continue;
     // From a line along the shore out to the map's edge on that side (the

@@ -35,6 +35,7 @@ import {
 } from "./controls.js";
 import {
   type GolfHole,
+  LIQUIDS,
   type Vec2,
   alongLine,
   featureName,
@@ -54,6 +55,7 @@ import {
   SPECS,
   type ShotResult,
   carryFor,
+  decelOn,
   frameAt,
   reach,
   simulate,
@@ -310,7 +312,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
    */
   const toPin = (p: Vec2, it: ItemId | null = itemRef.current) => {
     const d = Math.hypot(hole.pin.x - p.x, hole.pin.y - p.y);
-    const range = it ? Math.max(10, reach(it, lieAt(hole, p.x, p.y))) : 220;
+    const range = it ? Math.max(10, reach(it, lieAt(hole, p.x, p.y), hole)) : 220;
     if (d <= (it ? range * 1.1 : 250)) return Math.atan2(hole.pin.y - p.y, hole.pin.x - p.x);
     const ahead = pointAlong(hole, Math.min(hole.length, alongLine(hole, p.x, p.y).s + range)).p;
     return Math.atan2(ahead.y - p.y, ahead.x - p.x);
@@ -481,7 +483,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
               ? "So close!"
               : flown > SPECS[used].carry * 1.05 && SPECS[used].carry > 50
                 ? "Huge!"
-                : lie === "sand"
+                : lie === "sand" && !hole.oases
                   ? "In the bunker"
                   : null;
         window.clearTimeout(toastTimer.current);
@@ -495,13 +497,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         toastTimer.current = window.setTimeout(() => setToast(null), 2600);
       }
       if (penalty) {
-        setBanner(
-          res.outcome === "oob"
-            ? "Out of bounds! +1 stroke"
-            : hole.liquid === "lava"
-              ? "Into the lava! +1 stroke"
-              : "Splash! +1 stroke",
-        );
+        setBanner(res.outcome === "oob" ? "Out of bounds! +1 stroke" : LIQUIDS[hole.liquid].banner);
         buzz(60);
         window.setTimeout(() => setBanner(null), 1800);
       } else setBanner(null);
@@ -583,7 +579,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         strong: true,
       };
     }
-    const d = carryFor(it, lie, { power, loft: it === "soccer" ? 1 : 0.5, spiral: 1 });
+    const d = carryFor(it, lie, { power, loft: it === "soccer" ? 1 : 0.5, spiral: 1 }, hole);
     return {
       to: { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d },
       r: Math.max(1.2, d * 0.035),
@@ -600,7 +596,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
     const lie = lieAt(hole, S.spot.x, S.spot.y);
     const back = c.stage === "drag" ? malletBack(performance.now() / 1000 - c.t0) : 0;
     const p = c.stage === "drag" ? croquetSwing(back, c.x - c.x0, size.current.w) : null;
-    const roll = (CROQUET_GREEN * DECEL.green) / DECEL[lie];
+    const roll = (CROQUET_GREEN * DECEL.green) / decelOn(hole, lie);
     const angle = L.yawTarget + L.yawNudge + (p?.aimOff ?? 0);
     // Near the pin it shows where the putt will stop: at the hole for a full swing.
     const near = approachFor(hole, S.spot, "croquet", angle, lie);
@@ -942,7 +938,11 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         while (L.shot.played < res.events.length && res.events[L.shot.played].t <= el) {
           const ev = res.events[L.shot.played];
           const sfx =
-            ev.kind === "splash" && hole.liquid === "lava" ? "sizzle" : EVENT_SFX[ev.kind];
+            ev.kind === "splash" && hole.liquid !== "water"
+              ? hole.liquid === "lava"
+                ? "sizzle"
+                : "whoosh"
+              : EVENT_SFX[ev.kind];
           if (sfx) audio.play(sfx, Math.min(1, ev.speed / 12));
           if (ev.kind === "trunk" || ev.kind === "stick") buzz(14);
           const at = frameAt(res, ev.t);
@@ -950,7 +950,9 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
             (ev.kind === "land" || ev.kind === "bounce") &&
             ev.speed > 2.5 &&
             lieAt(hole, at.x, at.y) !== "green";
-          if (ev.kind === "splash" || ev.kind === "sand" || turf) {
+          // (A fall off an edge makes no splash.)
+          const splash = ev.kind === "splash" && LIQUIDS[hole.liquid].wet;
+          if (splash || ev.kind === "sand" || turf) {
             L.fx.push({
               x: at.x,
               y: at.y,
@@ -1119,7 +1121,9 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         cam.yaw += dy * ease(2.2);
         const tx = pose.x - Math.cos(cam.yaw) * back;
         const ty = pose.y - Math.sin(cam.yaw) * back;
-        const tz = Math.max(groundZ(hole, tx, ty) + up, gz + up, pose.z + up * 0.6);
+        // Over a drop it stays up at the decks' level and watches the item fall away.
+        const rim = hole.decks ? Math.min(...hole.decks.map((d) => d.z)) + up + 1 : gz;
+        const tz = Math.max(groundZ(hole, tx, ty) + up, gz + up, pose.z + up * 0.6, rim);
         const k = ease(10);
         cam.x += (tx - cam.x) * k;
         cam.y += (ty - cam.y) * k;
@@ -1233,7 +1237,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const lie = lieAt(hole, S.spot.x, S.spot.y);
-      const d = it ? (approachFor(hole, S.spot, it, a, lie)?.full ?? reach(it, lie)) : 0;
+      const d = it ? (approachFor(hole, S.spot, it, a, lie)?.full ?? reach(it, lie, hole)) : 0;
       drawPlan(ctx, hole, w, h, {
         ball: L.pose ? { x: L.pose.x, y: L.pose.y } : S.spot,
         trail: S.log.map((l) => l.from),

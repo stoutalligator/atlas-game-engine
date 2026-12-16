@@ -6,8 +6,11 @@
 
 import {
   BLUFF,
+  type Deck,
   type GolfHole,
   PAST_PIN,
+  alongLine,
+  deckHalf,
   fairwayHalfAt,
   groundZ,
   pastShore,
@@ -67,11 +70,12 @@ function makeGroundColors(t: Theme) {
   const ground = hexToRgb(t.ground);
   const felt = hexToRgb(t.felt);
   // Grass is grass whatever the park: the rough a deep, longer green, the
-  // fairway a bright mown one; past the boundary, the park's own ground.
+  // fairway a bright mown one; past the boundary, the park's own ground. (Ice,
+  // the Moon's dust and roofs bring their own.)
   return {
     out: shadeRgb(ground, -0.03),
-    rough: shadeRgb(mixRgb(felt, ground, 0.28), -0.08),
-    fairway: shadeRgb(mixRgb(felt, ground, 0.12), 0.2),
+    rough: t.turf ? hexToRgb(t.turf.rough) : shadeRgb(mixRgb(felt, ground, 0.28), -0.08),
+    fairway: t.turf ? hexToRgb(t.turf.fairway) : shadeRgb(mixRgb(felt, ground, 0.12), 0.2),
     rock: hexToRgb(t.rock),
     beach: hexToRgb(t.sand),
     sea: hexToRgb(t.water),
@@ -209,9 +213,12 @@ function buildMesh(h: GolfHole): Mesh {
             ? "beach"
             : beyond
               ? "out"
-              : fairway
-                ? "fairway"
-                : "rough";
+              : h.oases
+                ? // The dunes are sand right across: the oases are drawn over it.
+                  "beach"
+                : fairway
+                  ? "fairway"
+                  : "rough";
       const lit = (nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) / len;
       let amt = isSea ? 0 : Math.max(-0.4, Math.min(0.3, (lit - SUN[2]) * 4.2));
       // Rock takes the light more softly, so a dark stone stays dark.
@@ -247,10 +254,255 @@ function buildMesh(h: GolfHole): Mesh {
 function meshFor(h: GolfHole): Mesh {
   let m = meshes.get(h);
   if (!m) {
-    m = buildMesh(h);
+    m = h.decks ? buildDeckMesh(h, h.decks) : buildMesh(h);
     meshes.set(h, m);
   }
   return m;
+}
+
+// ── decks ─────────────────────────────────────────────────────────────────
+
+/** A mesh built face by face, each lit by the sun from its own normal. */
+function meshBuilder() {
+  const V: number[] = [];
+  const Q: number[] = [];
+  const COL: number[] = [];
+  const rgb: [number, number, number][] = [];
+  const index = new Map<string, number>();
+  const vert = (x: number, y: number, z: number) => {
+    V.push(x, y, z);
+    return V.length / 3 - 1;
+  };
+  const P = (i: number) => [V[i * 3], V[i * 3 + 1], V[i * 3 + 2]];
+  /**
+   * A face (four corners, or three with one repeated) in a base colour. Its
+   * normal faces up, or for a wall, `out` (horizontal, away from the deck).
+   */
+  const face = (
+    ids: [number, number, number, number],
+    base: number[],
+    extra = 0,
+    out: [number, number] | null = null,
+    soft = 1,
+  ) => {
+    const [A, B, C, D] = ids.map(P);
+    let nx: number;
+    let ny: number;
+    let nz: number;
+    if (out) {
+      const l = Math.hypot(out[0], out[1]) || 1;
+      // A wall leaning a little out or in (an island's underside faces down).
+      const e1 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+      const e2 = [D[0] - B[0], D[1] - B[1], D[2] - B[2]];
+      const cz = e1[0] * e2[1] - e1[1] * e2[0];
+      const cl = Math.hypot(e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], cz) || 1;
+      const down = -Math.abs(cz / cl);
+      nx = (out[0] / l) * Math.sqrt(1 - down * down);
+      ny = (out[1] / l) * Math.sqrt(1 - down * down);
+      nz = down;
+    } else {
+      const e1 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+      const e2 = [D[0] - B[0], D[1] - B[1], D[2] - B[2]];
+      nx = e1[1] * e2[2] - e1[2] * e2[1];
+      ny = e1[2] * e2[0] - e1[0] * e2[2];
+      nz = e1[0] * e2[1] - e1[1] * e2[0];
+      if (nz < 0) {
+        nx = -nx;
+        ny = -ny;
+        nz = -nz;
+      }
+      const l = Math.hypot(nx, ny, nz) || 1;
+      nx /= l;
+      ny /= l;
+      nz /= l;
+    }
+    const lit = nx * SUN[0] + ny * SUN[1] + nz * SUN[2];
+    const amt = Math.max(-0.45, Math.min(0.3, (lit - SUN[2]) * 4.2)) * soft + extra;
+    const shaded = shadeRgb(base, Math.round(amt * 100) / 100);
+    const key = shaded.map(Math.round).join(",");
+    let ci = index.get(key);
+    if (ci === undefined) {
+      ci = rgb.length;
+      rgb.push(shaded);
+      index.set(key, ci);
+    }
+    Q.push(...ids);
+    COL.push(ci);
+  };
+  const done = (): Mesh => ({
+    v: Float64Array.from(V),
+    q: Uint32Array.from(Q),
+    color: Uint16Array.from(COL),
+    rgb,
+    wet: new Set(),
+  });
+  return { vert, face, done };
+}
+
+/**
+ * Islands in the sky or a city's roofs: each deck's flat top (mown up the
+ * middle of the ones in play), and under it an island's earthy underside
+ * tapering to a point, or a building's walls, floor by floor, down to the
+ * street.
+ */
+function buildDeckMesh(h: GolfHole, decks: Deck[]): Mesh {
+  const theme = THEMES[h.theme];
+  const C = groundColors(theme);
+  const isles = h.feature === "skyIslands";
+  const floor = h.floor ?? -40;
+  const B = meshBuilder();
+  const earth = hexToRgb(theme.rock);
+  const glass = mixRgb(hexToRgb("#1e3a5f"), hexToRgb(WEATHER[h.weather].skyBottom), 0.35);
+  const lip = shadeRgb(C.rough, -0.25);
+  const vert = B.vert;
+  for (const d of decks) {
+    const c = Math.cos(d.rot);
+    const sn = Math.sin(d.rot);
+    const at = (u: number, v: number): [number, number] => [
+      d.x + u * c - v * sn,
+      d.y + u * sn + v * c,
+    ];
+    const step = d.play ? 5 : isles ? 9 : 2 * d.hl;
+    const n = Math.max(1, Math.ceil((2 * d.hl) / step));
+    const us = Array.from({ length: n + 1 }, (_, k) => -d.hl + (2 * d.hl * k) / n);
+    // Columns: the edge, the fairway's edge, and across the middle.
+    const grid: number[][] = [];
+    const mown: boolean[] = [];
+    for (const u of us) {
+      const half = Math.max(0.4, deckHalf(d, u * 0.999));
+      let fw = half * 0.5;
+      let isFair = false;
+      if (d.play) {
+        const [x, y] = at(u, 0);
+        const s = alongLine(h, x, y).s;
+        fw = Math.max(half * 0.2, Math.min(fairwayHalfAt(h, s), half - 1.5));
+        isFair = s >= h.fairwayFrom && s <= h.length;
+      }
+      mown.push(isFair);
+      const vs = [-half, -fw, -fw / 2, 0, fw / 2, fw, half];
+      grid.push(vs.map((v) => vert(...at(u, v), d.z)));
+    }
+    for (let r = 0; r + 1 < grid.length; r++) {
+      for (let k = 0; k + 1 < 7; k++) {
+        const fair = d.play && mown[r] && mown[r + 1] && k >= 1 && k <= 4;
+        const base = fair ? C.fairway : C.rough;
+        const stripe = fair
+          ? Math.floor(us[r] / 10) % 2
+            ? -0.035
+            : 0.02
+          : (jitter(r, k) - 0.5) * 0.03;
+        B.face([grid[r][k], grid[r][k + 1], grid[r + 1][k + 1], grid[r + 1][k]], base, stripe);
+      }
+    }
+    // The rim, going round: one side, the far end, the other side, the near end.
+    const ring: { u: number; v: number }[] = [];
+    for (let r = 0; r < us.length; r++)
+      ring.push({ u: us[r], v: Math.max(0.4, deckHalf(d, us[r] * 0.999)) });
+    for (let r = us.length - 1; r >= 0; r--)
+      ring.push({ u: us[r], v: -Math.max(0.4, deckHalf(d, us[r] * 0.999)) });
+    const m = ring.length;
+    if (isles) {
+      // Earth under the grass, tapering to a point of rock.
+      const levels: [number, number][] = [
+        [1, 0],
+        [0.97, -2],
+        [0.78, -8],
+        [0.5, -16],
+        [0.18, -25],
+      ];
+      const rings = levels.map(([k, dz]) =>
+        ring.map(({ u, v }) => vert(...at(u * k, v * k), d.z + dz * (0.5 + d.hw / 60))),
+      );
+      const tip = vert(d.x, d.y, d.z - 30 * (0.5 + d.hw / 60));
+      for (let i = 0; i < m; i++) {
+        const j = (i + 1) % m;
+        const mid = ring[i];
+        const [ox, oy] = [mid.u * c - mid.v * sn, mid.u * sn + mid.v * c];
+        for (let L = 0; L + 1 < rings.length; L++) {
+          const base = L === 0 ? lip : earth;
+          const band = (L % 2 ? -0.06 : 0.04) + (jitter(i, L) - 0.5) * 0.06;
+          B.face(
+            [rings[L][i], rings[L][j], rings[L + 1][j], rings[L + 1][i]],
+            base,
+            band,
+            [ox, oy],
+            0.6,
+          );
+        }
+        const last = rings[rings.length - 1];
+        B.face([last[i], last[j], tip, tip], shadeRgb(earth, -0.2), 0, [ox, oy], 0.6);
+      }
+    } else {
+      // A building: a parapet, then floors of wall and window down to the street.
+      // (Every other point round a roof in play: its sides are straight.)
+      const corners = ring.filter(
+        (_, i) => i === 0 || i === n || i === n + 1 || i === m - 1 || (d.play && i % 2 === 0),
+      );
+      const k = corners.length;
+      const top = corners.map(({ u, v }) => vert(...at(u, v), d.z));
+      const storey = 3.6;
+      const floors = Math.max(1, Math.ceil((d.z - floor) / storey));
+      for (let i = 0; i < k; i++) {
+        const j = (i + 1) % k;
+        const a = corners[i];
+        const b = corners[j];
+        // Ends of a side, with no wall across the middle of the roof.
+        if (Math.hypot(a.u - b.u, a.v - b.v) < 0.01) continue;
+        const mu = (a.u + b.u) / 2;
+        const mv = (a.v + b.v) / 2;
+        const out: [number, number] = [mu * c - mv * sn, mu * sn + mv * c];
+        let upper = [top[i], top[j]];
+        // Floor by floor near the top, where it shows; in threes further down.
+        for (let f = 0, chunk = 1; f < floors; f += chunk) {
+          chunk = d.play && f < 4 ? 1 : 3;
+          const z0 = d.z - f * storey;
+          const zMid = Math.max(floor, z0 - storey * chunk * 0.45);
+          const z1 = Math.max(floor, z0 - storey * chunk);
+          const midA = vert(...at(a.u, a.v), zMid);
+          const midB = vert(...at(b.u, b.v), zMid);
+          const lowA = vert(...at(a.u, a.v), z1);
+          const lowB = vert(...at(b.u, b.v), z1);
+          B.face([upper[0], upper[1], midB, midA], C.rock, (jitter(i, f) - 0.5) * 0.03, out, 0.7);
+          B.face([midA, midB, lowB, lowA], d.play || f % 2 ? glass : C.rock, -0.05, out, 0.5);
+          upper = [lowA, lowB];
+          if (z1 <= floor) break;
+        }
+      }
+    }
+  }
+  if (!isles) {
+    // The street, far below: blocks of asphalt with pavements between.
+    let x0 = Number.POSITIVE_INFINITY;
+    let y0 = Number.POSITIVE_INFINITY;
+    let x1 = Number.NEGATIVE_INFINITY;
+    let y1 = Number.NEGATIVE_INFINITY;
+    for (const d of decks) {
+      const r = Math.max(d.hl, d.hw);
+      x0 = Math.min(x0, d.x - r);
+      y0 = Math.min(y0, d.y - r);
+      x1 = Math.max(x1, d.x + r);
+      y1 = Math.max(y1, d.y + r);
+    }
+    const cell = 30;
+    const asphalt = hexToRgb(theme.ground);
+    const pave = shadeRgb(asphalt, 0.25);
+    const ids: number[][] = [];
+    const nx = Math.ceil((x1 - x0 + 120) / cell);
+    const ny = Math.ceil((y1 - y0 + 120) / cell);
+    for (let j = 0; j <= ny; j++) {
+      ids.push([]);
+      for (let i = 0; i <= nx; i++)
+        ids[j].push(B.vert(x0 - 60 + i * cell, y0 - 60 + j * cell, floor));
+    }
+    for (let j = 0; j < ny; j++)
+      for (let i = 0; i < nx; i++)
+        B.face(
+          [ids[j][i], ids[j][i + 1], ids[j + 1][i + 1], ids[j + 1][i]],
+          i % 3 === 0 || j % 3 === 0 ? pave : asphalt,
+          (jitter(i, j) - 0.5) * 0.05,
+        );
+  }
+  return B.done();
 }
 
 const HAZE_STEPS = 12;

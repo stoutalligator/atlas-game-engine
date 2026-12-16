@@ -6,7 +6,7 @@ import { Button, GameShell, ResultPanel } from "../../ui/Shell.js";
 import { PuttyPlay, type RoundSave, freshRound, scoreName } from "./PuttyPlay.js";
 import { maxStrokes } from "./bot.js";
 import { dayPlan } from "./day.js";
-import { type GolfHole, featureName } from "./hole.js";
+import { type GolfHole, LIQUIDS, type Liquid, featureName } from "./hole.js";
 import { SPECS } from "./items.js";
 import { THEMES } from "./themes.js";
 import "./putty.css";
@@ -63,9 +63,9 @@ export function withDay(
 
 const DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-/** The items played, in order, with a mark after any that went in the water (or lava) or out. */
-export function itemTrail(save: RoundSave, lava = false): string {
-  const wet = lava ? "🔥" : "💦";
+/** The items played, in order, with a mark after any that went in the water (or lava, or over an edge) or out. */
+export function itemTrail(save: RoundSave, liquid: Liquid = "water"): string {
+  const wet = LIQUIDS[liquid].mark;
   return save.log
     .map(
       (l) =>
@@ -75,9 +75,14 @@ export function itemTrail(save: RoundSave, lava = false): string {
 }
 
 /** e.g. "ATLAS Putty #12 · Birdie (4) 🏌️🥏🏈🌽" (the game link goes under it). */
-export function shareText(number: number, par: number, save: RoundSave, lava = false): string {
+export function shareText(
+  number: number,
+  par: number,
+  save: RoundSave,
+  liquid: Liquid = "water",
+): string {
   const name = scoreName(save.strokes, par, save.holed).replace(/!$/, "");
-  return `ATLAS Putty #${number} · ${name} (${save.holed ? save.strokes : maxStrokes(par)}) ${itemTrail(save, lava)}`;
+  return `ATLAS Putty #${number} · ${name} (${save.holed ? save.strokes : maxStrokes(par)}) ${itemTrail(save, liquid)}`;
 }
 
 export function PuttyDay({ date, hole, round, onRound, history, note }: PuttyDayProps) {
@@ -93,7 +98,7 @@ export function PuttyDay({ date, hole, round, onRound, history, note }: PuttyDay
 
   const save = practice ? practice.save : round;
   const theme = THEMES[hole.theme];
-  const lava = hole.liquid === "lava";
+  const liquid = hole.liquid;
   const showResult = !practice && finished && round.done;
 
   // Bring the scorecard into view when the round ends (not when a finished day is reopened).
@@ -139,7 +144,7 @@ export function PuttyDay({ date, hole, round, onRound, history, note }: PuttyDay
           <span className="pt-practice-line">
             <span>
               Practice · <b>{scoreName(practice.save.strokes, hole.par, practice.save.holed)}</b> in{" "}
-              {strokesOf(practice.save)} · {itemTrail(practice.save, lava)}
+              {strokesOf(practice.save)} · {itemTrail(practice.save, liquid)}
             </span>
             <Button variant="accent" onClick={newPractice}>
               Again
@@ -183,7 +188,7 @@ export function PuttyDay({ date, hole, round, onRound, history, note }: PuttyDay
               label: `Shot ${i + 1}`,
               value:
                 l.outcome === "water"
-                  ? `${lava ? "Lava" : "Water"} +1`
+                  ? LIQUIDS[liquid].tile
                   : l.outcome === "oob"
                     ? "Out +1"
                     : l.outcome === "holed"
@@ -191,7 +196,7 @@ export function PuttyDay({ date, hole, round, onRound, history, note }: PuttyDay
                       : `${Math.round(Math.hypot(l.to.x - l.from.x, l.to.y - l.from.y))} m`,
               note: `${SPECS[l.item].emoji} ${SPECS[l.item].name}`,
             }))}
-            shareText={withShareLink("putty", shareText(plan.number, hole.par, round, lava))}
+            shareText={withShareLink("putty", shareText(plan.number, hole.par, round, liquid))}
             history={NO_STATS}
             historyCells={historyCells(puttyStats(history ?? {}, date))}
             actions={
