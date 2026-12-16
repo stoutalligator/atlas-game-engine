@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { formatClock } from "../../core/daily.js";
 import { useCompletion, useDailyProgress, usePuzzleDate, useTicker } from "../../core/progress.js";
 import { withShareLink } from "../../core/share.js";
 import { historyKey, localStorageAdapter } from "../../core/storage.js";
@@ -9,7 +8,6 @@ import { PuttyDay, type PuttyHistory, shareText, withDay } from "./PuttyDay.js";
 import { type RoundSave, freshRound, scoreName } from "./PuttyPlay.js";
 import { maxStrokes } from "./bot.js";
 import { dayPlan, holeFor } from "./day.js";
-import { featureName } from "./hole.js";
 import { puttyHoleId, puttyScheduledVariant } from "./schedule.js";
 import type { PuttyProof } from "./verify.js";
 
@@ -137,7 +135,6 @@ function PuttyGame({
           value: scoreName(round.strokes, hole.par, round.holed).replace(/!$/, ""),
         },
         { label: "Strokes", value: String(strokes), note: `par ${hole.par}` },
-        { label: "Time", value: formatClock(round.seconds), note: featureName(hole) },
       ],
       score: { moves: strokes, par: hole.par },
       proof,
@@ -157,15 +154,13 @@ function PuttyGame({
 
   if (!round) return <GameLoading game="putty" />;
   return (
-    <div className="pt-frame">
-      <PuttyDay
-        date={date}
-        hole={hole}
-        round={round}
-        onRound={onRound}
-        history={history}
-        note={note}
-      />
-    </div>
+    <PuttyDay
+      date={date}
+      hole={hole}
+      round={round}
+      onRound={onRound}
+      history={history}
+      note={note}
+    />
   );
 }

@@ -34,6 +34,7 @@ import {
   tracePoly,
   tracePolyline,
 } from "./render.js";
+import { type Mat3, apply } from "./spin3d.js";
 import {
   drawArrow,
   drawBag,
@@ -59,6 +60,8 @@ export interface ItemPose {
   pitch: number;
   /** Turn so far (a ball's roll, a disc's spin). */
   spin: number;
+  /** A ball's 3D turn (the softball), so its seams roll over the turf the way it moves. */
+  orient?: Mat3;
   /** An arrow stuck in the ground. */
   stuck: boolean;
   /** Recent path through the air, oldest first: drawn as a fading streak. */
@@ -930,9 +933,18 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
         case "soccer":
           drawSoccerBall(ctx, c[0], c[1], r, o.spin);
           break;
-        case "softball":
-          drawSoftball(ctx, c[0], c[1], r, o.spin);
+        case "softball": {
+          const m = o.orient;
+          // Body → camera space (right, up, forward): the world turn, then the view's.
+          const view = m
+            ? (q: V3) => {
+                const w = apply(m, q);
+                return P.toCam([P.cam.x + w[0], P.cam.y + w[1], P.cam.z + w[2]]);
+              }
+            : undefined;
+          drawSoftball(ctx, c[0], c[1], r, o.spin, view);
           break;
+        }
         case "croquet":
           drawCroquetBall(ctx, c[0], c[1], r, BALL_COLORS.croquet);
           break;

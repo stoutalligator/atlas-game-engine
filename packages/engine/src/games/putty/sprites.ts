@@ -217,49 +217,105 @@ export function drawFootball(
 }
 
 /** A yellow softball with its red figure-eight stitching. */
-export function drawSoftball(ctx: Ctx, x: number, y: number, r: number, spin = 0) {
+export function drawSoftball(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  spin = 0,
+  /** Body → camera space (right, up, forward), for seams that turn with the ball in 3D. */
+  view?: (q: [number, number, number]) => [number, number, number],
+) {
   ctx.save();
   sphere(ctx, x, y, r, "#f4fb8a", "#a9b21c");
   if (r >= 4) {
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
     ctx.clip();
-    ctx.translate(x, y);
-    ctx.rotate(spin);
-    ctx.strokeStyle = "#d62828";
-    ctx.lineWidth = Math.max(1, r * 0.07);
-    for (const s of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(
-        s * r * 1.05,
-        0,
-        r * 0.72,
-        s < 0 ? -0.95 : Math.PI - 0.95,
-        s < 0 ? 0.95 : Math.PI + 0.95,
-      );
-      ctx.stroke();
-      if (r >= 10) {
-        // Stitches across each seam.
-        ctx.lineWidth = Math.max(0.8, r * 0.04);
-        for (let k = -3; k <= 3; k++) {
-          const a = (s < 0 ? 0 : Math.PI) + k * 0.25;
-          const mx = s * r * 1.05 + Math.cos(a) * r * 0.72;
-          const my = Math.sin(a) * r * 0.72;
-          const nx = Math.cos(a);
-          const ny = Math.sin(a);
-          ctx.beginPath();
-          ctx.moveTo(mx - nx * r * 0.07 - ny * r * 0.05, my - ny * r * 0.07 + nx * r * 0.05);
-          ctx.lineTo(mx + nx * r * 0.07 + ny * r * 0.05, my + ny * r * 0.07 - nx * r * 0.05);
-          ctx.stroke();
-        }
-        ctx.lineWidth = Math.max(1, r * 0.07);
-      }
-    }
+    if (view) seams3d(ctx, x, y, r, view);
+    else seamsFlat(ctx, x, y, r, spin);
   }
   ctx.restore();
   ctx.save();
   glint(ctx, x, y, r, 0.5);
   ctx.restore();
+}
+
+/** The seam as drawn face-on (sprites in the bag, or with no 3D turn): turning in the picture plane. */
+function seamsFlat(ctx: Ctx, x: number, y: number, r: number, spin: number) {
+  ctx.translate(x, y);
+  ctx.rotate(spin);
+  ctx.strokeStyle = "#d62828";
+  ctx.lineWidth = Math.max(1, r * 0.07);
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.arc(
+      s * r * 1.05,
+      0,
+      r * 0.72,
+      s < 0 ? -0.95 : Math.PI - 0.95,
+      s < 0 ? 0.95 : Math.PI + 0.95,
+    );
+    ctx.stroke();
+  }
+}
+
+/** The seam's figure-eight (a "tennis ball" curve on the unit sphere). */
+const SEAM_A = 0.28;
+const SEAM_B = 2 * Math.sqrt(SEAM_A * (1 - SEAM_A));
+const SEAM_N = 96;
+const seamAt = (t: number): [number, number, number] => [
+  (1 - SEAM_A) * Math.cos(t) + SEAM_A * Math.cos(3 * t),
+  (1 - SEAM_A) * Math.sin(t) - SEAM_A * Math.sin(3 * t),
+  SEAM_B * Math.sin(2 * t),
+];
+
+/**
+ * The seam in 3D: the curve on the ball turned by `view`, drawn where it faces the camera (the
+ * view looks along +forward, so the near side has forward < 0), with stitches across it up close.
+ */
+function seams3d(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  view: (q: [number, number, number]) => [number, number, number],
+) {
+  const pts = Array.from({ length: SEAM_N + 1 }, (_, k) => view(seamAt((k / SEAM_N) * TAU)));
+  const sx = (c: [number, number, number]) => x + c[0] * r;
+  const sy = (c: [number, number, number]) => y - c[1] * r;
+  ctx.strokeStyle = "#d62828";
+  ctx.lineCap = "round";
+  ctx.lineWidth = Math.max(1, r * 0.07);
+  ctx.beginPath();
+  let pen = false;
+  for (const c of pts) {
+    if (c[2] < 0.02) {
+      if (pen) ctx.lineTo(sx(c), sy(c));
+      else ctx.moveTo(sx(c), sy(c));
+      pen = true;
+    } else pen = false;
+  }
+  ctx.stroke();
+  if (r < 10) return;
+  // Stitches: short dashes across the seam, every few points on the near side.
+  ctx.lineWidth = Math.max(0.8, r * 0.04);
+  ctx.beginPath();
+  for (let k = 0; k < SEAM_N; k += 4) {
+    const c = pts[k];
+    if (c[2] > -0.15) continue;
+    const n = pts[k + 1];
+    // Across the seam: the point × the seam's direction, both in camera space.
+    const d: [number, number, number] = [n[0] - c[0], n[1] - c[1], n[2] - c[2]];
+    const ax = c[1] * d[2] - c[2] * d[1];
+    const ay = c[2] * d[0] - c[0] * d[2];
+    const l = Math.hypot(ax, ay) || 1;
+    const u = (r * 0.09 * ax) / l;
+    const v = (r * 0.09 * ay) / l;
+    ctx.moveTo(sx(c) - u, sy(c) + v);
+    ctx.lineTo(sx(c) + u, sy(c) - v);
+  }
+  ctx.stroke();
 }
 
 /** A golf ball: white, softly dimpled. */

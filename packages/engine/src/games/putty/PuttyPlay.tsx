@@ -61,6 +61,7 @@ import {
   swing,
 } from "./items.js";
 import { type Camera, type Projector, makeProjector } from "./render.js";
+import { IDENTITY, type Mat3, rollOn, spinInAir } from "./spin3d.js";
 import { drawJavelin, drawSoccerBall, drawSoftball } from "./sprites.js";
 import { THEMES, WEATHER } from "./themes.js";
 
@@ -249,7 +250,7 @@ const AIR_SPIN: Record<ItemId, number> = {
 };
 const ROLL_SPIN: Record<ItemId, number> = {
   driver: 0,
-  softball: 2.5,
+  softball: 8,
   frisbee: 0,
   football: 1.2,
   soccer: 1.6,
@@ -331,8 +332,12 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
       rate: number;
       /** Turn so far, and where it was last frame (it turns as it moves, not after). */
       spin: number;
+      /** A ball's 3D turn, for markings that roll the way it moves (the softball). */
+      orient: Mat3;
       last: { el: number; x: number; y: number } | null;
     },
+    /** How the last ball played was turned when it stopped, so it lies as it came to rest. */
+    restOrient: IDENTITY as Mat3,
     pose: null as ItemPose | null,
     ctl: idleCtl(),
     confetti: [] as Confetti[],
@@ -527,6 +532,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
       played: 0,
       rate: used === "croquet" ? 1 : PLAY_RATE,
       spin: 0,
+      orient: IDENTITY,
       last: null,
     };
     setBanner(null);
@@ -965,6 +971,10 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           const moved = Math.hypot(f.x - sh.last.x, f.y - sh.last.y);
           const dEl = Math.max(0, Math.min(el, res.duration) - sh.last.el);
           sh.spin += air ? dEl * AIR_SPIN[sh.item] : moved * ROLL_SPIN[sh.item];
+          if (sh.item === "softball")
+            sh.orient = air
+              ? spinInAir(sh.orient, f.x - sh.last.x, f.y - sh.last.y, dEl * AIR_SPIN.softball)
+              : rollOn(sh.orient, hole, sh.last.x, sh.last.y, f.x, f.y, ROLL_SPIN.softball);
           if (!air) sh.rolled += dEl;
         }
         sh.last = { el: Math.min(el, res.duration), x: f.x, y: f.y };
@@ -976,11 +986,13 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           h: f.h,
           pitch: Math.atan2(f.z - f0.z, Math.max(1e-3, dist)),
           spin: sh.spin,
+          orient: sh.orient,
           stuck: res.pose.stuck && el >= res.duration,
           tracer: tracerOf(hole, res, Math.min(el, res.duration)),
         };
         if (el >= res.duration + 0.5) {
           const used = L.shot.item;
+          L.restOrient = L.shot.orient;
           L.shot = null;
           settle(res, used);
         }
@@ -1006,6 +1018,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           h: L.yawTarget + L.yawNudge,
           pitch: 0,
           spin: 0,
+          orient: L.restOrient,
           stuck: sticks(last.item),
         };
       } else if (S.done && S.log.length) {
@@ -1018,6 +1031,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           h: 0,
           pitch: 0,
           spin: 0,
+          orient: L.restOrient,
           stuck: sticks(last.item),
         };
       }

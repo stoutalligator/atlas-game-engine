@@ -82,6 +82,15 @@
   --ag-accent-ink: #0c4a6e;
 }
 
+.ag-root[data-accent="lime"] {
+  --ag-accent: #65a30d;
+  --ag-accent-strong: #4d7c0f;
+  --ag-accent-line: #a3e635;
+  --ag-accent-soft: #f7fee7;
+  --ag-accent-tint: #ecfccb;
+  --ag-accent-ink: #365314;
+}
+
 .ag-root[data-accent="orange"] {
   --ag-accent: #ea580c;
   --ag-accent-strong: #c2410c;
@@ -367,6 +376,11 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+}
+.ag-result__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .ag-result__headline {
   color: var(--ag-ink);
