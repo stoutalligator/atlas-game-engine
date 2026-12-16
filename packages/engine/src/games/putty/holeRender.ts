@@ -47,7 +47,7 @@ import {
   drawSoccerBall,
   drawSoftball,
 } from "./sprites.js";
-import { groundColors, terrainItems } from "./terrainRender.js";
+import { SUN, groundColors, terrainItems } from "./terrainRender.js";
 import { THEMES, type Theme } from "./themes.js";
 
 /** Something in play, where it is and which way it's going. */
@@ -168,6 +168,44 @@ function patchPts(
   });
 }
 
+const BOWL_N = 28;
+/** A bunker's rings, rim to floor, and how steep its wall is between each. */
+const BOWL: [number, number][] = [
+  [1, 1.3],
+  [0.84, 0.8],
+  [0.64, 0.4],
+  [0.42, 0],
+];
+/**
+ * A bunker as a hollow: rings stepping in from the rim, each piece of wall
+ * lit by the ground's sun, so the wall facing it is bright and the wall the
+ * rim shades is dark, round a flat floor. Pieces as [outline, fill].
+ */
+function bowlOf(sp: Patch, z: (x: number, y: number) => number, sand: string): [V3[], string][] {
+  const rings = BOWL.map(([t]) => patchPts({ ...sp, rx: sp.rx * t, ry: sp.ry * t }, z, BOWL_N));
+  const out: [V3[], string][] = [[rings[0], sand]];
+  for (let r = 0; r + 1 < rings.length; r++) {
+    const k = BOWL[r][1];
+    for (let j = 0; j < BOWL_N; j++) {
+      const a = rings[r][j];
+      const b = rings[r][(j + 1) % BOWL_N];
+      // The wall's inward normal: down the slope towards the middle, and up.
+      const mx = (a[0] + b[0]) / 2 - sp.x;
+      const my = (a[1] + b[1]) / 2 - sp.y;
+      const m = Math.hypot(mx, my) || 1;
+      const n = Math.hypot(k, 1);
+      const lit = (((-k * mx) / m) * SUN[0] + ((-k * my) / m) * SUN[1] + SUN[2]) / n;
+      const amt = Math.max(-0.32, Math.min(0.2, (lit - SUN[2]) * 1.4));
+      out.push([
+        [a, b, rings[r + 1][(j + 1) % BOWL_N], rings[r + 1][j]],
+        shade(sand, amt - 0.04 * r),
+      ]);
+    }
+  }
+  out.push([rings[rings.length - 1], shade(sand, -0.1)]);
+  return out;
+}
+
 /**
  * Shapes on the ground that never change for a hole (the green and its
  * shading, bunkers, ponds, the tee), worked out once rather than every frame.
@@ -241,13 +279,13 @@ export function drawHole(
   );
 
   h.sand.forEach((sp, i) => {
-    const lip = once(h, `lip${i}`, () => patchPts(sp, drape(0.05), 32, 0.6));
-    const bed = once(h, `bed${i}`, () => patchPts(sp, drape(0.04)));
+    const lip = once(h, `lip${i}`, () => patchPts(sp, drape(0.05), BOWL_N, 0.6));
+    const bowl = once(h, `bowl${i}`, () => bowlOf(sp, drape(0.04), theme.sand));
     onGround(
       lip,
       () => {
         fillPoly(ctx, P, lip, shade(theme.sand, -0.2));
-        fillPoly(ctx, P, bed, theme.sand);
+        for (const [pts, fill] of bowl) fillPoly(ctx, P, pts, fill, fill, 0.8);
       },
       (x, y) => inPatch(sp, x, y, 1),
     );

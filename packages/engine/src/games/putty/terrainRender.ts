@@ -24,7 +24,7 @@ import { type Item, type Projector, type V3, hexToRgb, mix, tracePoly } from "./
  * The sun for the ground: lower and more to the side than for objects, so
  * slopes facing it and away from it read clearly as hills.
  */
-const SUN: V3 = (() => {
+export const SUN: V3 = (() => {
   const v: V3 = [-0.62, -0.3, 0.55];
   const l = Math.hypot(...v);
   return [v[0] / l, v[1] / l, v[2] / l];
