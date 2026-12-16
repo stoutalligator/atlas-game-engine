@@ -1147,30 +1147,46 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         cam.yaw += dy * (L.camPlaced ? ease(7) : 1);
         const gz = groundZ(hole, S.spot.x, S.spot.y);
         // Never in the ground behind the spot when it rises (a bank, a valley
-        // side): come in closer, and failing that lift clear of it.
+        // side, a slope running down the shot): of a few places behind it, lifted
+        // clear of the ground, take the one looking least steeply down on the
+        // spot, so the view down the shot isn't tipped into the turf.
         const margin = near ? 1.1 : 2;
         let cx = S.spot.x;
         let cy = S.spot.y;
-        let clear = gz;
+        let camZ = gz + up;
         let dist = back;
+        let steep = Number.POSITIVE_INFINITY;
         for (const f of [1, 0.75, 0.55, 0.4]) {
-          dist = back * f;
-          cx = S.spot.x - Math.cos(cam.yaw) * dist;
-          cy = S.spot.y - Math.sin(cam.yaw) * dist;
-          clear = Math.max(
-            groundZ(hole, cx, cy),
-            groundZ(hole, (cx + S.spot.x) / 2, (cy + S.spot.y) / 2),
+          const d = back * f;
+          const x = S.spot.x - Math.cos(cam.yaw) * d;
+          const y = S.spot.y - Math.sin(cam.yaw) * d;
+          const clear = Math.max(
+            groundZ(hole, x, y),
+            groundZ(hole, (x + S.spot.x) / 2, (y + S.spot.y) / 2),
           );
-          if (clear + margin <= gz + up) break;
+          const z = Math.max(gz + up, clear + margin);
+          if ((z - gz) / d < steep) {
+            steep = (z - gz) / d;
+            [cx, cy, camZ, dist] = [x, y, z, d];
+          }
         }
-        const camZ = Math.max(gz + up, clear + margin);
         cam.x += (cx - cam.x) * k;
         cam.y += (cy - cam.y) * k;
         cam.z += (camZ - cam.z) * k;
-        // Look at a point down the shot: the pin if it's close, else well
-        // ahead; tipped down enough to keep the spot itself in view.
-        const look = Math.min(pinD, near ? 14 : 110) + dist;
-        const want = Math.max(Math.atan2(camZ - gz, look), Math.atan2(camZ - gz, dist) - 0.38);
+        // Look at the ground down the shot (the pin if it's close, else well
+        // ahead), tipped down enough to keep the spot in view, but never so far
+        // that the ground ahead (downhill, uphill) leaves the top of the view.
+        const lookD = Math.min(pinD, near ? 14 : 110);
+        const aheadZ = groundZ(
+          hole,
+          S.spot.x + Math.cos(cam.yaw) * lookD,
+          S.spot.y + Math.sin(cam.yaw) * lookD,
+        );
+        const toAhead = Math.atan2(camZ - aheadZ, lookD + dist);
+        const want = Math.min(
+          Math.max(toAhead, Math.atan2(camZ - gz, dist) - 0.38),
+          toAhead + 0.26,
+        );
         cam.pitch += (want - cam.pitch) * k;
         L.camPlaced = true;
       }
