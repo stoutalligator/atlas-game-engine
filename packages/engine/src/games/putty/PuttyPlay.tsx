@@ -40,6 +40,7 @@ import {
   alongLine,
   featureName,
   groundZ,
+  holeRule,
   lieAt,
   lieName,
   pointAlong,
@@ -1609,10 +1610,11 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
               <span className="pt-title-par">
                 Par {hole.par} · {Math.round(hole.length)} m
               </span>
-              <span>
+              <span className="pt-title-look">
                 {THEMES[hole.theme].name} · {WEATHER[hole.weather].name}
                 {hole.wind.speed > 0 ? ` · wind ${mph(hole.wind.speed)} mph` : ""}
               </span>
+              {holeRule(hole) && <span className="pt-title-rule">{holeRule(hole)}</span>}
             </div>
             <div className="pt-hint pt-hint-skip">Tap to skip the flyover</div>
           </>

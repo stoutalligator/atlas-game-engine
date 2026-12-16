@@ -253,6 +253,24 @@ export function featureName(h: Pick<GolfHole, "feature" | "theme">): string {
   return FEATURES[h.feature].name;
 }
 
+/** What plays differently on a rare hole, for its title card. Ordinary holes have none. */
+export function holeRule(h: Pick<GolfHole, "feature">): string | undefined {
+  switch (h.feature) {
+    case "moon":
+      return "Low gravity · shots fly and roll twice as far";
+    case "glacier":
+      return "Icy fairway · the ball rolls further";
+    case "skyIslands":
+      return "Mind the gaps · falling off is +1 stroke";
+    case "rooftops":
+      return "Mind the gaps · falling off is +1 stroke";
+    case "dunes":
+      return "Sand everywhere · aim for the oases";
+    default:
+      return undefined;
+  }
+}
+
 export interface GolfHole {
   seed: number;
   /** 0 = Monday (open) … 6 = Sunday (tight). */

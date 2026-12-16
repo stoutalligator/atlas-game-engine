@@ -413,9 +413,19 @@
   font-size: 15px;
   font-weight: 800;
 }
-.pt-title-card span:last-child {
+.pt-title-look {
   font-size: 13px;
   opacity: 0.85;
+}
+/* A rare hole's different rules (low gravity, ice…): a gold pill under the caption. */
+.pt-title-rule {
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #facc15;
+  color: #1e293b;
+  font-size: 12px;
+  font-weight: 800;
 }
 @keyframes pt-card-in {
   from {
