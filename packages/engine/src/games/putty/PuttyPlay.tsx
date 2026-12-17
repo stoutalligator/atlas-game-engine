@@ -253,6 +253,27 @@ export interface PuttyPlayProps {
   date?: string;
 }
 
+/**
+ * The height of what's played on at a point, for the flyover: the ground, or
+ * on islands and roofs the nearest deck's top where the point is over the
+ * drop (so the camera glides along the decks, not down to the floor).
+ */
+function playZ(h: GolfHole, x: number, y: number): number {
+  const z = groundZ(h, x, y);
+  if (!h.decks || z > (h.floor ?? -40) + 10) return z;
+  let best = z;
+  let near = Number.POSITIVE_INFINITY;
+  for (const d of h.decks) {
+    if (!d.play) continue;
+    const dist = Math.hypot(d.x - x, d.y - y);
+    if (dist < near) {
+      near = dist;
+      best = d.z;
+    }
+  }
+  return best;
+}
+
 /** The flyover takes a little longer over a long hole. */
 /** Wind speed for people: whole miles per hour. */
 const mph = (ms: number) => Math.round(ms * 2.237);
@@ -1147,7 +1168,7 @@ export function PuttyPlay({
           let z = 0;
           for (const k of [-40, -20, 0, 20, 40]) {
             const q = pointAlong(hole, Math.max(-40, Math.min(hole.length, ss + k))).p;
-            z += groundZ(hole, q.x, q.y);
+            z += playZ(hole, q.x, q.y);
           }
           return z / 5;
         };
