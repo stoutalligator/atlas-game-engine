@@ -46,15 +46,15 @@ importers:
   packages/engine:
     dependencies:
       '@prisma/adapter-pg':
-        specifier: 6.19.2
+        specifier: ^6.19.2
         version: 6.19.2
-      '@prisma/client':
-        specifier: 6.19.2
-        version: 6.19.2(prisma@6.19.2(typescript@5.9.3))(typescript@5.9.3)
       pg:
         specifier: ^8.23.1
         version: 8.23.1
     devDependencies:
+      '@prisma/client':
+        specifier: 6.19.2
+        version: 6.19.2(prisma@6.19.2(typescript@5.9.3))(typescript@5.9.3)
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12

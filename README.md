@@ -272,3 +272,26 @@ npm install @stoutalligator/engine@^X.Y.Z
 ```
 
 ATLAS's `.npmrc` reads `GH_TOKEN` (a token with `read:packages`) locally and on Vercel.
+
+## Database layer (`/db`, 3.18.0+)
+
+Game content that needs a database (today: Putty's holes, schedule and bug reports) lives in the
+engine's own Postgres schema, `games`, in the same database as the host. `@stoutalligator/engine/db`
+is server-only and exports a client plus the content functions that use it:
+
+```ts
+import { createGamesDb, puttyDaysFor, puttyStatus, puttyAlert } from "@stoutalligator/engine/db";
+
+const db = createGamesDb({ connectionString: process.env.DATABASE_URL!, max: 3 }); // no ?schema=
+const days = await puttyDaysFor(db); // the game's `packs`: [{ date, variant }]
+```
+
+- The host installs `@prisma/client` (peer, `^6.19`); `pg` and the Prisma `pg` adapter come with the package.
+- The engine owns the `games` tables and their migrations (`packages/engine/prisma`). Run them with a
+  **direct** (non-pooler) URL ending `?schema=games`, so Prisma's history table lives in `games` and not
+  beside the host's. A host never lists the `games` schema in its own Prisma schema.
+- Alerts are the host's to send: `puttyAlert(status, …)` returns what to say and a dedupe key.
+- Review vocabulary for browser code (`PUTTY_BUG_CATEGORIES`, …) is exported from `/catalog`.
+- Content pipeline: `DATABASE_URL=… pnpm --filter @stoutalligator/engine putty:pipeline`.
+
+Design and rationale: [docs/decoupling.md](docs/decoupling.md).
