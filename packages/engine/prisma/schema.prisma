@@ -163,3 +163,97 @@ model BoxPlotSchedule {
   @@index([variantId])
   @@schema("games")
 }
+
+/// A Doodle source: one complete canonical shape, path or data series, stored
+/// once however many variants cut it. Geometry is in the engine's normalized
+/// canvas (1000 wide × `height`). Loaded from content/doodle/sources/*.json by
+/// `npm run doodle:generate`; "retired" sources make no new variants.
+model DoodleSource {
+  /// Stable slug, e.g. "apple" or "geo-montana". Also the variant id prefix.
+  id         String          @id
+  /// shape | line | trend
+  type       String
+  /// Shown as a pill: "food", "geography", "trends", …
+  category   String
+  /// What it is: "an apple", "Montana".
+  title      String
+  /// Overrides the engine's default prompt for the type.
+  prompt     String?
+  height     Int
+  /// { paths, guides?, labels?, series?, cuts?, family? } — the engine's DoodleSource geometry.
+  geometry   Json
+  /// { method, source, license, url?, attribution?, checkedBy, notes? }
+  provenance Json
+  /// active | retired (no more cuts) | removed (file deleted: out of the bank, kept for played days)
+  status     String          @default("active")
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  variants   DoodleVariant[]
+
+  @@index([status])
+  @@schema("games")
+}
+
+/// A playable cut of a source: only the mask is stored (the geometry comes
+/// from the source). Lands as "draft"; only "approved" variants are ever
+/// scheduled. Rejected ones keep their reason so the generator doesn't remake them.
+model DoodleVariant {
+  /// `${sourceId}~${strategy}-${targetVisibility}`, stable across runs.
+  id           String           @id
+  sourceId     String
+  /// easy | medium | hard
+  difficulty   String
+  /// { rects: [{x,y,w,h}], strategy }
+  mask         Json
+  /// { visibility, missingLength, detail, missingRuns, regionShare }
+  metrics      Json
+  /// draft | approved | rejected | retired
+  status       String           @default("draft")
+  /// One of the review reasons (too_easy, ambiguous, …) when rejected.
+  rejectReason String?
+  reviewNote   String?
+  /// Reviewer's name (content rows move between environments, so no user relation).
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  approvedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  source       DoodleSource     @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  schedule     DoodleSchedule[]
+
+  @@index([status, difficulty])
+  @@index([sourceId])
+  @@schema("games")
+}
+
+/// The daily plan: one variant per puzzle date. Kept filled 14 days ahead by
+/// `npm run doodle:schedule` (the Doodle pipeline workflow runs it daily).
+model DoodleSchedule {
+  puzzleDate String        @id
+  variantId  String
+  createdAt  DateTime      @default(now())
+  variant    DoodleVariant @relation(fields: [variantId], references: [id])
+
+  @@index([variantId])
+  @@schema("games")
+}
+
+/// A player's one Doodle submission for a date: what they saw, their simplified
+/// strokes (for the reveal) and the server's score. The score also lives on
+/// DailyGamePlay (leaderboards); these rows are deleted after 3 days by the daily cron.
+model DoodleSubmission {
+  id         String   @id @default(cuid())
+  /// The study site's User.id. The foreign key (cascade on delete) is added by SQL in the migration, not modeled here.
+  userId     String
+  puzzleDate String
+  variantId  String
+  score      Int
+  precision  Float
+  coverage   Float
+  strokes    Json
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, puzzleDate])
+  @@index([createdAt])
+  @@schema("games")
+}

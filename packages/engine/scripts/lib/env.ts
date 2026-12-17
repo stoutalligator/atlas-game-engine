@@ -38,3 +38,9 @@ export const notice = (msg: string) =>
   console.log(process.env.GITHUB_ACTIONS ? `::notice::${msg}` : `ℹ ${msg}`);
 export const warn = (msg: string) =>
   console.log(process.env.GITHUB_ACTIONS ? `::warning::${msg}` : `⚠ ${msg}`);
+
+/** Prints the message and stops, for the authoring scripts. */
+export function fail(msg: string): never {
+  console.error(`✖ ${msg}`);
+  process.exit(1);
+}
