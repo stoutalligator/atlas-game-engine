@@ -115,8 +115,8 @@ Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle
   site has its own admin.
 ## Stage 3: Release v4 (needs stages 1 and 2)
 
-- [ ] **3.1 (E, S)** Bump to 4.0.0 and write the migration notes for hosts.
-- [ ] **3.2 (E, S)** Bump the storage key `atlas-games:v2` to `v3`.
+- [x] **3.1 (E, S)** Bump to 4.0.0 and write the migration notes for hosts. Notes are in `docs/migrating-to-v4.md`. `publish.yml` sets the published version from the tag; `packages/engine/package.json` is bumped to match.
+- [x] **3.2 (E, S)** Bump the storage key `atlas-games:v2` to `v3`. Changed in `core/storage.ts`, `Shell.tsx`, `Seafarer.tsx`, the playground and the schema comment.
 - [ ] **3.3 (E, S)** Tag and publish (the `v*` tag triggers `publish.yml`). The user pushes it.
 
 ## Stage 4: Atlas cutover (needs 3.3)
