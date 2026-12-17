@@ -101,3 +101,9 @@ export {
   isBoxPlotRejectReason,
 } from "./games/box-plot/content/constants.js";
 export type { BoxPlotRejectReason } from "./games/box-plot/content/constants.js";
+export {
+  DOODLE_REJECT_REASONS,
+  DOODLE_SUBMISSION_RETENTION_DAYS,
+  isDoodleRejectReason,
+} from "./games/doodle/content/constants.js";
+export type { DoodleRejectReason } from "./games/doodle/content/constants.js";

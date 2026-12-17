@@ -49,8 +49,14 @@ Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle
   `BoxPlotVariant`, `BoxPlotSchedule`. **Engine side done** on `feature/box-plot-content` (tables and
   migration, pipeline, rules, alerts, sources and scripts). Still to do for Box Plot: Atlas swaps its
   calls over, and the migration is run on develop at the same moment (stage 4 / the next Atlas PR).
-- [ ] **2.2 (E, M)** Doodle: `DoodleSource`, `DoodleVariant`, `DoodleSchedule`,
+- [x] **2.2 (E, M)** Doodle: `DoodleSource`, `DoodleVariant`, `DoodleSchedule`,
   `DoodleSubmission` (cleared in stage 6), plus the Doodle label and submission logic.
+  **Engine side done** on `feature/doodle-content`: tables and migration, pipeline, rules, labels,
+  alerts, 193 source files, authoring scripts (`doodle:*`). Verified on PGlite: Atlas history then the
+  engine migration (twice) is idempotent, `migrate diff` reports no difference, and the pipeline made
+  476 candidates. `DoodleSubmission.userId` has no modelled relation; its FK to `public."User"` is
+  created in SQL only when that table exists. Still to do: the play flow (`doodleSubmissions.ts`) is
+  task 2.7, and Atlas swaps its calls over when the tables move.
 - [ ] **2.3 (E, L)** Outlier: `BlackSwanBank`, `BlackSwanEntity`, `BlackSwanQuestion`,
   `BlackSwanQuestionAnswer`, `BlackSwanSchedule`, `BlackSwanGuess`, plus `lib/outlier/` and
   the aliases and plan code. Largest move.

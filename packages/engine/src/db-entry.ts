@@ -76,3 +76,30 @@ export type {
   LoadedBoxPlotSources,
 } from "./games/box-plot/content/sourceFiles.js";
 export { stable as stableJson } from "./db/content.js";
+export { doodleAlert } from "./games/doodle/content/alerts.js";
+export type { DoodleAlert } from "./games/doodle/content/alerts.js";
+export { doodleLabelProblems, estimateLabelWidth } from "./games/doodle/content/labels.js";
+export {
+  generateDoodleCandidates,
+  scheduleDoodles,
+  scheduledLabelProblems,
+  syncDoodleSources,
+} from "./games/doodle/content/pipeline.js";
+export type {
+  GenerateResult as DoodleGenerateResult,
+  ScheduleResult as DoodleScheduleResult,
+  SyncResult as DoodleSyncResult,
+} from "./games/doodle/content/pipeline.js";
+export {
+  doodleHistory,
+  doodleNeedsAttention,
+  doodlePool,
+  doodleStatus,
+  doodleVariant,
+  doodleVariantIdFor,
+  hasDoodleContent,
+  pruneDoodleSubmissions,
+} from "./games/doodle/content/rules.js";
+export type { DoodleStatus } from "./games/doodle/content/rules.js";
+export { DOODLE_SOURCE_DIR, loadDoodleSourceFiles } from "./games/doodle/content/sourceFiles.js";
+export type { LoadedSources as LoadedDoodleSources } from "./games/doodle/content/sourceFiles.js";
