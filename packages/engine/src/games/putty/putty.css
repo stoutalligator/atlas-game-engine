@@ -475,3 +475,28 @@
 .pt-practice-line b {
   color: var(--ag-ink, #0f172a);
 }
+
+/* The end card's replay: each shot drawn on the hole's map. */
+.pt-replay {
+  position: relative;
+  margin: 12px auto 4px;
+  width: min(100%, 280px);
+}
+.pt-replay-map {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 12px;
+}
+.pt-replay-again {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(17, 24, 39, 0.72);
+  color: #fff;
+  font: 600 12px / 1.4 system-ui, sans-serif;
+  cursor: pointer;
+}

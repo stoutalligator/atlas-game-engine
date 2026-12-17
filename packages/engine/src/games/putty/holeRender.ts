@@ -1037,14 +1037,17 @@ export interface PlanOpts {
   compact?: boolean;
 }
 
-/** The whole hole from above, tee at the bottom. */
+/** Where a point of the hole lands on a plan: screen x and y. */
+export type PlanMap = (p: Vec2) => [number, number];
+
+/** The whole hole from above, tee at the bottom. Returns where it put the hole's points. */
 export function drawPlan(
   ctx: CanvasRenderingContext2D,
   h: GolfHole,
   w: number,
   hh: number,
   o: PlanOpts,
-): void {
+): PlanMap {
   const theme = THEMES[h.theme];
   ctx.fillStyle = shade(theme.ground, -0.32);
   ctx.fillRect(0, 0, w, hh);
@@ -1239,10 +1242,12 @@ export function drawPlan(
     ctx.fill();
     ctx.stroke();
   }
-  if (small) return;
+  const map: PlanMap = (p) => [X(p), Y(p)];
+  if (small) return map;
   // Distance.
   ctx.fillStyle = "rgba(255,255,255,0.95)";
   ctx.font = "700 12px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.fillText(`Par ${h.par} · ${Math.round(h.length)} m`, 10, 18);
+  return map;
 }

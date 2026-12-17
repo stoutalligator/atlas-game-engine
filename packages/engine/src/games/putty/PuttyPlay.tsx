@@ -93,7 +93,31 @@ export interface ShotLog {
   from: Vec2;
   to: Vec2;
   outcome: Outcome;
+  /** Its flight and roll, thinned for the replay: [x, y, height] in metres (rounds saved before it have none). */
+  path?: [number, number, number][];
 }
+
+/** Points kept from a shot's frames for the replay. */
+const PATH_POINTS = 18;
+
+/** A shot's path, thinned to a few points evenly spaced in time and rounded to 10 cm. */
+export function thinPath(res: Pick<ShotResult, "frames">, h: GolfHole): [number, number, number][] {
+  const f = res.frames;
+  if (!f.length) return [];
+  const r = (v: number) => Math.round(v * 10) / 10;
+  const out: [number, number, number][] = [];
+  const n = Math.min(PATH_POINTS, f.length);
+  for (let k = 0; k < n; k++) {
+    const p = f[Math.round((k * (f.length - 1)) / Math.max(1, n - 1))];
+    out.push([r(p.x), r(p.y), r(Math.max(0, p.z - groundZ(h, p.x, p.y)))]);
+  }
+  return out;
+}
+
+/** The player asked for less motion: no confetti, no animated replay. */
+export const reducedMotion = () =>
+  typeof window !== "undefined" &&
+  !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** A round in progress (or finished), as kept between visits. */
 export interface RoundSave {
@@ -417,20 +441,32 @@ export function PuttyPlay({
     return () => ro.disconnect();
   }, []);
 
-  const celebrate = useCallback((big: boolean) => {
+  /** Confetti: a little for a birdie, lots for an eagle, gold from both sides for a hole in one. */
+  const celebrate = useCallback((tier: 1 | 2 | 3) => {
+    if (reducedMotion()) return;
     const L = live.current;
     const { w, h } = size.current;
-    const colors = ["#f43f5e", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ffffff"];
-    for (let i = 0; i < (big ? 160 : 70); i++)
-      L.confetti.push({
-        x: w / 2 + (Math.random() - 0.5) * w * 0.3,
-        y: h * 0.45,
-        vx: (Math.random() - 0.5) * 520,
-        vy: -260 - Math.random() * 520,
-        c: colors[i % colors.length],
-        r: 3 + Math.random() * 4,
-        a: Math.random() * Math.PI,
-      });
+    const colors =
+      tier === 3
+        ? ["#facc15", "#fde68a", "#f59e0b", "#ffffff", "#fbbf24"]
+        : ["#f43f5e", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ffffff"];
+    const burst = (x: number, n: number, lean: number) => {
+      for (let i = 0; i < n; i++)
+        L.confetti.push({
+          x: x + (Math.random() - 0.5) * w * 0.2,
+          y: h * 0.45,
+          vx: (Math.random() - 0.5) * 520 + lean,
+          vy: -260 - Math.random() * 520,
+          c: colors[i % colors.length],
+          r: 3 + Math.random() * 4,
+          a: Math.random() * Math.PI,
+        });
+    };
+    if (tier === 3) {
+      burst(w * 0.15, 140, 260);
+      burst(w * 0.85, 140, -260);
+      window.setTimeout(() => burst(w / 2, 120, 0), 450);
+    } else burst(w / 2, tier === 2 ? 160 : 70, 0);
   }, []);
 
   /** After a shot has played: score it and set up the next one. */
@@ -438,7 +474,16 @@ export function PuttyPlay({
     (res: ShotResult, used: ItemId) => {
       const s = saveRef.current;
       const bag = s.bag.filter((b) => b !== used);
-      const log = [...s.log, { item: used, from: s.spot, to: res.stop, outcome: res.outcome }];
+      const log = [
+        ...s.log,
+        {
+          item: used,
+          from: s.spot,
+          to: res.stop,
+          outcome: res.outcome,
+          path: thinPath(res, hole),
+        },
+      ];
       setItem(null);
       setBusy(false);
       if (res.outcome === "holed") {
@@ -447,11 +492,11 @@ export function PuttyPlay({
         setBanner(scoreName(strokes, hole.par, true));
         if (strokes === 1 || d <= -2) {
           audio.play("ace");
-          celebrate(true);
+          celebrate(strokes === 1 ? 3 : 2);
           buzz([30, 60, 30, 60, 80]);
         } else if (d < 0) {
           audio.play("cheer");
-          celebrate(false);
+          celebrate(1);
           buzz([20, 40, 40]);
         } else buzz(25);
         const next = { ...s, strokes, bag, log, spot: res.stop, done: true, holed: true };
@@ -961,6 +1006,8 @@ export function PuttyPlay({
               : EVENT_SFX[ev.kind];
           if (sfx) audio.play(sfx, Math.min(1, ev.speed / 12));
           if (ev.kind === "trunk" || ev.kind === "stick") buzz(14);
+          // A light tap as it comes down from a proper flight.
+          else if (ev.kind === "land" && ev.speed > 8) buzz(8);
           const at = frameAt(res, ev.t);
           const turf =
             (ev.kind === "land" || ev.kind === "bounce") &&
