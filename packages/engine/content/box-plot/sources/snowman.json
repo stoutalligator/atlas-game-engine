@@ -1,0 +1,35 @@
+{
+  "id": "snowman",
+  "picture": {
+    "name": "Snowman",
+    "palette": {
+      "K": "#0f172a",
+      "R": "#dc2626",
+      "W": "#e2e8f0",
+      "O": "#f97316",
+      "B": "#92400e"
+    },
+    "rows": [
+      "   .KK.   ",
+      "   .KK.   ",
+      "   KRRK   ",
+      "   KKKK   ",
+      "  .WWWW.  ",
+      "  .KWWK.  ",
+      "  .WWOO.  ",
+      "  .WWWW.  ",
+      "  ..WW..  ",
+      "  .RRRR.  ",
+      "BB.WRWW.BB",
+      "..BWRWWB..",
+      "..WWWKWW..",
+      "..WWWWWW..",
+      "..WWWKWW..",
+      "...WWWW..."
+    ]
+  },
+  "provenance": {
+    "by": "Claude (draft)",
+    "note": "First shaped boards, drawn with the shaped-board work in the engine."
+  }
+}
