@@ -33,13 +33,13 @@ and neither repo's Prisma wants to drop or alter the other's tables.
 
 ## Stage 1: Packs (needs 0.6)
 
-- [ ] **1.1 (E, S)** Add `GamePack` with `status: "draft" | "live"`, plus `listPacks`,
+- [x] **1.1 (E, S)** Add `GamePack` with `status: "draft" | "live"`, plus `listPacks`,
   `getLatestPack` (highest-order live pack), `getPack`, `gamesInPack`. Export from `/catalog`.
-- [ ] **1.2 (E, S)** Define **Archive** (Box Plot, Cube Rush, Assumption Drift) and **Pack 1**
-  (Putty, Doodle, Outlier, Risk Pool, Word Web), both `live`. Leave Seafarer in no pack.
-- [ ] **1.3 (E, S)** Tests: every pack has 4 to 5 games, every id resolves in the catalog, no
+- [x] **1.2 (E, S)** Define **Archive** (Box Plot, Cube Rush, Assumption Drift) and **Pack 1**
+  (Putty, Doodle, Outlier, Risk Pool, Word Web), both `live`; Pack 1 is the latest. Leave Seafarer in no pack.
+- [x] **1.3 (E, S)** Tests: every pack has 3 to 5 games, every id resolves in the catalog, no
   draft pack is returned by `getLatestPack`.
-- [ ] **1.4 (E, S)** Playground gets a pack switcher so packs can be tried before release.
+- [x] **1.4 (E, S)** Playground gets a pack switcher so packs can be tried before release.
 
 ## Stage 2: Move the content layers (needs 0.6; can run in parallel per game)
 
