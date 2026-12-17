@@ -1,0 +1,263 @@
+# Decoupling the game engine from the Atlas study site
+
+Status: **draft for review** (2026-12-17). Nothing in this document is built yet.
+
+## 1. Goal
+
+Today `@stoutalligator/engine` is UI and game logic. The Atlas study site owns everything
+else about the games: the puzzle content, the daily schedule, the admin tools, the server
+calls, the premium pass and the leaderboards. The goal is to flip that, so the engine repo
+is the one authoritative place every game comes from, and it produces two things:
+
+1. **The package.** `@stoutalligator/engine` keeps being published. Products such as the
+   Atlas study site install it, take the latest pack and build around it.
+2. **The site.** A deployed daily-games site at `games.study-atlas.com`, built from the
+   engine repo using its own package, with access to every pack.
+
+Both products are Atlas products on the same company database. If the study site ever
+goes away, the games platform must be able to carry on without it.
+
+## 2. Decisions already made
+
+| Topic | Decision |
+|---|---|
+| Database | Both products connect to the same Atlas Postgres DB directly. No Atlas-exposed API. |
+| Users | One shared `User` table. A login on either site works on the other. |
+| Content | Doodle, Putty, Box Plot and Outlier content keeps living in the same DB. The pipelines and their ownership move to the engine repo. |
+| Plays | One `DailyGamePlay` row per user, game and day, whichever site it was played on. Leaderboards are joint. |
+| Existing data | Game plays, saves, streaks and game stats are cleared. Game badges are removed from the Atlas UI and data. **Purchases are kept.** |
+| Atlas games UI | Atlas keeps `/games`, `/games/[game]` and `/games/premium` at their current URLs, rendering the latest pack from the package. |
+| Atlas admin | `/admin/games` is removed from Atlas in Phase 1, before the games site has its own admin (a fast follower). |
+| Mobile | Games are removed from the Atlas Companion app for now. A separate games app may come later. |
+| Domain | `games.study-atlas.com`, on Cloudflare DNS and Vercel. |
+| Stack | The games site uses the same stack as Atlas (Next.js, Prisma, Tailwind, NextAuth). Large design changes come later. |
+| DB client | The engine ships its own Prisma client for the game tables, behind a repository interface at the package boundary (section 5.1). Prototype first. |
+| Seafarer on Atlas | Not playable on Atlas until Pack 2. Unpackaged games disappear from Atlas. |
+| Which pack Atlas serves | The latest **live** pack, followed automatically. Draft packs are never served. |
+| Doodle submissions, Outlier guesses | Cleared with the other game data. |
+| Premium | Games premium can be bought on the games site, and an active Atlas exam subscription also unlocks it. |
+
+## 3. Packs
+
+A **pack** is a versioned bundle of 4–5 games that a host can serve. It is the unit of
+distribution, like a Jackbox party pack.
+
+| Pack | Games |
+|---|---|
+| **Archive** | Box Plot, Cube Rush, Assumption Drift |
+| **Pack 1** | Putty, Doodle, Outlier, Risk Pool, Word Web |
+| **Pack 2** (later) | Seafarer, plus new games |
+
+The Atlas study site serves only the **latest** pack. The games site serves all of them.
+
+### 3.1 Proposed contract
+
+This is a sketch to settle in review, not final code.
+
+```ts
+interface GamePack {
+  id: "archive" | "pack-1" | string;
+  title: string;
+  /** Monotonic; "latest" means the highest order among live packs. */
+  order: number;
+  /** Only "live" packs are served by hosts that follow latest. */
+  status: "draft" | "live";
+  games: readonly GameId[]; // 4–5 ids, each resolvable in the catalog
+}
+
+// catalog entry point (server-safe)
+listPacks(): readonly GamePack[];
+getLatestPack(): GamePack; // highest-order pack with status "live"
+getPack(id: string): GamePack | undefined;
+gamesInPack(id: string): readonly GameInfo[];
+```
+
+- `GAME_CATALOG` stays the registry of games. A pack only references game ids, so a game
+  can in principle appear in more than one pack.
+- `AtlasGame` keeps rendering any game by id. Packs decide which games a host lists.
+- Seafarer stays in the package but is in no pack until Pack 2, so Atlas does not show it.
+- **Atlas follows the latest live pack automatically.** A pack under development is marked
+  `draft` and is never served to Atlas. The games site can show draft packs to staff.
+- Atlas promotes through develop, staging and main, and its engine dependency version moves
+  with each promotion. So "latest" can legitimately differ between environments while the
+  engine moves ahead: develop may be on a newer engine, and therefore a newer live pack,
+  than production. That is expected and is how a new pack gets tested before it reaches users.
+
+## 4. What lives where
+
+### 4.1 Today
+
+Roughly 60 files in Atlas import the engine. The coupling sits in these places:
+
+| Concern | Where it lives today (Atlas) |
+|---|---|
+| Which games show, and their order | `lib/dailyGames.ts`, table `DailyGameSetting` |
+| Assumption Drift and Word Web content | JSON files in `src/packs/` |
+| Box Plot content | `BoxPlotSource`/`Variant`/`Schedule`, `lib/boxPlot*`, `/admin/games/box-plot` |
+| Doodle content | `DoodleSource`/`Variant`/`Schedule`/`Submission`, `lib/doodle*`, `/admin/games/doodle` |
+| Putty content | `PuttyHole`/`Schedule`/`HoleReport`, `lib/putty*`, `/admin/games/putty` |
+| Outlier content | `BlackSwanBank/Entity/Question/Answer/Schedule/Guess`, `lib/blackSwan*`, `lib/outlier/` |
+| Seafarer | `SeafarerVoyage`, `lib/seafarer*` |
+| Result verification | Engine `/server` (`verifyGameResult`), called from Atlas server actions |
+| Plays, saves, leaderboards | `DailyGamePlay`, `DailyGameSave`, `lib/dailyGamePlays.ts`, `lib/dailyGameSaves.ts` |
+| Premium | `GamesPass`, `GamesPassPurchase`, `lib/gamesPass.ts`, Stripe |
+| Game badges | `Badge`/`UserBadge`, `lib/badge*`, `/admin/badges` |
+| Mobile | `/api/mobile/games`, `lib/mobileGameApi.ts`, the Companion app |
+
+### 4.2 Target
+
+| Concern | Owner |
+|---|---|
+| Games, packs, rules, UI, scoring and verification | Engine package |
+| Content pipelines and their admin tools | Engine repo (scripts first, the site's admin as a fast follower) |
+| Game content tables and their migrations | Engine repo |
+| Daily schedule: what puzzle runs on which date | Engine repo |
+| `User`, auth, study content, exams, subscriptions | Atlas |
+| Play recording, saves, leaderboards | Shared tables, written by whichever host serves the game |
+| Premium purchase records | Shared tables |
+| Game badges | Nobody for now (removed). The games site may add its own later. |
+
+The engine package gains a clear rule: **a host supplies identity, storage and persistence
+of results, and the engine supplies everything about the games.**
+
+## 5. The engine/host boundary
+
+What a host passes to the engine, and gets back:
+
+- **In:** the user (id and display name, or a guest), a storage adapter, and the pack to
+  show. Content for a date comes from the engine's own content layer, not from props.
+- **Out:** a result callback with the verified score. The host decides where to persist it.
+- **Server side:** the engine exports the same verification it has today, plus the content
+  lookups that currently live in Atlas `src/lib` (today's Box Plot picture, Putty hole,
+  Doodle question, Outlier round).
+
+### 5.1 Design question: does the engine ship a DB client?
+
+The engine's content lookups and pipelines need to read and write Postgres. Two options:
+
+- **A. The engine ships its own Prisma schema and client** for the game tables, and a host
+  passes a connection string. The engine owns the migrations for those tables.
+- **B. The engine exports pure functions and a repository interface**, and each host
+  supplies the DB implementation.
+
+Decision: **A for the games site and pipelines, with a repository interface at the
+package boundary** so the Atlas study site can still take a pack without caring how
+content is fetched. Both hosts then use the same implementation, and "the engine is
+authoritative" stays true. This still needs a prototype before we commit to it fully.
+
+## 6. Data and schema ownership
+
+Two apps writing one database is the main risk in this design. Proposed rules:
+
+1. **Atlas owns `User` and the study tables.** The engine repo declares a minimal `User`
+   model (id, name, email, image) for relations only, and never migrates it.
+2. **The engine repo owns the game tables:** the content tables for Box Plot, Doodle,
+   Putty and Outlier, plus `DailyGamePlay`, `DailyGameSave`, `DailyGameSetting`,
+   `GamesPass` and `GamesPassPurchase`. Ownership moves; the tables are not recreated.
+3. **One migration history per table.** A table is migrated from exactly one repo. The
+   transfer is a one-time agreement noted in both repos, not a data move.
+4. **Per-environment DBs.** develop, staging and production stay separate, as today. The
+   production DB is `ep-frosty-recipe`. The games site gets a matching env per environment.
+
+Tooling choice to settle: a single shared Prisma package versus two schemas. Two schemas
+is simpler to start but needs discipline to avoid drift. A shared schema package is safer
+long term but is a third thing to version.
+
+### 6.1 One play row across sites
+
+`DailyGamePlay` already has a unique key on `(userId, gameId, scope, puzzleDate)`, so a
+play from either site lands on the same row. The requirement is that start and finish are
+**idempotent**: a second open of the same day reuses the row, and a verified finish never
+overwrites a better recorded result. No new column is planned. Add a `source` column only
+if we later need to see which site a play came from.
+
+## 7. Shared login
+
+Both sites use NextAuth (JWT sessions today). The plan:
+
+- A shared auth module, used by both apps, with the same secret and providers.
+- A session cookie scoped to `.study-atlas.com`, so a login on one site works on the other.
+- Games-site users do not need an Atlas profile or any study data. Account creation on the
+  games site must work on its own, since that audience is broader than Atlas's.
+- Sign-out on one site signs out of both.
+
+Open: whether the auth module is a package in the engine repo, a package in Atlas, or a
+small third repo. If the games site is meant to outlive Atlas, it should not depend on the
+Atlas repo. Starting with a copy in the engine repo and revisiting is acceptable.
+
+## 8. Phases
+
+### Phase 1: foundation (engine pack format and Atlas as a consumer)
+
+1. Review and agree this document. Prototype section 5.1.
+2. Add `GamePack`, `listPacks`, `getLatestPack`, `gamesInPack`. Define Archive and Pack 1.
+3. Move the content lookups, schedule logic and pipelines from Atlas `src/lib` into the
+   engine as scripts and server exports. Move table ownership (section 6).
+4. Release engine **v4.0.0** (breaking change).
+5. Atlas upgrades to v4: `/games` and `/games/[game]` list and render only the latest pack.
+6. Atlas removes: game badges (definitions, awarding, UI), `/admin/games`, `DailyGameSetting`
+   admin, and the mobile game endpoints. The Companion app removes its games screens.
+7. Clear game data (section 9), develop first, then staging, then production.
+
+### Phase 2: deploy the engine site
+
+1. `apps/site` in the engine repo: a Next.js app with minimal styling.
+2. Shared login, and the games DB wired per environment.
+3. Pages: a list of games per pack, each game's play page, and a leaderboard.
+4. Premium purchase on the site, plus the Atlas-subscription entitlement check.
+5. The games admin as a fast follower: schedule and pipeline tools, replacing what Atlas had.
+6. Create `games.study-atlas.com` (Cloudflare DNS, Vercel project). It is created without a
+   deployment in Phase 1 and gets a deployment from the engine repo in Phase 2.
+7. Avoid heavy UI work until the DB interactions feel solid.
+
+### Phase 3: long term
+
+Theming and styling of the games site, the business model, how packs are authored and
+released, and the badge question for the games site.
+
+## 9. Data clear plan
+
+Destructive, and it touches production, so it is a migration you run, not something done
+automatically.
+
+- **Clear:** `DailyGamePlay`, `DailyGameSave`, and the game rows of `UserBadge` and `Badge`.
+  Also `DoodleSubmission` and `BlackSwanGuess` (Outlier guess history).
+- **Keep:** `GamesPass`, `GamesPassPurchase` (real Stripe payments), and all content tables.
+- **Client side:** bump the engine storage key from `atlas-games:v2` to `v3`. Without it,
+  browsers keep old local progress and streaks that no longer match the server.
+- **Order:** develop, staging, production, with a backup taken immediately before production.
+- **Timing:** the clear happens at the Atlas cutover (Phase 1 step 7), not before, so the
+  site is never in a state where old and new data disagree.
+
+## 10. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Two repos migrating one DB | Section 6 ownership rules; one migration history per table |
+| Atlas drops its game admin before the site has one | Content for both packs is scheduled with runway first; pipelines run as engine scripts meanwhile |
+| Breaking change for Atlas | Release v4 behind the Atlas upgrade PR; Atlas follows the latest live pack, and drafts are never served |
+| Losing paid access in the data clear | `GamesPass` and purchases explicitly excluded |
+| Cross-domain login subtleties | Cookie domain `.study-atlas.com`, verify on preview environments |
+| Games site depends on Atlas auth code | Auth module lives in the engine repo, copy first, extract later |
+| Cutting Atlas's game-related mobile endpoints | Companion release removes the screens first, then the endpoints |
+
+## 11. Open questions
+
+Settled: the engine ships its own DB client; Atlas follows the latest live pack; Seafarer
+leaves Atlas until Pack 2; Doodle submissions and Outlier guesses are cleared.
+
+1. Two Prisma schemas or one shared schema package?
+2. Where does the shared auth module live long term?
+3. Unlimited and replay play (`unlimitedActions`, replay passes): which pack's games get
+   them on Atlas, and does that behaviour move to the engine?
+4. The Atlas leaderboard and the "hide from leaderboards" user settings. These preferences
+   sit on `User`, so they carry across, but the games site must honour them.
+5. How is a pack marked `live`? In the engine source at release time, or by a setting in
+   the DB that staff can flip without a release?
+
+## 12. Next steps
+
+1. Settle the remaining open questions in section 11.
+2. Prototype section 5.1 (one content pipeline, for example Putty, behind the engine's DB
+   layer) to prove the approach before moving the rest.
+3. Break Phase 1 into tickets once the prototype is accepted.
