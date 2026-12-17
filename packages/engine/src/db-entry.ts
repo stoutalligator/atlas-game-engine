@@ -131,3 +131,39 @@ export {
   wordWebPuzzlesFor,
   wordWebQueueStatus,
 } from "./games/wordweb/content/files.js";
+export {
+  type FinishContext,
+  type FinishInput,
+  type PlayContent,
+  LEADERBOARD_SCOPE,
+  finishTags,
+  hintWord,
+  packsFor,
+  recordGameFinish,
+  recordGameStart,
+} from "./db/play.js";
+export {
+  DRIFT_MIN_DAYS,
+  LEADERBOARD_SIZE,
+  type LeaderboardAudience,
+  type LeaderboardData,
+  type LeaderboardSharing,
+  type LeaderboardView,
+  type LeaderRow,
+  type TimedGame,
+  blackSwanLeaderboard,
+  dailyLeaderboard,
+  displayName,
+  doodleLeaderboard,
+  driftAllTimeLeaderboard,
+  puttyLeaderboard,
+  seafarerLeaderboard,
+  sharingOf,
+} from "./db/leaderboards.js";
+export {
+  type PlayerStats,
+  competitionRanks,
+  longestStreak,
+  playerStats,
+  playTags,
+} from "./db/stats.js";
