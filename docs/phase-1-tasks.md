@@ -97,29 +97,22 @@ Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle
   pass includes), so admin and stats queries that join them must read both schemas explicitly in
   stage 4. (3) The Stripe checkout and webhook for the pass still live in Atlas and write through
   the engine client; `hasGamesPremium` also reads Atlas's exam purchases, so it stays host-side.
-- [ ] **2.8 (E, L)** Promotion for the `games` schema, in the engine repo: develop, staging,
-  main. A script (modelled on Atlas's `content-promote.ts`, but schema-aware) compares the
-  content tables between environments and copies reviewed rows forward. Plus the engine
-  repo's own branch flow and environment URLs. Atlas's script stops covering moved tables.
-- [x] **2.7 (E, M)** Server exports for recording a play, finishing it (calls
-  `verifyGameResult`), and the leaderboard queries. Start and finish are idempotent, so a
-  second site opening the same day reuses the row and never overwrites a better result.
-  **Engine side done** on `feature/play-server` (stacked on `feature/plays-tables`), in the `/db`
-  entry: `recordGameStart`, `recordGameFinish` (replays the proof; the first finish wins, enforced by
-  an `updateMany ... completedAt: null` so two racing requests cannot both write), `packsFor`,
-  `finishTags`, the timed/Outlier/Doodle/Putty daily boards, Drift all-time and Seafarer boards, and
-  the stats helpers. Verified on PGlite with the real tables: start twice gives one row, a bad proof
-  and a blocked player are refused, hidden and friends-only players are left off the global board and
-  friends-only ones show on the friends board, ties share a place. Not exercised: a finish with a
-  valid proof (covered by the engine's own `verifyGameResult` tests).
-  Decisions for hosts: (1) boards join the study site's `public."User"` (name, avatar, the two
-  privacy columns); that is a shared requirement for the games site. (2) The viewer's friends are
-  passed in as `audience.circle`; the engine knows nothing about friendships. (3) Premium is a
-  `canPlay` callback: the pass logic reads exam purchases, which stay in Atlas. (4) Badges are gone, so
-  `recordGameFinish` returns tags only. (5) Outlier and Doodle guess/submission writes and Seafarer
-  voyages are still host code for now (they score on the server per day); only start/finish,
-  boards and content are shared.
-
+- [x] **2.8 (E, L)** Promotion for the `games` schema, in the engine repo: develop, staging,
+  main. **Done** on `feature/promotion` (stacked on `feature/play-server`); design in
+  `docs/promotion.md`. `scripts/promote.ts` (pure core in `scripts/lib/promote.ts`, 7 tests) is
+  schema-aware and compares only content tables. Verified on two PGlite databases standing in for
+  develop and staging: dry run, apply, verified rerun with no differences, production refused
+  without `--confirm-production`. Two rules added beyond Atlas's script: each database owns schedule
+  days that are already playable, and a row the target still references (a hole on a played day, a
+  question with guesses) is kept instead of blocking the promotion. Workflows: `ci.yml` gains
+  `migrate` and `promote` jobs and the `staging` branch; `promote-preview.yml`; `pipelines.yml`
+  (Putty, Box Plot, Doodle); `wordweb-queue.yml`. All database workflows stay off until the
+  repository variable `GAMES_DB_AUTOMATION` is `on`, so merging them cannot move any tables. The
+  user needs to: create the `staging` branch, add the three `DATABASE_URL_*` secrets, add reviewers to
+  the `production` environment. Atlas's `content-promote.ts` drops the moved tables in stage 4, and
+  its Putty, Box Plot, Doodle and Word Web workflows are deleted then. Lost in the move: those
+  workflows emailed admins through the study site; here alerts are workflow warnings until the games
+  site has its own admin.
 ## Stage 3: Release v4 (needs stages 1 and 2)
 
 - [ ] **3.1 (E, S)** Bump to 4.0.0 and write the migration notes for hosts.

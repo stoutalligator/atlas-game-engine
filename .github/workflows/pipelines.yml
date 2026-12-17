@@ -1,0 +1,61 @@
+name: Content pipelines
+
+# Keeps the games stocked, against the develop database (where content is made and reviewed): Putty
+# holes, Box Plot boards and Doodle candidates are synced, generated as drafts and scheduled 14+ days
+# ahead. Nothing is approved here. Alerts are printed as workflow warnings; a host that sends email
+# does that itself. Content then moves on by promotion (docs/promotion.md).
+# Off until the repository variable GAMES_DB_AUTOMATION is "on".
+
+on:
+  schedule:
+    - cron: "23 9 * * *" # daily, 09:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: content-pipelines
+  cancel-in-progress: false
+
+jobs:
+  pipelines:
+    name: Putty, Box Plot and Doodle
+    if: vars.GAMES_DB_AUTOMATION == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: develop
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL_DEVELOP }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Box Plot
+        run: pnpm --filter "@stoutalligator/engine" -s box-plot:pipeline -- --env develop
+
+      - name: Doodle
+        run: pnpm --filter "@stoutalligator/engine" -s doodle:pipeline -- --env develop
+
+      - name: Putty
+        run: pnpm --filter "@stoutalligator/engine" -s putty:pipeline -- --env develop --days 21
+
+      - name: Putty feedback digest
+        run: |
+          pnpm --filter "@stoutalligator/engine" -s putty:feedback -- --env develop --out "$GITHUB_WORKSPACE/putty-feedback.md"
+          cat putty-feedback.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: putty-feedback
+          path: putty-feedback.md
