@@ -1,0 +1,224 @@
+[
+  {
+    "id": "beach",
+    "category": "Things at the beach",
+    "group": "outdoors",
+    "breadth": 0.55,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Sand",
+        "fit": "What the beach is made of.",
+        "familiarity": 5
+      },
+      {
+        "display": "Shell",
+        "fit": "Washed up on the shore.",
+        "familiarity": 5
+      },
+      {
+        "display": "Towel",
+        "fit": "Spread out to lie on.",
+        "familiarity": 5
+      },
+      {
+        "display": "Umbrella",
+        "fit": "Shades you from the sun.",
+        "familiarity": 5
+      },
+      {
+        "display": "Wave",
+        "fit": "Rolls in from the ocean.",
+        "familiarity": 5
+      },
+      {
+        "display": "Surfboard",
+        "fit": "Ridden on the waves.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bucket",
+        "fit": "Used to carry sand and water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sunscreen",
+        "fit": "Protects skin from sunburn.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sandcastle",
+        "fit": "Built from wet sand.",
+        "familiarity": 5
+      },
+      {
+        "display": "Seagull",
+        "fit": "A bird that steals beach snacks.",
+        "familiarity": 5
+      },
+      {
+        "display": "Kite",
+        "fit": "Flown in the sea breeze.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cooler",
+        "fit": "Keeps drinks cold.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pier",
+        "fit": "A walkway out over the water.",
+        "familiarity": 4
+      },
+      {
+        "display": "Dune",
+        "fit": "A hill of sand.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tide",
+        "fit": "The sea rising and falling on the shore.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lifeguard",
+        "fit": "Watches swimmers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Snorkel",
+        "fit": "Lets you breathe while looking underwater.",
+        "familiarity": 4
+      },
+      {
+        "display": "Boardwalk",
+        "fit": "A wooden path along the beach.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sunglasses",
+        "fit": "Cut the glare off the water.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Shovel",
+      "Pail",
+      "Flip flops",
+      "Swimsuit",
+      "Starfish",
+      "Crab",
+      "Ocean",
+      "Sea",
+      "Hat",
+      "Frisbee",
+      "Beach ball",
+      "Pebble",
+      "Driftwood"
+    ]
+  },
+  {
+    "id": "camping",
+    "category": "Camping gear",
+    "group": "outdoors",
+    "breadth": 0.55,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Tent",
+        "fit": "Shelter for sleeping outdoors.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lantern",
+        "fit": "Lights up the campsite.",
+        "familiarity": 5
+      },
+      {
+        "display": "Campfire",
+        "fit": "Cooks food and keeps you warm.",
+        "familiarity": 5
+      },
+      {
+        "display": "Compass",
+        "fit": "Points the way north.",
+        "familiarity": 4
+      },
+      {
+        "display": "Backpack",
+        "fit": "Carries gear on the trail.",
+        "familiarity": 5
+      },
+      {
+        "display": "Canteen",
+        "fit": "Holds drinking water.",
+        "familiarity": 4
+      },
+      {
+        "display": "Hammock",
+        "fit": "A hanging bed between trees.",
+        "familiarity": 4
+      },
+      {
+        "display": "Firewood",
+        "fit": "Fuel for the campfire.",
+        "familiarity": 4
+      },
+      {
+        "display": "Flashlight",
+        "fit": "A handheld light for night.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cooler",
+        "fit": "Keeps food cold.",
+        "familiarity": 5
+      },
+      {
+        "display": "Map",
+        "fit": "Shows the trails.",
+        "familiarity": 4
+      },
+      {
+        "display": "Matches",
+        "fit": "Light the campfire.",
+        "familiarity": 4
+      },
+      {
+        "display": "Stove",
+        "fit": "A small burner for cooking.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tarp",
+        "fit": "A waterproof cover.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bug spray",
+        "fit": "Keeps mosquitoes away.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Headlamp",
+        "fit": "A light worn on the head.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Rope",
+      "Axe",
+      "Cot",
+      "Grill",
+      "Canoe",
+      "Kayak",
+      "Trail mix",
+      "Whistle",
+      "Sleeping bag",
+      "Pillow",
+      "Mallet"
+    ]
+  }
+]

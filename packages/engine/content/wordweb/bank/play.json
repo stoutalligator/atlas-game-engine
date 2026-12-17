@@ -1,0 +1,204 @@
+[
+  {
+    "id": "toys",
+    "category": "Toys",
+    "group": "play",
+    "breadth": 0.25,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Doll",
+        "fit": "A toy figure of a person.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ball",
+        "fit": "A toy for throwing and kicking.",
+        "familiarity": 5
+      },
+      {
+        "display": "Teddy bear",
+        "fit": "A soft stuffed bear.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Blocks",
+        "fit": "Stacked to build towers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Kite",
+        "fit": "Flies on the wind at the end of a string.",
+        "familiarity": 5
+      },
+      {
+        "display": "Puzzle",
+        "fit": "Pieces fitted together into a picture.",
+        "familiarity": 5
+      },
+      {
+        "display": "Yo-yo",
+        "fit": "A spool that climbs back up its string.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Train",
+        "fit": "A toy engine and cars on a track.",
+        "familiarity": 5
+      },
+      {
+        "display": "Robot",
+        "fit": "A toy machine that moves or talks.",
+        "familiarity": 4
+      },
+      {
+        "display": "Top",
+        "fit": "A toy that spins on its point.",
+        "familiarity": 4
+      },
+      {
+        "display": "Marbles",
+        "fit": "Small glass balls for games.",
+        "familiarity": 4
+      },
+      {
+        "display": "Truck",
+        "fit": "A toy dump truck or fire truck.",
+        "familiarity": 4
+      },
+      {
+        "display": "Puppet",
+        "fit": "A toy moved by hand or strings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Rattle",
+        "fit": "A baby's shaking toy.",
+        "familiarity": 4
+      },
+      {
+        "display": "Jump rope",
+        "fit": "A rope swung for skipping.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Dollhouse",
+        "fit": "A miniature house for dolls.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Jacks",
+      "Wagon",
+      "Car",
+      "Drum",
+      "Bubbles",
+      "Pinwheel",
+      "Slinky",
+      "Plush",
+      "Crayons"
+    ]
+  },
+  {
+    "id": "playground",
+    "category": "Playground things",
+    "group": "play",
+    "breadth": 0.35,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Swing",
+        "fit": "Pumps back and forth.",
+        "familiarity": 5
+      },
+      {
+        "display": "Slide",
+        "fit": "You climb up and slide down.",
+        "familiarity": 5
+      },
+      {
+        "display": "Seesaw",
+        "fit": "Two kids take turns going up and down.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sandbox",
+        "fit": "A box of sand for digging.",
+        "familiarity": 5
+      },
+      {
+        "display": "Monkey bars",
+        "fit": "Bars you swing across hand over hand.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Jungle gym",
+        "fit": "A climbing frame of bars.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Tunnel",
+        "fit": "A tube to crawl through.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bench",
+        "fit": "Where parents sit and watch.",
+        "familiarity": 4
+      },
+      {
+        "display": "Hopscotch",
+        "fit": "A hopping game drawn in chalk.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ladder",
+        "fit": "Climbs up to the slide.",
+        "familiarity": 4
+      },
+      {
+        "display": "Zipline",
+        "fit": "A cable ride from one end to the other.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tire swing",
+        "fit": "A swing made from an old tire.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Fort",
+        "fit": "A raised play structure.",
+        "familiarity": 4
+      },
+      {
+        "display": "Spinner",
+        "fit": "A spinning disk kids ride.",
+        "familiarity": 3
+      },
+      {
+        "display": "Sprinkler",
+        "fit": "Splash play on hot days.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Ball",
+      "Tag",
+      "Fence",
+      "Gate",
+      "Mulch",
+      "Rings",
+      "Pole",
+      "Bridge",
+      "Rope",
+      "Chalk"
+    ]
+  }
+]

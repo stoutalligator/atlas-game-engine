@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-043",
+  "packId": "ad-043-assumption-drift-easy",
+  "title": "Assumption Drift — Catastrophe Reinsurance: Retention Raised",
+  "meta": {
+    "difficulty": "easy",
+    "tags": [
+      "catastrophe",
+      "reinsurance",
+      "retention",
+      "net loss",
+      "property"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A property insurer buys catastrophe reinsurance covering $150M of losses in excess of a $50M retention per event.",
+        "drift": "To save reinsurance premium, the insurer raises the retention to $75M (the cover is now $150M excess of $75M). A $200M hurricane then hits.",
+        "prompt": "Compared with the old program, what is the impact on the insurer's net retained loss from this hurricane?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "Old program: recovery = min($200M − $50M, $150M) = $150M, so net = $50M. New program: recovery = min($200M − $75M, $150M) = $125M, so net = $75M. The insurer keeps $25M more of the event. That is the trade for the lower reinsurance premium."
+        }
+      }
+    ]
+  }
+}

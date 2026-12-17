@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-021",
+  "packId": "gh101-021-assumption-drift-medium",
+  "title": "Assumption Drift — Geographic Cost Index: Group Moves to Higher-Cost Area",
+  "meta": {
+    "difficulty": "medium",
+    "tags": ["geographic factor", "area cost factor", "regional variation", "PMPM", "manual rate"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A company's workforce is currently concentrated in a mid-cost metropolitan area with a geographic cost index (GCI) of 1.00 (index base). The insurer uses GCI factors to adjust manual rates for regional cost differences. The company announces it will relocate its primary operations to a coastal metro area. The new location has a GCI of 1.22 relative to the current base.",
+        "drift": "The group's effective geographic cost index increases from 1.00 to 1.22 as the workforce relocates.",
+        "prompt": "What is the impact on the GCI-adjusted manual rate PMPM?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "Geographic cost indices reflect differences in provider reimbursement levels, cost of living for medical personnel, and local market competition. Moving from a base GCI of 1.00 to 1.22 multiplies the expected PMPM by 22%, directly increasing the manual rate. This adjustment must be made prospectively so the renewal premium reflects the higher cost environment the group will actually operate in, independent of any changes in utilization behavior."
+        }
+      }
+    ]
+  }
+}

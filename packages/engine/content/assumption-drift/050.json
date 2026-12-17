@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-050",
+  "packId": "ad-050-assumption-drift-medium",
+  "title": "Assumption Drift — Long-Term Care: Lapse Assumption Lowered",
+  "meta": {
+    "difficulty": "medium",
+    "tags": [
+      "long-term care",
+      "lapse",
+      "reserves",
+      "lapse-supported",
+      "LTC"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A long-term care block was priced assuming 4% annual voluntary lapses. Policyholders who lapse forfeit all future benefits, and claims are concentrated at advanced ages, decades after issue.",
+        "drift": "Experience shows people keep their LTC coverage: the lapse assumption is cut to 1% a year. Premium rates are unchanged.",
+        "prompt": "What is the impact on the block's reserves (the expected PV of future benefits less premiums)?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "LTC is lapse-supported: pricing counted on many policyholders dropping out before reaching the high-claim ages. With lapses at 1%, far more insureds stay in force into their 80s and 90s, when claims are most likely, so expected future benefits rise much more than expected premiums. Overly optimistic lapse assumptions are a big reason the LTC industry needed large rate increases."
+        }
+      }
+    ]
+  }
+}

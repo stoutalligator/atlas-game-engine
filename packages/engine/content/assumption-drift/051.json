@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-051",
+  "packId": "ad-051-assumption-drift-medium",
+  "title": "Assumption Drift — Bühlmann Credibility: Process Variance Rises",
+  "meta": {
+    "difficulty": "medium",
+    "tags": [
+      "credibility",
+      "Bühlmann",
+      "process variance",
+      "EPV",
+      "VHM"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An actuary uses Bühlmann credibility for a group's experience: Z = n / (n + k), where k = EPV / VHM (expected process variance over the variance of hypothetical means). With n = 5 years of data, Z is currently 0.50.",
+        "drift": "New analysis finds year-to-year randomness within each group is larger: the EPV doubles. The VHM and n are unchanged.",
+        "prompt": "What is the impact on the credibility given to the group's own experience?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "Currently 0.5 = 5/(5 + k), so k = 5. Doubling the EPV doubles k to 10, giving Z = 5/15 ≈ 0.33. Noisier experience is less informative about a group's true mean, so more weight shifts to the manual rate. If instead the VHM grew (groups more genuinely different), Z would rise."
+        }
+      }
+    ]
+  }
+}

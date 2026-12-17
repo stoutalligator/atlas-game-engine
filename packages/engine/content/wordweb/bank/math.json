@@ -1,0 +1,205 @@
+[
+  {
+    "id": "statistics",
+    "category": "Statistics words",
+    "group": "math",
+    "breadth": 0.75,
+    "ambiguity": 0.65,
+    "answers": [
+      {
+        "display": "Mean",
+        "fit": "The average of a set of numbers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Median",
+        "fit": "The middle value of sorted data.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mode",
+        "fit": "The most common value.",
+        "familiarity": 4
+      },
+      {
+        "display": "Variance",
+        "fit": "Average squared distance from the mean.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sample",
+        "fit": "A subset drawn from a population.",
+        "familiarity": 5
+      },
+      {
+        "display": "Outlier",
+        "fit": "A value far from the rest.",
+        "familiarity": 4
+      },
+      {
+        "display": "Skew",
+        "fit": "Lopsidedness in a distribution.",
+        "familiarity": 3
+      },
+      {
+        "display": "Range",
+        "fit": "Largest value minus smallest.",
+        "familiarity": 5
+      },
+      {
+        "display": "Quartile",
+        "fit": "A cut point at 25, 50 or 75 percent.",
+        "familiarity": 3
+      },
+      {
+        "display": "Sigma",
+        "fit": "The symbol for standard deviation.",
+        "familiarity": 3
+      },
+      {
+        "display": "Bias",
+        "fit": "Systematic error in an estimate.",
+        "familiarity": 4
+      },
+      {
+        "display": "Average",
+        "fit": "A typical central value.",
+        "familiarity": 5
+      },
+      {
+        "display": "Histogram",
+        "fit": "A bar chart of a distribution.",
+        "familiarity": 4
+      },
+      {
+        "display": "Percentile",
+        "fit": "The value below which a share of data falls.",
+        "familiarity": 4
+      },
+      {
+        "display": "Estimate",
+        "fit": "A value inferred from data.",
+        "familiarity": 4
+      },
+      {
+        "display": "Trend",
+        "fit": "A general direction in data over time.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Error",
+      "Survey",
+      "Normal",
+      "Data",
+      "Chart",
+      "Graph",
+      "Model",
+      "Census",
+      "Weight",
+      "Ratio",
+      "Rate",
+      "Kurtosis",
+      "Deviation",
+      "Regression"
+    ]
+  },
+  {
+    "id": "probability",
+    "category": "Probability words",
+    "group": "math",
+    "breadth": 0.75,
+    "ambiguity": 0.65,
+    "answers": [
+      {
+        "display": "Odds",
+        "fit": "The chance of something happening.",
+        "familiarity": 4
+      },
+      {
+        "display": "Chance",
+        "fit": "How likely something is.",
+        "familiarity": 5
+      },
+      {
+        "display": "Random",
+        "fit": "Happening without a pattern.",
+        "familiarity": 5
+      },
+      {
+        "display": "Outcome",
+        "fit": "A possible result.",
+        "familiarity": 4
+      },
+      {
+        "display": "Event",
+        "fit": "A set of outcomes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Trial",
+        "fit": "One repetition of an experiment.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sample",
+        "fit": "Observations drawn at random.",
+        "familiarity": 4
+      },
+      {
+        "display": "Expected",
+        "fit": "The long-run average outcome.",
+        "familiarity": 4
+      },
+      {
+        "display": "Variance",
+        "fit": "How spread out outcomes are.",
+        "familiarity": 4
+      },
+      {
+        "display": "Likely",
+        "fit": "Having a good chance.",
+        "familiarity": 4
+      },
+      {
+        "display": "Risk",
+        "fit": "The chance of a bad outcome.",
+        "familiarity": 4
+      },
+      {
+        "display": "Uniform",
+        "fit": "A distribution where every value is equally likely.",
+        "familiarity": 3
+      },
+      {
+        "display": "Normal",
+        "fit": "The bell-curve distribution.",
+        "familiarity": 4
+      },
+      {
+        "display": "Binomial",
+        "fit": "Counts successes in repeated trials.",
+        "familiarity": 3
+      },
+      {
+        "display": "Coin flip",
+        "fit": "The classic fifty-fifty experiment.",
+        "familiarity": 5,
+        "kind": "multiword"
+      }
+    ],
+    "alsoValid": [
+      "Mean",
+      "Median",
+      "Mode",
+      "Event",
+      "Bias",
+      "Skew",
+      "Tail",
+      "Percent",
+      "Ratio",
+      "Fraction",
+      "Estimate"
+    ]
+  }
+]

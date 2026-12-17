@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-031",
+  "packId": "gh101-031-assumption-drift-hard",
+  "title": "Assumption Drift — IBNR Runout with Faster Adjudication",
+  "meta": {
+    "difficulty": "hard",
+    "tags": ["IBNR", "claim payment patterns", "adjudication speed", "development factors", "loss reserve"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An insurer develops IBNR using paid loss development triangles. Historically, the age-to-age development factors indicate that 75% of ultimate claims are paid within 3 months of service, 90% within 6 months, and 98% within 12 months. The 3-month CDF is therefore 1/0.75 = 1.333. Total claims at 3 months of development for the most recent accident quarter are $12M. IBNR = $12M × 0.333 = $4.0M.",
+        "drift": "A new automated claims adjudication system reduces processing time significantly. Under the new system, 88% of ultimate claims are now paid within 3 months (vs. 75% previously), while 12-month development remains unchanged at 98%.",
+        "prompt": "What happens to the IBNR estimate at 3 months of development for accident periods processed under the new system?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "Faster adjudication means more claims are paid within the first 3 months, so the 3-month percent-paid increases from 75% to 88%, and the 3-month CDF drops from 1.333 to 1/0.88 = 1.136. The IBNR at 3 months drops from $12M × 0.333 = $4.0M to $12M × 0.136 = $1.63M. Critically, the actuary must update the development factors to reflect the new payment pattern; using old factors based on historical slower adjudication would overstate IBNR, inflate reserves, and understate current-period earnings."
+        }
+      }
+    ]
+  }
+}

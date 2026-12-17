@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-054",
+  "packId": "ad-054-assumption-drift-hard",
+  "title": "Assumption Drift — Quota Share: Ceding More with a Rich Ceding Commission",
+  "meta": {
+    "difficulty": "hard",
+    "tags": [
+      "quota share",
+      "reinsurance",
+      "ceding commission",
+      "expense ratio",
+      "net results"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An insurer writes $100M of gross premium with $30M of underwriting expenses (a 30% expense ratio). It cedes 50% of the business under a quota share that pays a 35% ceding commission on ceded premium.",
+        "drift": "The insurer increases the cession to 70% on the same terms (35% commission). Gross premium and expenses are unchanged.",
+        "prompt": "What is the impact on the insurer's net expense ratio, (expenses − ceding commission) / net premium?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "At 50%: commission = 0.35 × $50M = $17.5M, so net expenses = $12.5M on $50M of net premium, or 25.0%. At 70%: commission = 0.35 × $70M = $24.5M, so net expenses = $5.5M on $30M, or about 18.3%. The commission (35%) exceeds the insurer's own expense ratio (30%), so every extra dollar ceded brings back more than its share of expenses, and the net ratio falls. With a commission below 30% it would rise instead."
+        }
+      }
+    ]
+  }
+}

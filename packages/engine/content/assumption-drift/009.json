@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-009",
+  "packId": "gh101-009-assumption-drift-easy",
+  "title": "Assumption Drift — Network Steerage: In-Network Utilization Rate",
+  "meta": {
+    "difficulty": "easy",
+    "tags": ["network steerage", "in-network", "out-of-network", "unit cost", "PMPM"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group medical plan currently has 80% of services delivered by in-network providers at negotiated rates. Out-of-network providers bill at significantly higher rates and the plan pays a larger allowed amount. Utilization volume is expected to remain the same.",
+        "drift": "A new network steerage incentive (lower copays for in-network, higher cost-sharing for out-of-network) increases in-network utilization from 80% to 92%.",
+        "prompt": "What is the impact on the plan's average cost per service (unit cost)?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "In-network providers have contracted rates that are typically 20–40% below out-of-network billed charges, so shifting utilization toward in-network services lowers the weighted-average unit cost per service. With the same volume of services but more delivered at the lower in-network rate, total plan paid claims decrease. The steerage incentive also encourages members to seek out lower-cost contracted providers, further supporting cost reduction."
+        }
+      }
+    ]
+  }
+}

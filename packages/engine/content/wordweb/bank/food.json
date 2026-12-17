@@ -1,0 +1,1626 @@
+[
+  {
+    "id": "fruits",
+    "category": "Fruits",
+    "group": "food",
+    "breadth": 0.1,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Apple",
+        "fit": "A crisp orchard fruit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Banana",
+        "fit": "A long yellow fruit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Orange",
+        "fit": "A juicy citrus fruit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Grape",
+        "fit": "A small fruit that grows in bunches.",
+        "familiarity": 5
+      },
+      {
+        "display": "Strawberry",
+        "fit": "A red berry with seeds on the outside.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pear",
+        "fit": "A sweet orchard fruit with a narrow top.",
+        "familiarity": 5
+      },
+      {
+        "display": "Peach",
+        "fit": "A fuzzy stone fruit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cherry",
+        "fit": "A small red stone fruit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lemon",
+        "fit": "A sour yellow citrus fruit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mango",
+        "fit": "A sweet tropical fruit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lime",
+        "fit": "A small green citrus fruit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Plum",
+        "fit": "A purple stone fruit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Kiwi",
+        "fit": "A fuzzy brown fruit with green flesh.",
+        "familiarity": 5
+      },
+      {
+        "display": "Melon",
+        "fit": "A large fruit with a hard rind.",
+        "familiarity": 5
+      },
+      {
+        "display": "Papaya",
+        "fit": "A tropical fruit with black seeds.",
+        "familiarity": 4
+      },
+      {
+        "display": "Apricot",
+        "fit": "A small orange stone fruit.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pineapple",
+        "fit": "A tropical fruit with a spiky crown.",
+        "familiarity": 5
+      },
+      {
+        "display": "Coconut",
+        "fit": "A hard-shelled tropical fruit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Blueberry",
+        "fit": "A small blue berry.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Fig",
+      "Date",
+      "Guava",
+      "Lychee",
+      "Berry",
+      "Cantaloupe",
+      "Nectarine",
+      "Tangerine",
+      "Quince",
+      "Raisin",
+      "Watermelon",
+      "Raspberry",
+      "Olive",
+      "Avocado"
+    ]
+  },
+  {
+    "id": "vegetables",
+    "category": "Vegetables",
+    "group": "food",
+    "breadth": 0.15,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Carrot",
+        "fit": "An orange root vegetable.",
+        "familiarity": 5
+      },
+      {
+        "display": "Potato",
+        "fit": "A starchy tuber.",
+        "familiarity": 5
+      },
+      {
+        "display": "Broccoli",
+        "fit": "A green vegetable with tree-like florets.",
+        "familiarity": 5
+      },
+      {
+        "display": "Corn",
+        "fit": "A vegetable eaten off the cob.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lettuce",
+        "fit": "A leafy salad green.",
+        "familiarity": 5
+      },
+      {
+        "display": "Onion",
+        "fit": "A layered bulb used in cooking.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pea",
+        "fit": "A small round green vegetable from a pod.",
+        "familiarity": 5
+      },
+      {
+        "display": "Celery",
+        "fit": "A crunchy stalk vegetable.",
+        "familiarity": 5
+      },
+      {
+        "display": "Spinach",
+        "fit": "A dark leafy green.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cabbage",
+        "fit": "A round head of tightly packed leaves.",
+        "familiarity": 5
+      },
+      {
+        "display": "Radish",
+        "fit": "A small, peppery red root.",
+        "familiarity": 4
+      },
+      {
+        "display": "Turnip",
+        "fit": "A round white root vegetable.",
+        "familiarity": 4
+      },
+      {
+        "display": "Kale",
+        "fit": "A hearty leafy green.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cucumber",
+        "fit": "A long green salad vegetable.",
+        "familiarity": 5
+      },
+      {
+        "display": "Zucchini",
+        "fit": "A green summer squash.",
+        "familiarity": 4
+      },
+      {
+        "display": "Beet",
+        "fit": "A deep red root vegetable.",
+        "familiarity": 4
+      },
+      {
+        "display": "Squash",
+        "fit": "A gourd eaten as a vegetable.",
+        "familiarity": 4
+      },
+      {
+        "display": "Asparagus",
+        "fit": "A vegetable eaten as tender green spears.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pepper",
+        "fit": "A crunchy vegetable eaten raw or cooked.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Garlic",
+      "Leek",
+      "Okra",
+      "Yam",
+      "Parsnip",
+      "Artichoke",
+      "Eggplant",
+      "Cauliflower",
+      "Bean",
+      "Shallot",
+      "Arugula",
+      "Tomato",
+      "Pumpkin",
+      "Chard"
+    ]
+  },
+  {
+    "id": "breakfast-foods",
+    "category": "Breakfast foods",
+    "group": "food",
+    "breadth": 0.3,
+    "ambiguity": 0.45,
+    "answers": [
+      {
+        "display": "Pancake",
+        "fit": "A flat griddle cake served at breakfast.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cereal",
+        "fit": "Grain flakes eaten with milk in the morning.",
+        "familiarity": 5
+      },
+      {
+        "display": "Toast",
+        "fit": "Browned bread at the breakfast table.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bacon",
+        "fit": "Crispy strips served with eggs.",
+        "familiarity": 5
+      },
+      {
+        "display": "Eggs",
+        "fit": "The centerpiece of a classic breakfast.",
+        "familiarity": 5
+      },
+      {
+        "display": "Waffle",
+        "fit": "A grid-patterned breakfast cake.",
+        "familiarity": 5
+      },
+      {
+        "display": "Oatmeal",
+        "fit": "Hot oats served for breakfast.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bagel",
+        "fit": "A ring-shaped bread often eaten in the morning.",
+        "familiarity": 5
+      },
+      {
+        "display": "Muffin",
+        "fit": "A small baked breakfast cake.",
+        "familiarity": 5
+      },
+      {
+        "display": "Yogurt",
+        "fit": "A cultured dairy breakfast.",
+        "familiarity": 5
+      },
+      {
+        "display": "Omelet",
+        "fit": "Beaten eggs folded around a filling.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sausage",
+        "fit": "Links or patties served with breakfast.",
+        "familiarity": 5
+      },
+      {
+        "display": "Granola",
+        "fit": "Toasted oats and nuts eaten in the morning.",
+        "familiarity": 4
+      },
+      {
+        "display": "Croissant",
+        "fit": "A flaky pastry served at breakfast.",
+        "familiarity": 4
+      },
+      {
+        "display": "Hash browns",
+        "fit": "Shredded fried potatoes served at breakfast.",
+        "familiarity": 5,
+        "kind": "multiword"
+      }
+    ],
+    "alsoValid": [
+      "Crepe",
+      "Scone",
+      "Biscuit",
+      "Grits",
+      "Porridge",
+      "Smoothie",
+      "Danish",
+      "Quiche",
+      "Toaster",
+      "Muesli",
+      "Bran",
+      "Fruit"
+    ]
+  },
+  {
+    "id": "desserts",
+    "category": "Desserts",
+    "group": "food",
+    "breadth": 0.3,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Cake",
+        "fit": "A sweet baked dessert.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pie",
+        "fit": "A baked dessert with a crust and filling.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cookie",
+        "fit": "A small sweet baked treat.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ice cream",
+        "fit": "A frozen dairy dessert.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Brownie",
+        "fit": "A dense chocolate square.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cupcake",
+        "fit": "A single-serving frosted cake.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pudding",
+        "fit": "A soft, creamy dessert.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cheesecake",
+        "fit": "A rich dessert with a cream cheese filling.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sundae",
+        "fit": "Ice cream topped with sauce and toppings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Fudge",
+        "fit": "A rich, soft chocolate candy.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tart",
+        "fit": "A shallow open pastry with a sweet filling.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mousse",
+        "fit": "A light, airy whipped dessert.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cobbler",
+        "fit": "Baked fruit under a biscuit topping.",
+        "familiarity": 4
+      },
+      {
+        "display": "Custard",
+        "fit": "A set dessert of eggs and milk.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sorbet",
+        "fit": "A frozen fruit dessert without dairy.",
+        "familiarity": 4
+      },
+      {
+        "display": "Gelato",
+        "fit": "Dense Italian-style ice cream.",
+        "familiarity": 4
+      },
+      {
+        "display": "Truffle",
+        "fit": "A chocolate ball rolled in cocoa.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Eclair",
+      "Parfait",
+      "Strudel",
+      "Trifle",
+      "Meringue",
+      "Flan",
+      "Crumble",
+      "Macaron",
+      "Donut",
+      "Candy",
+      "Popsicle",
+      "Sherbet"
+    ]
+  },
+  {
+    "id": "herbs-spices",
+    "category": "Herbs and spices",
+    "group": "food",
+    "breadth": 0.45,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Basil",
+        "fit": "A leafy herb used in pesto.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mint",
+        "fit": "A cool, fresh herb.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cinnamon",
+        "fit": "A sweet spice from tree bark.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ginger",
+        "fit": "A spicy root used in cooking and baking.",
+        "familiarity": 5
+      },
+      {
+        "display": "Oregano",
+        "fit": "A pizza and pasta herb.",
+        "familiarity": 5
+      },
+      {
+        "display": "Parsley",
+        "fit": "A common garnish herb.",
+        "familiarity": 5
+      },
+      {
+        "display": "Thyme",
+        "fit": "A small-leafed herb used in roasting.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sage",
+        "fit": "A soft gray-green herb.",
+        "familiarity": 4
+      },
+      {
+        "display": "Rosemary",
+        "fit": "A piney herb for roasts.",
+        "familiarity": 4
+      },
+      {
+        "display": "Dill",
+        "fit": "A feathery herb used in pickles.",
+        "familiarity": 4
+      },
+      {
+        "display": "Nutmeg",
+        "fit": "A warm spice grated over drinks and desserts.",
+        "familiarity": 4
+      },
+      {
+        "display": "Paprika",
+        "fit": "A red spice made from dried peppers.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cumin",
+        "fit": "An earthy spice in chili and curry.",
+        "familiarity": 4
+      },
+      {
+        "display": "Chives",
+        "fit": "A mild onion-flavored herb.",
+        "familiarity": 4
+      },
+      {
+        "display": "Clove",
+        "fit": "A pungent dried flower bud used as a spice.",
+        "familiarity": 3
+      },
+      {
+        "display": "Saffron",
+        "fit": "A costly spice from crocus threads.",
+        "familiarity": 3
+      },
+      {
+        "display": "Turmeric",
+        "fit": "A golden spice in curry.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Pepper",
+      "Garlic",
+      "Salt",
+      "Anise",
+      "Cilantro",
+      "Fennel",
+      "Tarragon",
+      "Cardamom",
+      "Mustard",
+      "Vanilla",
+      "Curry",
+      "Bay leaf"
+    ]
+  },
+  {
+    "id": "drinks",
+    "category": "Drinks",
+    "group": "food",
+    "breadth": 0.25,
+    "ambiguity": 0.45,
+    "answers": [
+      {
+        "display": "Coffee",
+        "fit": "A hot brewed morning drink.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tea",
+        "fit": "Leaves steeped in hot water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Juice",
+        "fit": "A drink pressed from fruit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Milk",
+        "fit": "A dairy drink.",
+        "familiarity": 5
+      },
+      {
+        "display": "Water",
+        "fit": "The most basic drink of all.",
+        "familiarity": 5
+      },
+      {
+        "display": "Soda",
+        "fit": "A fizzy soft drink.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lemonade",
+        "fit": "A sweet-tart summer drink.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cocoa",
+        "fit": "Hot chocolate made from cocoa powder.",
+        "familiarity": 5
+      },
+      {
+        "display": "Smoothie",
+        "fit": "A blended fruit drink.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cider",
+        "fit": "Pressed apple juice, served hot or cold.",
+        "familiarity": 4
+      },
+      {
+        "display": "Milkshake",
+        "fit": "A blended ice cream drink.",
+        "familiarity": 5
+      },
+      {
+        "display": "Espresso",
+        "fit": "A strong, concentrated coffee.",
+        "familiarity": 4
+      },
+      {
+        "display": "Latte",
+        "fit": "Espresso with steamed milk.",
+        "familiarity": 4
+      },
+      {
+        "display": "Iced tea",
+        "fit": "Chilled tea served over ice.",
+        "familiarity": 5,
+        "kind": "multiword"
+      }
+    ],
+    "alsoValid": [
+      "Punch",
+      "Seltzer",
+      "Mocha",
+      "Chai",
+      "Broth",
+      "Tonic",
+      "Cappuccino",
+      "Kombucha",
+      "Nectar",
+      "Cola"
+    ]
+  },
+  {
+    "id": "pasta-shapes",
+    "category": "Pasta shapes",
+    "group": "food",
+    "breadth": 0.5,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Spaghetti",
+        "fit": "Long, thin strands of pasta.",
+        "familiarity": 5
+      },
+      {
+        "display": "Macaroni",
+        "fit": "Small curved pasta tubes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lasagna",
+        "fit": "Wide flat pasta sheets layered and baked.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ravioli",
+        "fit": "Filled pasta squares.",
+        "familiarity": 5
+      },
+      {
+        "display": "Penne",
+        "fit": "Short tubes of pasta cut on an angle.",
+        "familiarity": 5
+      },
+      {
+        "display": "Fettuccine",
+        "fit": "Long flat ribbons of pasta.",
+        "familiarity": 4
+      },
+      {
+        "display": "Linguine",
+        "fit": "Flat, narrow strands of pasta.",
+        "familiarity": 4
+      },
+      {
+        "display": "Shells",
+        "fit": "Pasta shaped like seashells.",
+        "familiarity": 4
+      },
+      {
+        "display": "Ziti",
+        "fit": "Medium smooth pasta tubes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Fusilli",
+        "fit": "Corkscrew-shaped pasta.",
+        "familiarity": 4
+      },
+      {
+        "display": "Rigatoni",
+        "fit": "Large ridged pasta tubes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Orzo",
+        "fit": "Rice-shaped pasta.",
+        "familiarity": 4
+      },
+      {
+        "display": "Gnocchi",
+        "fit": "Small potato pasta dumplings.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tortellini",
+        "fit": "Ring-shaped filled pasta.",
+        "familiarity": 4
+      },
+      {
+        "display": "Farfalle",
+        "fit": "Bow-tie shaped pasta.",
+        "familiarity": 3
+      },
+      {
+        "display": "Rotini",
+        "fit": "Tight spiral pasta.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Noodles",
+      "Angel hair",
+      "Vermicelli",
+      "Bucatini",
+      "Orecchiette",
+      "Manicotti",
+      "Cannelloni",
+      "Ditalini",
+      "Elbow",
+      "Pappardelle"
+    ]
+  },
+  {
+    "id": "cheeses",
+    "category": "Cheeses",
+    "group": "food",
+    "breadth": 0.45,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Cheddar",
+        "fit": "A sharp, firm yellow cheese.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mozzarella",
+        "fit": "A soft white cheese on pizza.",
+        "familiarity": 5
+      },
+      {
+        "display": "Parmesan",
+        "fit": "A hard cheese grated over pasta.",
+        "familiarity": 5
+      },
+      {
+        "display": "Feta",
+        "fit": "A crumbly cheese often used in salads.",
+        "familiarity": 4
+      },
+      {
+        "display": "Brie",
+        "fit": "A soft cheese with a white rind.",
+        "familiarity": 4
+      },
+      {
+        "display": "Gouda",
+        "fit": "A mild, waxy Dutch-style cheese.",
+        "familiarity": 4
+      },
+      {
+        "display": "Ricotta",
+        "fit": "A soft, mild cheese used in lasagna.",
+        "familiarity": 4
+      },
+      {
+        "display": "Provolone",
+        "fit": "A smooth cheese used in sandwiches.",
+        "familiarity": 4
+      },
+      {
+        "display": "Camembert",
+        "fit": "A soft, creamy cheese with a white rind.",
+        "familiarity": 3
+      },
+      {
+        "display": "Havarti",
+        "fit": "A buttery, semi-soft cheese.",
+        "familiarity": 3
+      },
+      {
+        "display": "Muenster",
+        "fit": "A mild cheese with an orange rind.",
+        "familiarity": 3
+      },
+      {
+        "display": "Mascarpone",
+        "fit": "A rich cream cheese used in desserts.",
+        "familiarity": 3
+      },
+      {
+        "display": "Blue cheese",
+        "fit": "A tangy cheese with blue veins.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Goat cheese",
+        "fit": "A tangy cheese made from goat's milk.",
+        "familiarity": 4,
+        "kind": "multiword"
+      }
+    ],
+    "alsoValid": [
+      "Colby",
+      "Edam",
+      "Swiss",
+      "Gruyere",
+      "Paneer",
+      "Halloumi",
+      "Cottage",
+      "Asiago",
+      "Romano",
+      "Jack",
+      "Stilton"
+    ]
+  },
+  {
+    "id": "nuts",
+    "category": "Nuts",
+    "group": "food",
+    "breadth": 0.35,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Peanut",
+        "fit": "A legume eaten as a nut, used for butter.",
+        "familiarity": 5
+      },
+      {
+        "display": "Almond",
+        "fit": "An oval nut often sold roasted or as milk.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cashew",
+        "fit": "A curved nut from a tropical tree.",
+        "familiarity": 5
+      },
+      {
+        "display": "Walnut",
+        "fit": "A wrinkled nut in a hard shell.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pecan",
+        "fit": "A sweet nut used in pie.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pistachio",
+        "fit": "A green nut in a split shell.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hazelnut",
+        "fit": "A round nut used in chocolate spreads.",
+        "familiarity": 4
+      },
+      {
+        "display": "Chestnut",
+        "fit": "A nut roasted in winter.",
+        "familiarity": 4
+      },
+      {
+        "display": "Macadamia",
+        "fit": "A rich, round nut from Hawaii and Australia.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pine nut",
+        "fit": "A small seed used in pesto.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Coconut",
+        "fit": "A large tropical nut with water inside.",
+        "familiarity": 4
+      },
+      {
+        "display": "Acorn",
+        "fit": "The nut of an oak tree.",
+        "familiarity": 4
+      },
+      {
+        "display": "Brazil nut",
+        "fit": "A large three-sided nut from South America.",
+        "familiarity": 3,
+        "kind": "multiword"
+      }
+    ],
+    "alsoValid": [
+      "Nut",
+      "Cola nut",
+      "Beechnut",
+      "Hickory",
+      "Butternut",
+      "Peanuts",
+      "Seed"
+    ]
+  },
+  {
+    "id": "breads",
+    "category": "Breads",
+    "group": "food",
+    "breadth": 0.4,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Bagel",
+        "fit": "A ring-shaped boiled bread.",
+        "familiarity": 5
+      },
+      {
+        "display": "Roll",
+        "fit": "A small individual bread.",
+        "familiarity": 5
+      },
+      {
+        "display": "Biscuit",
+        "fit": "A flaky quick bread.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sourdough",
+        "fit": "A tangy bread made with a starter.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pita",
+        "fit": "A flat pocket bread.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tortilla",
+        "fit": "A thin flatbread used for tacos.",
+        "familiarity": 5
+      },
+      {
+        "display": "Baguette",
+        "fit": "A long, thin French loaf.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pretzel",
+        "fit": "A twisted, salted bread.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cornbread",
+        "fit": "A crumbly bread made with cornmeal.",
+        "familiarity": 5
+      },
+      {
+        "display": "Rye",
+        "fit": "A dark bread made with rye flour.",
+        "familiarity": 4
+      },
+      {
+        "display": "Brioche",
+        "fit": "A rich, buttery bread.",
+        "familiarity": 3
+      },
+      {
+        "display": "Ciabatta",
+        "fit": "A crusty Italian bread with big holes.",
+        "familiarity": 3
+      },
+      {
+        "display": "Focaccia",
+        "fit": "A flat Italian bread with olive oil.",
+        "familiarity": 3
+      },
+      {
+        "display": "Naan",
+        "fit": "A soft flatbread baked in a tandoor.",
+        "familiarity": 4
+      },
+      {
+        "display": "Flatbread",
+        "fit": "Any thin, unleavened bread.",
+        "familiarity": 4
+      },
+      {
+        "display": "Toast",
+        "fit": "Bread browned by heat.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Bun",
+      "Loaf",
+      "Croissant",
+      "Muffin",
+      "Challah",
+      "Matzo",
+      "Scone",
+      "Crumpet",
+      "Wrap",
+      "Wheat",
+      "Brown bread"
+    ]
+  },
+  {
+    "id": "pizza-toppings",
+    "category": "Pizza toppings",
+    "group": "food",
+    "breadth": 0.3,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Cheese",
+        "fit": "The classic pizza topping.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pepperoni",
+        "fit": "The most popular pizza meat.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mushroom",
+        "fit": "A common vegetable topping.",
+        "familiarity": 5
+      },
+      {
+        "display": "Onion",
+        "fit": "Sliced or diced on many pizzas.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sausage",
+        "fit": "Crumbled meat on pizza.",
+        "familiarity": 5
+      },
+      {
+        "display": "Olive",
+        "fit": "Black or green slices on pizza.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bacon",
+        "fit": "Crispy bits on pizza.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ham",
+        "fit": "A meat topping, often with pineapple.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pineapple",
+        "fit": "The famous sweet topping.",
+        "familiarity": 5
+      },
+      {
+        "display": "Spinach",
+        "fit": "A leafy green topping.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tomato",
+        "fit": "Fresh slices on pizza.",
+        "familiarity": 5
+      },
+      {
+        "display": "Basil",
+        "fit": "Fresh leaves on a margherita pizza.",
+        "familiarity": 4
+      },
+      {
+        "display": "Anchovy",
+        "fit": "A small salty fish on pizza.",
+        "familiarity": 4
+      },
+      {
+        "display": "Jalapeno",
+        "fit": "A spicy pepper topping.",
+        "familiarity": 4
+      },
+      {
+        "display": "Chicken",
+        "fit": "Grilled chicken on pizza.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pepper",
+        "fit": "Green or red pepper slices.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Garlic",
+      "Meatball",
+      "Arugula",
+      "Artichoke",
+      "Salami",
+      "Feta",
+      "Broccoli",
+      "Egg",
+      "Corn",
+      "Shrimp"
+    ]
+  },
+  {
+    "id": "condiments",
+    "category": "Condiments and sauces",
+    "group": "food",
+    "breadth": 0.45,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Ketchup",
+        "fit": "A tomato sauce for fries and burgers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mustard",
+        "fit": "A yellow sauce for hot dogs.",
+        "familiarity": 5
+      },
+      {
+        "display": "Relish",
+        "fit": "Chopped pickles for hot dogs.",
+        "familiarity": 4
+      },
+      {
+        "display": "Salsa",
+        "fit": "A chunky tomato dip.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hummus",
+        "fit": "A chickpea spread.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pesto",
+        "fit": "A basil and pine nut sauce.",
+        "familiarity": 4
+      },
+      {
+        "display": "Gravy",
+        "fit": "A sauce made from meat drippings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Vinegar",
+        "fit": "A sour liquid for salads and chips.",
+        "familiarity": 4
+      },
+      {
+        "display": "Honey",
+        "fit": "A sweet drizzle made by bees.",
+        "familiarity": 4
+      },
+      {
+        "display": "Syrup",
+        "fit": "Poured over pancakes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hot sauce",
+        "fit": "A spicy pepper sauce.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Ranch",
+        "fit": "A creamy dressing for salads and dipping.",
+        "familiarity": 4
+      },
+      {
+        "display": "Soy sauce",
+        "fit": "A salty sauce used in Asian cooking.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Guacamole",
+        "fit": "A mashed avocado dip.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tartar",
+        "fit": "A creamy sauce served with fish.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Mayonnaise",
+      "Aioli",
+      "Chutney",
+      "Dressing",
+      "Jam",
+      "Butter",
+      "Teriyaki",
+      "Barbecue",
+      "Wasabi",
+      "Marinara",
+      "Tahini"
+    ]
+  },
+  {
+    "id": "soups",
+    "category": "Soups",
+    "group": "food",
+    "breadth": 0.55,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Chili",
+        "fit": "A thick, spicy bean and meat soup.",
+        "familiarity": 5
+      },
+      {
+        "display": "Chowder",
+        "fit": "A creamy soup with clams or corn.",
+        "familiarity": 4
+      },
+      {
+        "display": "Gumbo",
+        "fit": "A thick stew from Louisiana.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bisque",
+        "fit": "A smooth, creamy seafood soup.",
+        "familiarity": 3
+      },
+      {
+        "display": "Minestrone",
+        "fit": "An Italian vegetable soup.",
+        "familiarity": 4
+      },
+      {
+        "display": "Broth",
+        "fit": "A clear soup made from simmered bones or vegetables.",
+        "familiarity": 4
+      },
+      {
+        "display": "Stew",
+        "fit": "A hearty, slow-cooked soup.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ramen",
+        "fit": "A Japanese noodle soup.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pho",
+        "fit": "A Vietnamese noodle soup.",
+        "familiarity": 3
+      },
+      {
+        "display": "Gazpacho",
+        "fit": "A cold tomato soup.",
+        "familiarity": 3
+      },
+      {
+        "display": "Borscht",
+        "fit": "A red beet soup.",
+        "familiarity": 3
+      },
+      {
+        "display": "Lentil",
+        "fit": "A hearty soup of lentils.",
+        "familiarity": 4
+      },
+      {
+        "display": "Miso",
+        "fit": "A Japanese soup made with fermented soybean paste.",
+        "familiarity": 4
+      },
+      {
+        "display": "Goulash",
+        "fit": "A paprika-spiced stew.",
+        "familiarity": 3
+      },
+      {
+        "display": "Tomato",
+        "fit": "A classic soup served with grilled cheese.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Noodle",
+      "Chicken",
+      "Onion",
+      "Potato",
+      "Wonton",
+      "Consomme",
+      "Bouillon",
+      "Split pea",
+      "Pumpkin",
+      "Mushroom",
+      "Bean"
+    ]
+  },
+  {
+    "id": "candy",
+    "category": "Candy",
+    "group": "food",
+    "breadth": 0.35,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Chocolate",
+        "fit": "The most popular candy of all.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lollipop",
+        "fit": "A hard candy on a stick.",
+        "familiarity": 5
+      },
+      {
+        "display": "Caramel",
+        "fit": "A chewy candy of cooked sugar and butter.",
+        "familiarity": 5
+      },
+      {
+        "display": "Gumball",
+        "fit": "A round ball of chewing gum.",
+        "familiarity": 5
+      },
+      {
+        "display": "Jellybean",
+        "fit": "A small, bean-shaped chewy candy.",
+        "familiarity": 5
+      },
+      {
+        "display": "Licorice",
+        "fit": "A chewy, rope-shaped candy.",
+        "familiarity": 5
+      },
+      {
+        "display": "Toffee",
+        "fit": "A hard, buttery candy.",
+        "familiarity": 4
+      },
+      {
+        "display": "Fudge",
+        "fit": "A soft, rich chocolate candy.",
+        "familiarity": 5
+      },
+      {
+        "display": "Taffy",
+        "fit": "A stretchy, chewy candy.",
+        "familiarity": 4
+      },
+      {
+        "display": "Gumdrop",
+        "fit": "A small, sugary jelly candy.",
+        "familiarity": 4
+      },
+      {
+        "display": "Truffle",
+        "fit": "A chocolate ball with a soft center.",
+        "familiarity": 4
+      },
+      {
+        "display": "Brittle",
+        "fit": "A hard candy with nuts.",
+        "familiarity": 4
+      },
+      {
+        "display": "Nougat",
+        "fit": "A chewy candy of sugar, nuts and egg white.",
+        "familiarity": 3
+      },
+      {
+        "display": "Peppermint",
+        "fit": "A cool, minty hard candy.",
+        "familiarity": 5
+      },
+      {
+        "display": "Rock candy",
+        "fit": "Sugar crystals on a stick.",
+        "familiarity": 4,
+        "kind": "multiword"
+      }
+    ],
+    "alsoValid": [
+      "Mint",
+      "Praline",
+      "Bonbon",
+      "Marzipan",
+      "Gummy",
+      "Candy cane",
+      "Sour",
+      "Mints",
+      "Jawbreaker"
+    ]
+  },
+  {
+    "id": "fridge-items",
+    "category": "Things in a refrigerator",
+    "group": "food",
+    "breadth": 0.65,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Milk",
+        "fit": "Kept cold in the fridge door.",
+        "familiarity": 5
+      },
+      {
+        "display": "Eggs",
+        "fit": "Kept in a carton in the fridge.",
+        "familiarity": 5
+      },
+      {
+        "display": "Butter",
+        "fit": "Stored cold to keep it firm.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cheese",
+        "fit": "Kept wrapped in the fridge.",
+        "familiarity": 5
+      },
+      {
+        "display": "Juice",
+        "fit": "A cold drink kept in the fridge.",
+        "familiarity": 5
+      },
+      {
+        "display": "Yogurt",
+        "fit": "A dairy snack kept cold.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lettuce",
+        "fit": "Kept crisp in the vegetable drawer.",
+        "familiarity": 4
+      },
+      {
+        "display": "Leftovers",
+        "fit": "Last night's dinner, saved for later.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ketchup",
+        "fit": "Often kept in the fridge door.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pickles",
+        "fit": "A jar kept cold after opening.",
+        "familiarity": 4
+      },
+      {
+        "display": "Jam",
+        "fit": "Refrigerated after opening.",
+        "familiarity": 4
+      },
+      {
+        "display": "Salsa",
+        "fit": "A dip kept cold after opening.",
+        "familiarity": 4
+      },
+      {
+        "display": "Water",
+        "fit": "Chilled bottles or a pitcher.",
+        "familiarity": 4
+      },
+      {
+        "display": "Grapes",
+        "fit": "Fruit kept cold to stay fresh.",
+        "familiarity": 4
+      },
+      {
+        "display": "Ham",
+        "fit": "Sliced deli meat kept cold.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cream",
+        "fit": "Kept cold for coffee and cooking.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Mustard",
+      "Soda",
+      "Lemons",
+      "Carrots",
+      "Celery",
+      "Berries",
+      "Tofu",
+      "Hummus",
+      "Pizza",
+      "Sauce",
+      "Dressing",
+      "Ice",
+      "Meat"
+    ]
+  },
+  {
+    "id": "cooking-methods",
+    "category": "Ways to cook",
+    "group": "food",
+    "breadth": 0.6,
+    "ambiguity": 0.65,
+    "answers": [
+      {
+        "display": "Bake",
+        "fit": "Cook with dry heat in an oven.",
+        "familiarity": 5
+      },
+      {
+        "display": "Boil",
+        "fit": "Cook in bubbling water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Fry",
+        "fit": "Cook in hot oil.",
+        "familiarity": 5
+      },
+      {
+        "display": "Grill",
+        "fit": "Cook over an open flame or grate.",
+        "familiarity": 5
+      },
+      {
+        "display": "Roast",
+        "fit": "Cook in an oven until browned.",
+        "familiarity": 5
+      },
+      {
+        "display": "Steam",
+        "fit": "Cook with the vapor from boiling water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Saute",
+        "fit": "Cook quickly in a little fat.",
+        "familiarity": 4
+      },
+      {
+        "display": "Broil",
+        "fit": "Cook under direct heat in the oven.",
+        "familiarity": 4
+      },
+      {
+        "display": "Poach",
+        "fit": "Cook gently in simmering liquid.",
+        "familiarity": 4
+      },
+      {
+        "display": "Simmer",
+        "fit": "Cook just below a boil.",
+        "familiarity": 4
+      },
+      {
+        "display": "Braise",
+        "fit": "Brown, then cook slowly in liquid.",
+        "familiarity": 3
+      },
+      {
+        "display": "Toast",
+        "fit": "Brown with dry heat.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sear",
+        "fit": "Brown the surface over high heat.",
+        "familiarity": 4
+      },
+      {
+        "display": "Smoke",
+        "fit": "Cook slowly over wood smoke.",
+        "familiarity": 4
+      },
+      {
+        "display": "Microwave",
+        "fit": "Heat food quickly with microwaves.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Stew",
+      "Barbecue",
+      "Stir-fry",
+      "Blanch",
+      "Scramble",
+      "Melt",
+      "Heat",
+      "Stir",
+      "Deep fry",
+      "Char",
+      "Caramelize"
+    ]
+  }
+]

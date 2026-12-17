@@ -1,0 +1,116 @@
+[
+  {
+    "id": "weather",
+    "category": "Weather words",
+    "group": "weather",
+    "breadth": 0.4,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Rain",
+        "fit": "Water falling from clouds.",
+        "familiarity": 5
+      },
+      {
+        "display": "Snow",
+        "fit": "Frozen flakes falling in winter.",
+        "familiarity": 5
+      },
+      {
+        "display": "Wind",
+        "fit": "Moving air.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cloud",
+        "fit": "Water droplets floating in the sky.",
+        "familiarity": 5
+      },
+      {
+        "display": "Storm",
+        "fit": "Strong wind with rain or snow.",
+        "familiarity": 5
+      },
+      {
+        "display": "Fog",
+        "fit": "A low cloud at ground level.",
+        "familiarity": 5
+      },
+      {
+        "display": "Thunder",
+        "fit": "The boom that follows lightning.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lightning",
+        "fit": "An electric flash in a storm.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hail",
+        "fit": "Balls of ice falling in a storm.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sleet",
+        "fit": "A mix of rain and ice pellets.",
+        "familiarity": 4
+      },
+      {
+        "display": "Drizzle",
+        "fit": "Light, fine rain.",
+        "familiarity": 4
+      },
+      {
+        "display": "Breeze",
+        "fit": "A gentle wind.",
+        "familiarity": 5
+      },
+      {
+        "display": "Frost",
+        "fit": "Ice crystals on cold surfaces.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mist",
+        "fit": "A thin fog.",
+        "familiarity": 4
+      },
+      {
+        "display": "Rainbow",
+        "fit": "Colored arcs after rain.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sunshine",
+        "fit": "Bright, direct sunlight.",
+        "familiarity": 5
+      },
+      {
+        "display": "Humidity",
+        "fit": "Moisture in the air.",
+        "familiarity": 4
+      },
+      {
+        "display": "Blizzard",
+        "fit": "A heavy snowstorm with strong wind.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Gust",
+      "Shower",
+      "Squall",
+      "Haze",
+      "Dew",
+      "Gale",
+      "Overcast",
+      "Downpour",
+      "Heat wave",
+      "Flurry",
+      "Sun",
+      "Monsoon",
+      "Cyclone"
+    ]
+  }
+]

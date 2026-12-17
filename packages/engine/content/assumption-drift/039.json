@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-039",
+  "packId": "ad-039-assumption-drift-easy",
+  "title": "Assumption Drift — Ratemaking: Severity Trend Assumption Rises",
+  "meta": {
+    "difficulty": "easy",
+    "tags": [
+      "ratemaking",
+      "trend",
+      "severity",
+      "indicated rate",
+      "P&C"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An auto insurer sets next year's rates. Historical losses are projected to the future policy period using a 3% annual claim severity trend over a 2.5-year trend period. Frequency trend is 0%.",
+        "drift": "Rising repair and parts costs lead the actuary to raise the severity trend to 6% a year. Everything else is unchanged.",
+        "prompt": "What is the impact on the indicated rate level?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "Projected losses are scaled by (1 + trend)^(trend period). The factor rises from 1.03^2.5 ≈ 1.077 to 1.06^2.5 ≈ 1.157, about 7.4% higher projected losses. With premium, expense and profit provisions otherwise unchanged, the indicated rate rises by roughly the same proportion."
+        }
+      }
+    ]
+  }
+}

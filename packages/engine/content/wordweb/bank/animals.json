@@ -1,0 +1,1060 @@
+[
+  {
+    "id": "household-pets",
+    "category": "Household pets",
+    "group": "animals",
+    "breadth": 0.1,
+    "ambiguity": 0.4,
+    "answers": [
+      {
+        "display": "Dog",
+        "fit": "The most common household pet.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cat",
+        "fit": "One of the two most popular household pets.",
+        "familiarity": 5
+      },
+      {
+        "display": "Goldfish",
+        "fit": "The classic first pet, kept in a bowl or tank.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bird",
+        "fit": "Parakeets and canaries are kept as house pets.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hamster",
+        "fit": "A small rodent kept in a cage at home.",
+        "familiarity": 5
+      },
+      {
+        "display": "Rabbit",
+        "fit": "A common hutch or indoor pet.",
+        "familiarity": 5
+      },
+      {
+        "display": "Turtle",
+        "fit": "A shelled reptile kept in a home tank.",
+        "familiarity": 5
+      },
+      {
+        "display": "Parrot",
+        "fit": "A talking bird kept as a companion.",
+        "familiarity": 5
+      },
+      {
+        "display": "Guinea pig",
+        "fit": "A gentle rodent popular as a family pet.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Gerbil",
+        "fit": "A small desert rodent often kept in a tank.",
+        "familiarity": 4
+      },
+      {
+        "display": "Ferret",
+        "fit": "A playful weasel relative kept as a house pet.",
+        "familiarity": 4
+      },
+      {
+        "display": "Canary",
+        "fit": "A small singing bird kept in a cage.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lizard",
+        "fit": "Geckos and other lizards are kept in home terrariums.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tortoise",
+        "fit": "A land turtle kept as a long-lived pet.",
+        "familiarity": 4
+      },
+      {
+        "display": "Parakeet",
+        "fit": "A small parrot, one of the most common pet birds.",
+        "familiarity": 4
+      },
+      {
+        "display": "Puppy",
+        "fit": "A young dog, the pet many families bring home.",
+        "familiarity": 5
+      },
+      {
+        "display": "Kitten",
+        "fit": "A young cat adopted as a pet.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Iguana",
+      "Snake",
+      "Frog",
+      "Newt",
+      "Rat",
+      "Mouse",
+      "Chinchilla",
+      "Hedgehog",
+      "Budgie",
+      "Fish",
+      "Pony",
+      "Gecko"
+    ]
+  },
+  {
+    "id": "farm-animals",
+    "category": "Farm animals",
+    "group": "animals",
+    "breadth": 0.15,
+    "ambiguity": 0.4,
+    "answers": [
+      {
+        "display": "Cow",
+        "fit": "Raised on farms for milk and beef.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pig",
+        "fit": "A farm animal kept in a pen or sty.",
+        "familiarity": 5
+      },
+      {
+        "display": "Chicken",
+        "fit": "Farm birds kept for eggs.",
+        "familiarity": 5
+      },
+      {
+        "display": "Horse",
+        "fit": "Worked and ridden on farms.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sheep",
+        "fit": "Raised on farms for wool.",
+        "familiarity": 5
+      },
+      {
+        "display": "Goat",
+        "fit": "A hardy farm animal kept for milk.",
+        "familiarity": 5
+      },
+      {
+        "display": "Duck",
+        "fit": "Waterfowl kept in farm ponds.",
+        "familiarity": 5
+      },
+      {
+        "display": "Turkey",
+        "fit": "A large bird raised on farms.",
+        "familiarity": 5
+      },
+      {
+        "display": "Donkey",
+        "fit": "A sturdy working animal on many farms.",
+        "familiarity": 5
+      },
+      {
+        "display": "Goose",
+        "fit": "A large farm bird kept for eggs and down.",
+        "familiarity": 4
+      },
+      {
+        "display": "Rooster",
+        "fit": "The male chicken that crows at dawn.",
+        "familiarity": 5
+      },
+      {
+        "display": "Llama",
+        "fit": "Kept on farms for wool and as guard animals.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lamb",
+        "fit": "A young sheep born on the farm each spring.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bull",
+        "fit": "The male of farm cattle.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hen",
+        "fit": "A female chicken that lays eggs.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mule",
+        "fit": "A donkey-horse cross used for farm work.",
+        "familiarity": 4
+      },
+      {
+        "display": "Alpaca",
+        "fit": "Raised on farms for its soft fleece.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Calf",
+      "Foal",
+      "Piglet",
+      "Ewe",
+      "Ram",
+      "Ox",
+      "Pony",
+      "Cattle",
+      "Bison",
+      "Yak"
+    ]
+  },
+  {
+    "id": "sea-creatures",
+    "category": "Sea creatures",
+    "group": "animals",
+    "breadth": 0.3,
+    "ambiguity": 0.45,
+    "answers": [
+      {
+        "display": "Whale",
+        "fit": "The largest animal in the ocean.",
+        "familiarity": 5
+      },
+      {
+        "display": "Shark",
+        "fit": "A predatory fish of the open sea.",
+        "familiarity": 5
+      },
+      {
+        "display": "Dolphin",
+        "fit": "A smart marine mammal that swims in pods.",
+        "familiarity": 5
+      },
+      {
+        "display": "Octopus",
+        "fit": "An eight-armed sea creature.",
+        "familiarity": 5
+      },
+      {
+        "display": "Crab",
+        "fit": "A sideways-walking crustacean of the seashore.",
+        "familiarity": 5
+      },
+      {
+        "display": "Jellyfish",
+        "fit": "A drifting, stinging sea creature.",
+        "familiarity": 5
+      },
+      {
+        "display": "Starfish",
+        "fit": "A five-armed creature of tide pools.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lobster",
+        "fit": "A clawed crustacean of the ocean floor.",
+        "familiarity": 5
+      },
+      {
+        "display": "Seal",
+        "fit": "A marine mammal that hauls out on rocks.",
+        "familiarity": 5
+      },
+      {
+        "display": "Squid",
+        "fit": "A ten-armed relative of the octopus.",
+        "familiarity": 4
+      },
+      {
+        "display": "Clam",
+        "fit": "A burrowing shellfish of the sea floor.",
+        "familiarity": 4
+      },
+      {
+        "display": "Oyster",
+        "fit": "A shellfish that can grow pearls.",
+        "familiarity": 4
+      },
+      {
+        "display": "Shrimp",
+        "fit": "A small swimming crustacean.",
+        "familiarity": 5
+      },
+      {
+        "display": "Eel",
+        "fit": "A long, snake-like fish of the sea.",
+        "familiarity": 4
+      },
+      {
+        "display": "Walrus",
+        "fit": "A tusked marine mammal of Arctic seas.",
+        "familiarity": 4
+      },
+      {
+        "display": "Stingray",
+        "fit": "A flat fish that glides along the sea floor.",
+        "familiarity": 4
+      },
+      {
+        "display": "Seahorse",
+        "fit": "A small fish that swims upright.",
+        "familiarity": 4
+      },
+      {
+        "display": "Manatee",
+        "fit": "A gentle marine mammal of warm coastal waters.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Turtle",
+      "Coral",
+      "Urchin",
+      "Otter",
+      "Orca",
+      "Tuna",
+      "Cod",
+      "Mussel",
+      "Krill",
+      "Narwhal",
+      "Barnacle",
+      "Sponge"
+    ]
+  },
+  {
+    "id": "birds",
+    "category": "Birds",
+    "group": "animals",
+    "breadth": 0.3,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Robin",
+        "fit": "A red-breasted backyard songbird.",
+        "familiarity": 5
+      },
+      {
+        "display": "Eagle",
+        "fit": "A large bird of prey.",
+        "familiarity": 5
+      },
+      {
+        "display": "Owl",
+        "fit": "A nocturnal bird of prey.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pigeon",
+        "fit": "A city bird seen in parks and plazas.",
+        "familiarity": 5
+      },
+      {
+        "display": "Crow",
+        "fit": "A clever black bird.",
+        "familiarity": 5
+      },
+      {
+        "display": "Penguin",
+        "fit": "A flightless bird of cold southern seas.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hawk",
+        "fit": "A sharp-eyed bird of prey.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sparrow",
+        "fit": "A small, common songbird.",
+        "familiarity": 5
+      },
+      {
+        "display": "Swan",
+        "fit": "A graceful long-necked water bird.",
+        "familiarity": 5
+      },
+      {
+        "display": "Flamingo",
+        "fit": "A pink wading bird.",
+        "familiarity": 5
+      },
+      {
+        "display": "Heron",
+        "fit": "A tall wading bird of marshes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pelican",
+        "fit": "A water bird with a large throat pouch.",
+        "familiarity": 4
+      },
+      {
+        "display": "Falcon",
+        "fit": "A fast bird of prey.",
+        "familiarity": 4
+      },
+      {
+        "display": "Woodpecker",
+        "fit": "A bird that drills into tree bark.",
+        "familiarity": 4
+      },
+      {
+        "display": "Toucan",
+        "fit": "A tropical bird with a huge bill.",
+        "familiarity": 4
+      },
+      {
+        "display": "Ostrich",
+        "fit": "The largest bird, flightless and fast.",
+        "familiarity": 5
+      },
+      {
+        "display": "Peacock",
+        "fit": "A bird known for its fanned tail.",
+        "familiarity": 5
+      },
+      {
+        "display": "Seagull",
+        "fit": "A common bird of the shore.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cardinal",
+        "fit": "A bright red songbird.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Parrot",
+      "Duck",
+      "Goose",
+      "Dove",
+      "Wren",
+      "Finch",
+      "Jay",
+      "Blue jay",
+      "Raven",
+      "Stork",
+      "Crane",
+      "Vulture",
+      "Emu",
+      "Kiwi",
+      "Puffin",
+      "Canary"
+    ]
+  },
+  {
+    "id": "insects",
+    "category": "Insects and bugs",
+    "group": "animals",
+    "breadth": 0.35,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Ant",
+        "fit": "A small insect that lives in colonies.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bee",
+        "fit": "A pollinating insect that makes honey.",
+        "familiarity": 5
+      },
+      {
+        "display": "Butterfly",
+        "fit": "An insect with colorful wings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mosquito",
+        "fit": "A biting insect of summer evenings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ladybug",
+        "fit": "A spotted red beetle.",
+        "familiarity": 5
+      },
+      {
+        "display": "Beetle",
+        "fit": "A hard-shelled insect.",
+        "familiarity": 5
+      },
+      {
+        "display": "Moth",
+        "fit": "A night-flying relative of the butterfly.",
+        "familiarity": 5
+      },
+      {
+        "display": "Wasp",
+        "fit": "A stinging insect related to bees.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cricket",
+        "fit": "An insect that chirps at night.",
+        "familiarity": 5
+      },
+      {
+        "display": "Firefly",
+        "fit": "An insect that glows on summer nights.",
+        "familiarity": 5
+      },
+      {
+        "display": "Dragonfly",
+        "fit": "A fast insect with four clear wings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Termite",
+        "fit": "A wood-eating insect that lives in colonies.",
+        "familiarity": 4
+      },
+      {
+        "display": "Flea",
+        "fit": "A tiny jumping insect.",
+        "familiarity": 4
+      },
+      {
+        "display": "Hornet",
+        "fit": "A large stinging wasp.",
+        "familiarity": 4
+      },
+      {
+        "display": "Gnat",
+        "fit": "A tiny flying insect.",
+        "familiarity": 4
+      },
+      {
+        "display": "Aphid",
+        "fit": "A small sap-sucking garden insect.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Fly",
+      "Locust",
+      "Weevil",
+      "Mantis",
+      "Cicada",
+      "Earwig",
+      "Roach",
+      "Tick",
+      "Spider",
+      "Louse",
+      "Hornet"
+    ]
+  },
+  {
+    "id": "zoo-animals",
+    "category": "Zoo animals",
+    "group": "animals",
+    "breadth": 0.2,
+    "ambiguity": 0.45,
+    "answers": [
+      {
+        "display": "Lion",
+        "fit": "The big cat known as the king of the jungle.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tiger",
+        "fit": "A striped big cat seen at most zoos.",
+        "familiarity": 5
+      },
+      {
+        "display": "Elephant",
+        "fit": "The largest land animal, with a trunk.",
+        "familiarity": 5
+      },
+      {
+        "display": "Giraffe",
+        "fit": "The tallest animal, with a very long neck.",
+        "familiarity": 5
+      },
+      {
+        "display": "Monkey",
+        "fit": "A playful primate that swings through trees.",
+        "familiarity": 5
+      },
+      {
+        "display": "Zebra",
+        "fit": "A striped horse relative from Africa.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bear",
+        "fit": "A large furry mammal seen in zoo habitats.",
+        "familiarity": 5
+      },
+      {
+        "display": "Gorilla",
+        "fit": "The largest ape.",
+        "familiarity": 5
+      },
+      {
+        "display": "Panda",
+        "fit": "A black-and-white bear that eats bamboo.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hippo",
+        "fit": "A huge river animal from Africa.",
+        "familiarity": 5
+      },
+      {
+        "display": "Rhino",
+        "fit": "A heavy animal with a horn on its nose.",
+        "familiarity": 5
+      },
+      {
+        "display": "Kangaroo",
+        "fit": "A hopping animal from Australia.",
+        "familiarity": 5
+      },
+      {
+        "display": "Koala",
+        "fit": "A tree-dwelling marsupial that eats eucalyptus.",
+        "familiarity": 5
+      },
+      {
+        "display": "Camel",
+        "fit": "A desert animal with one or two humps.",
+        "familiarity": 5
+      },
+      {
+        "display": "Leopard",
+        "fit": "A spotted big cat that climbs trees.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cheetah",
+        "fit": "The fastest land animal.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lemur",
+        "fit": "A ring-tailed primate from Madagascar.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Ostrich",
+      "Penguin",
+      "Flamingo",
+      "Wolf",
+      "Otter",
+      "Seal",
+      "Sloth",
+      "Jaguar",
+      "Llama",
+      "Moose",
+      "Tapir",
+      "Hyena",
+      "Baboon"
+    ]
+  },
+  {
+    "id": "baby-animals",
+    "category": "Baby animals",
+    "group": "animals",
+    "breadth": 0.4,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Puppy",
+        "fit": "A baby dog.",
+        "familiarity": 5
+      },
+      {
+        "display": "Kitten",
+        "fit": "A baby cat.",
+        "familiarity": 5
+      },
+      {
+        "display": "Calf",
+        "fit": "A baby cow.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lamb",
+        "fit": "A baby sheep.",
+        "familiarity": 5
+      },
+      {
+        "display": "Chick",
+        "fit": "A baby chicken.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cub",
+        "fit": "A baby bear, lion or tiger.",
+        "familiarity": 5
+      },
+      {
+        "display": "Piglet",
+        "fit": "A baby pig.",
+        "familiarity": 5
+      },
+      {
+        "display": "Duckling",
+        "fit": "A baby duck.",
+        "familiarity": 5
+      },
+      {
+        "display": "Foal",
+        "fit": "A baby horse.",
+        "familiarity": 4
+      },
+      {
+        "display": "Fawn",
+        "fit": "A baby deer.",
+        "familiarity": 4
+      },
+      {
+        "display": "Joey",
+        "fit": "A baby kangaroo.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tadpole",
+        "fit": "A baby frog.",
+        "familiarity": 4
+      },
+      {
+        "display": "Kid",
+        "fit": "A baby goat.",
+        "familiarity": 3
+      },
+      {
+        "display": "Gosling",
+        "fit": "A baby goose.",
+        "familiarity": 3
+      },
+      {
+        "display": "Owlet",
+        "fit": "A baby owl.",
+        "familiarity": 3
+      },
+      {
+        "display": "Cygnet",
+        "fit": "A baby swan.",
+        "familiarity": 2
+      },
+      {
+        "display": "Bunny",
+        "fit": "A baby rabbit.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Pup",
+      "Kit",
+      "Colt",
+      "Filly",
+      "Hatchling",
+      "Larva",
+      "Fry",
+      "Eaglet",
+      "Calves",
+      "Infant"
+    ]
+  },
+  {
+    "id": "reptiles-amphibians",
+    "category": "Reptiles and amphibians",
+    "group": "animals",
+    "breadth": 0.35,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Snake",
+        "fit": "A legless reptile.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lizard",
+        "fit": "A scaly reptile with four legs and a tail.",
+        "familiarity": 5
+      },
+      {
+        "display": "Turtle",
+        "fit": "A reptile with a protective shell.",
+        "familiarity": 5
+      },
+      {
+        "display": "Frog",
+        "fit": "A jumping amphibian.",
+        "familiarity": 5
+      },
+      {
+        "display": "Alligator",
+        "fit": "A large reptile of swamps and rivers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Crocodile",
+        "fit": "A large reptile with a long snout.",
+        "familiarity": 5
+      },
+      {
+        "display": "Toad",
+        "fit": "A warty, land-loving amphibian.",
+        "familiarity": 5
+      },
+      {
+        "display": "Gecko",
+        "fit": "A small lizard that climbs walls.",
+        "familiarity": 4
+      },
+      {
+        "display": "Iguana",
+        "fit": "A large green lizard.",
+        "familiarity": 4
+      },
+      {
+        "display": "Newt",
+        "fit": "A small amphibian that lives near water.",
+        "familiarity": 4
+      },
+      {
+        "display": "Salamander",
+        "fit": "A lizard-shaped amphibian with moist skin.",
+        "familiarity": 4
+      },
+      {
+        "display": "Chameleon",
+        "fit": "A lizard that changes color.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cobra",
+        "fit": "A venomous snake with a hood.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tortoise",
+        "fit": "A land turtle.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Python",
+      "Viper",
+      "Boa",
+      "Anole",
+      "Skink",
+      "Caiman",
+      "Axolotl",
+      "Monitor",
+      "Adder",
+      "Bullfrog"
+    ]
+  },
+  {
+    "id": "animal-homes",
+    "category": "Animal homes",
+    "group": "animals",
+    "breadth": 0.65,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Nest",
+        "fit": "Where birds lay their eggs.",
+        "familiarity": 5
+      },
+      {
+        "display": "Burrow",
+        "fit": "A hole dug by rabbits and moles.",
+        "familiarity": 4
+      },
+      {
+        "display": "Den",
+        "fit": "A sheltered home for foxes or bears.",
+        "familiarity": 4
+      },
+      {
+        "display": "Hive",
+        "fit": "Where bees live and make honey.",
+        "familiarity": 5
+      },
+      {
+        "display": "Web",
+        "fit": "A spider's silk home.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lair",
+        "fit": "A wild animal's hidden resting place.",
+        "familiarity": 3
+      },
+      {
+        "display": "Stable",
+        "fit": "Where horses are kept.",
+        "familiarity": 5
+      },
+      {
+        "display": "Kennel",
+        "fit": "A shelter for a dog.",
+        "familiarity": 4
+      },
+      {
+        "display": "Barn",
+        "fit": "A farm building for animals.",
+        "familiarity": 5
+      },
+      {
+        "display": "Coop",
+        "fit": "A small house for chickens.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sty",
+        "fit": "A pen for pigs.",
+        "familiarity": 3
+      },
+      {
+        "display": "Lodge",
+        "fit": "A beaver's home of sticks and mud.",
+        "familiarity": 3
+      },
+      {
+        "display": "Shell",
+        "fit": "The home a snail or hermit crab carries.",
+        "familiarity": 4
+      },
+      {
+        "display": "Hutch",
+        "fit": "A box-like home for rabbits.",
+        "familiarity": 4
+      },
+      {
+        "display": "Aquarium",
+        "fit": "A glass tank home for fish.",
+        "familiarity": 4
+      },
+      {
+        "display": "Doghouse",
+        "fit": "A small house for a dog in the yard.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Pen",
+      "Cave",
+      "Pond",
+      "Nest box",
+      "Warren",
+      "Aerie",
+      "Mound",
+      "Cage",
+      "Tank",
+      "Burrows",
+      "Pasture"
+    ]
+  },
+  {
+    "id": "things-with-wings",
+    "category": "Things with wings",
+    "group": "animals",
+    "breadth": 0.8,
+    "ambiguity": 0.65,
+    "answers": [
+      {
+        "display": "Bird",
+        "fit": "Most birds fly on feathered wings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bat",
+        "fit": "The only mammal with true wings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bee",
+        "fit": "A buzzing insect with four small wings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Butterfly",
+        "fit": "An insect with large colorful wings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Moth",
+        "fit": "A night-flying insect with dusty wings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Airplane",
+        "fit": "A flying machine with fixed wings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Glider",
+        "fit": "An aircraft that flies on wings without an engine.",
+        "familiarity": 4
+      },
+      {
+        "display": "Dragonfly",
+        "fit": "An insect with two pairs of clear wings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Fly",
+        "fit": "A buzzing insect with one pair of wings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Wasp",
+        "fit": "A stinging insect with wings.",
+        "familiarity": 4
+      },
+      {
+        "display": "Eagle",
+        "fit": "A bird of prey with broad wings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Owl",
+        "fit": "A night bird with silent wings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Chicken",
+        "fit": "A farm bird whose wings can barely fly.",
+        "familiarity": 4
+      },
+      {
+        "display": "Penguin",
+        "fit": "A bird whose wings work as flippers.",
+        "familiarity": 4
+      },
+      {
+        "display": "Ladybug",
+        "fit": "A beetle with wings tucked under its spotted shell.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Duck",
+      "Jet",
+      "Angel",
+      "Hawk",
+      "Parrot",
+      "Mosquito",
+      "Hornet",
+      "Pigeon",
+      "Sparrow",
+      "Swan",
+      "Crow",
+      "Gnat"
+    ]
+  }
+]

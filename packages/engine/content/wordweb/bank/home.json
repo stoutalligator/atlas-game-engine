@@ -1,0 +1,928 @@
+[
+  {
+    "id": "kitchen-items",
+    "category": "Kitchen items",
+    "group": "home",
+    "breadth": 0.2,
+    "ambiguity": 0.45,
+    "answers": [
+      {
+        "display": "Spoon",
+        "fit": "Used to stir and eat.",
+        "familiarity": 5
+      },
+      {
+        "display": "Fork",
+        "fit": "A pronged eating utensil.",
+        "familiarity": 5
+      },
+      {
+        "display": "Knife",
+        "fit": "Used to cut food.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bowl",
+        "fit": "Holds soup, cereal and salad.",
+        "familiarity": 5
+      },
+      {
+        "display": "Plate",
+        "fit": "What a meal is served on.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mug",
+        "fit": "A handled cup for hot drinks.",
+        "familiarity": 5
+      },
+      {
+        "display": "Whisk",
+        "fit": "Wire loops for beating eggs.",
+        "familiarity": 5
+      },
+      {
+        "display": "Spatula",
+        "fit": "A flat tool for flipping food.",
+        "familiarity": 5
+      },
+      {
+        "display": "Kettle",
+        "fit": "Used to boil water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ladle",
+        "fit": "A deep spoon for serving soup.",
+        "familiarity": 4
+      },
+      {
+        "display": "Toaster",
+        "fit": "Browns slices of bread.",
+        "familiarity": 5
+      },
+      {
+        "display": "Blender",
+        "fit": "Purees and mixes food.",
+        "familiarity": 5
+      },
+      {
+        "display": "Oven",
+        "fit": "Bakes and roasts food.",
+        "familiarity": 5
+      },
+      {
+        "display": "Colander",
+        "fit": "A bowl with holes for draining pasta.",
+        "familiarity": 4
+      },
+      {
+        "display": "Grater",
+        "fit": "Shreds cheese and vegetables.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tongs",
+        "fit": "Grip and turn hot food.",
+        "familiarity": 4
+      },
+      {
+        "display": "Peeler",
+        "fit": "Strips the skin off fruit and vegetables.",
+        "familiarity": 4
+      },
+      {
+        "display": "Skillet",
+        "fit": "A frying pan for the stovetop.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Pan",
+      "Pot",
+      "Cup",
+      "Wok",
+      "Sieve",
+      "Funnel",
+      "Rolling pin",
+      "Teapot",
+      "Mixer",
+      "Fridge",
+      "Stove",
+      "Napkin",
+      "Glass",
+      "Platter",
+      "Toothpick"
+    ]
+  },
+  {
+    "id": "furniture",
+    "category": "Furniture",
+    "group": "home",
+    "breadth": 0.2,
+    "ambiguity": 0.45,
+    "answers": [
+      {
+        "display": "Chair",
+        "fit": "A seat for one person.",
+        "familiarity": 5
+      },
+      {
+        "display": "Table",
+        "fit": "A flat surface on legs for meals or work.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sofa",
+        "fit": "A padded seat for several people.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bed",
+        "fit": "Furniture for sleeping.",
+        "familiarity": 5
+      },
+      {
+        "display": "Desk",
+        "fit": "A table for working or studying.",
+        "familiarity": 5
+      },
+      {
+        "display": "Dresser",
+        "fit": "A chest of drawers for clothes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Shelf",
+        "fit": "A flat board for holding things.",
+        "familiarity": 5
+      },
+      {
+        "display": "Stool",
+        "fit": "A seat without a back.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bench",
+        "fit": "A long seat for several people.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cabinet",
+        "fit": "A cupboard with doors and shelves.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ottoman",
+        "fit": "A padded footrest.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bookcase",
+        "fit": "Shelves for storing books.",
+        "familiarity": 5
+      },
+      {
+        "display": "Wardrobe",
+        "fit": "A tall cabinet for hanging clothes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Recliner",
+        "fit": "An armchair that tips back.",
+        "familiarity": 4
+      },
+      {
+        "display": "Futon",
+        "fit": "A mattress on a frame that folds into a couch.",
+        "familiarity": 4
+      },
+      {
+        "display": "Armchair",
+        "fit": "A padded chair with arm rests.",
+        "familiarity": 5
+      },
+      {
+        "display": "Nightstand",
+        "fit": "A small table beside a bed.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Couch",
+      "Crib",
+      "Hutch",
+      "Loveseat",
+      "Bunk bed",
+      "Rocker",
+      "Vanity",
+      "Sideboard",
+      "Chest",
+      "Hammock",
+      "Cot",
+      "Divan"
+    ]
+  },
+  {
+    "id": "rooms",
+    "category": "Rooms in a house",
+    "group": "home",
+    "breadth": 0.3,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Kitchen",
+        "fit": "The room where meals are cooked.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bedroom",
+        "fit": "The room where people sleep.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bathroom",
+        "fit": "The room with the sink, tub and toilet.",
+        "familiarity": 5
+      },
+      {
+        "display": "Attic",
+        "fit": "The room under the roof.",
+        "familiarity": 5
+      },
+      {
+        "display": "Basement",
+        "fit": "The level below the ground floor.",
+        "familiarity": 5
+      },
+      {
+        "display": "Garage",
+        "fit": "Where the car is parked.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hallway",
+        "fit": "The passage connecting rooms.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pantry",
+        "fit": "A small room for storing food.",
+        "familiarity": 4
+      },
+      {
+        "display": "Den",
+        "fit": "A cozy room for relaxing.",
+        "familiarity": 4
+      },
+      {
+        "display": "Office",
+        "fit": "A room set aside for work at home.",
+        "familiarity": 5
+      },
+      {
+        "display": "Closet",
+        "fit": "A small room for clothes and storage.",
+        "familiarity": 5
+      },
+      {
+        "display": "Laundry",
+        "fit": "The room with the washer and dryer.",
+        "familiarity": 4
+      },
+      {
+        "display": "Study",
+        "fit": "A quiet room for reading and work.",
+        "familiarity": 4
+      },
+      {
+        "display": "Foyer",
+        "fit": "The entrance hall of a house.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cellar",
+        "fit": "An underground storage room.",
+        "familiarity": 4
+      },
+      {
+        "display": "Nursery",
+        "fit": "A baby's room.",
+        "familiarity": 4
+      },
+      {
+        "display": "Loft",
+        "fit": "An open upper room.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Porch",
+      "Patio",
+      "Library",
+      "Parlor",
+      "Lounge",
+      "Mudroom",
+      "Sunroom",
+      "Playroom",
+      "Gym",
+      "Dining room",
+      "Living room"
+    ]
+  },
+  {
+    "id": "bathroom-items",
+    "category": "Bathroom items",
+    "group": "home",
+    "breadth": 0.3,
+    "ambiguity": 0.45,
+    "answers": [
+      {
+        "display": "Towel",
+        "fit": "Used to dry off after a shower.",
+        "familiarity": 5
+      },
+      {
+        "display": "Soap",
+        "fit": "Used to wash hands and body.",
+        "familiarity": 5
+      },
+      {
+        "display": "Toothbrush",
+        "fit": "Used to brush teeth.",
+        "familiarity": 5
+      },
+      {
+        "display": "Shampoo",
+        "fit": "Used to wash hair.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sink",
+        "fit": "The basin for washing hands.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mirror",
+        "fit": "Hangs over the bathroom sink.",
+        "familiarity": 5
+      },
+      {
+        "display": "Toothpaste",
+        "fit": "Squeezed onto a toothbrush.",
+        "familiarity": 5
+      },
+      {
+        "display": "Comb",
+        "fit": "Used to tidy hair.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bathtub",
+        "fit": "A tub for bathing.",
+        "familiarity": 5
+      },
+      {
+        "display": "Razor",
+        "fit": "Used for shaving.",
+        "familiarity": 5
+      },
+      {
+        "display": "Shower",
+        "fit": "Sprays water to wash in.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sponge",
+        "fit": "Soaks up water for washing.",
+        "familiarity": 4
+      },
+      {
+        "display": "Faucet",
+        "fit": "Turns the water on and off.",
+        "familiarity": 5
+      },
+      {
+        "display": "Floss",
+        "fit": "Thread for cleaning between teeth.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lotion",
+        "fit": "Moisturizes skin after washing.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bath mat",
+        "fit": "Keeps the floor dry by the tub.",
+        "familiarity": 4,
+        "kind": "multiword"
+      }
+    ],
+    "alsoValid": [
+      "Toilet",
+      "Plunger",
+      "Loofah",
+      "Hamper",
+      "Tissue",
+      "Washcloth",
+      "Robe",
+      "Scale",
+      "Tweezers",
+      "Curtain",
+      "Brush",
+      "Cologne"
+    ]
+  },
+  {
+    "id": "cleaning-supplies",
+    "category": "Cleaning supplies",
+    "group": "home",
+    "breadth": 0.35,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Broom",
+        "fit": "Sweeps the floor.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mop",
+        "fit": "Washes the floor.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bucket",
+        "fit": "Holds water for mopping.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sponge",
+        "fit": "Scrubs dishes and counters.",
+        "familiarity": 5
+      },
+      {
+        "display": "Vacuum",
+        "fit": "Sucks up dirt from carpets.",
+        "familiarity": 5
+      },
+      {
+        "display": "Duster",
+        "fit": "Wipes dust off shelves.",
+        "familiarity": 4
+      },
+      {
+        "display": "Rag",
+        "fit": "An old cloth used for cleaning.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bleach",
+        "fit": "A strong cleaner and whitener.",
+        "familiarity": 4
+      },
+      {
+        "display": "Detergent",
+        "fit": "Soap for laundry or dishes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Dustpan",
+        "fit": "Catches what the broom sweeps up.",
+        "familiarity": 5
+      },
+      {
+        "display": "Squeegee",
+        "fit": "Wipes water off windows.",
+        "familiarity": 4
+      },
+      {
+        "display": "Gloves",
+        "fit": "Protect hands while cleaning.",
+        "familiarity": 4
+      },
+      {
+        "display": "Scrub brush",
+        "fit": "A stiff brush for tough grime.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Paper towel",
+        "fit": "A disposable towel for spills.",
+        "familiarity": 5,
+        "kind": "multiword"
+      }
+    ],
+    "alsoValid": [
+      "Wipes",
+      "Cleaner",
+      "Polish",
+      "Lint roller",
+      "Feather duster",
+      "Steel wool",
+      "Trash bag",
+      "Spray bottle"
+    ]
+  },
+  {
+    "id": "bedroom-items",
+    "category": "Things in a bedroom",
+    "group": "home",
+    "breadth": 0.5,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Bed",
+        "fit": "Where you sleep.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pillow",
+        "fit": "Where you rest your head.",
+        "familiarity": 5
+      },
+      {
+        "display": "Blanket",
+        "fit": "Keeps you warm in bed.",
+        "familiarity": 5
+      },
+      {
+        "display": "Dresser",
+        "fit": "Holds folded clothes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lamp",
+        "fit": "Lights the bedside.",
+        "familiarity": 5
+      },
+      {
+        "display": "Closet",
+        "fit": "Where clothes hang.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mirror",
+        "fit": "For checking your outfit.",
+        "familiarity": 4
+      },
+      {
+        "display": "Rug",
+        "fit": "Softens the floor by the bed.",
+        "familiarity": 4
+      },
+      {
+        "display": "Curtains",
+        "fit": "Cover the bedroom window.",
+        "familiarity": 5
+      },
+      {
+        "display": "Quilt",
+        "fit": "A stitched bed cover.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mattress",
+        "fit": "The cushion you sleep on.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sheets",
+        "fit": "Cover the mattress.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hamper",
+        "fit": "Holds dirty laundry.",
+        "familiarity": 4
+      },
+      {
+        "display": "Hanger",
+        "fit": "Holds clothes in the closet.",
+        "familiarity": 4
+      },
+      {
+        "display": "Nightstand",
+        "fit": "A small table by the bed.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Slippers",
+      "Comforter",
+      "Duvet",
+      "Headboard",
+      "Chair",
+      "Desk",
+      "Poster",
+      "Clock",
+      "Bookshelf",
+      "Pajamas",
+      "Robe"
+    ]
+  },
+  {
+    "id": "appliances",
+    "category": "Household appliances",
+    "group": "home",
+    "breadth": 0.3,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Fridge",
+        "fit": "Keeps food cold.",
+        "familiarity": 5
+      },
+      {
+        "display": "Oven",
+        "fit": "Bakes and roasts food.",
+        "familiarity": 5
+      },
+      {
+        "display": "Microwave",
+        "fit": "Heats food in minutes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Toaster",
+        "fit": "Browns bread.",
+        "familiarity": 5
+      },
+      {
+        "display": "Stove",
+        "fit": "Cooks food on burners.",
+        "familiarity": 5
+      },
+      {
+        "display": "Dishwasher",
+        "fit": "Washes the dishes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Washer",
+        "fit": "Washes clothes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Dryer",
+        "fit": "Dries clothes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Blender",
+        "fit": "Makes smoothies.",
+        "familiarity": 5
+      },
+      {
+        "display": "Freezer",
+        "fit": "Keeps food frozen.",
+        "familiarity": 5
+      },
+      {
+        "display": "Kettle",
+        "fit": "Boils water.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mixer",
+        "fit": "Beats batter and dough.",
+        "familiarity": 4
+      },
+      {
+        "display": "Iron",
+        "fit": "Presses wrinkles out of clothes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Vacuum",
+        "fit": "Cleans carpets.",
+        "familiarity": 5
+      },
+      {
+        "display": "Heater",
+        "fit": "Warms a room.",
+        "familiarity": 4
+      },
+      {
+        "display": "Fan",
+        "fit": "Moves air to cool a room.",
+        "familiarity": 5
+      },
+      {
+        "display": "Humidifier",
+        "fit": "Adds moisture to the air.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Juicer",
+      "Range",
+      "Air fryer",
+      "Griddle",
+      "Slow cooker",
+      "Waffle iron"
+    ]
+  },
+  {
+    "id": "house-parts",
+    "category": "Parts of a house",
+    "group": "home",
+    "breadth": 0.4,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Roof",
+        "fit": "Covers the top of the house.",
+        "familiarity": 5
+      },
+      {
+        "display": "Door",
+        "fit": "The way in and out.",
+        "familiarity": 5
+      },
+      {
+        "display": "Window",
+        "fit": "Lets light in.",
+        "familiarity": 5
+      },
+      {
+        "display": "Wall",
+        "fit": "Holds up the house and divides rooms.",
+        "familiarity": 5
+      },
+      {
+        "display": "Floor",
+        "fit": "What you walk on.",
+        "familiarity": 5
+      },
+      {
+        "display": "Chimney",
+        "fit": "Lets smoke out of the fireplace.",
+        "familiarity": 5
+      },
+      {
+        "display": "Porch",
+        "fit": "A covered entry outside the door.",
+        "familiarity": 5
+      },
+      {
+        "display": "Stairs",
+        "fit": "Connect one floor to the next.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ceiling",
+        "fit": "The top surface of a room.",
+        "familiarity": 5
+      },
+      {
+        "display": "Gutter",
+        "fit": "Carries rainwater off the roof.",
+        "familiarity": 4
+      },
+      {
+        "display": "Fence",
+        "fit": "Surrounds the yard.",
+        "familiarity": 4
+      },
+      {
+        "display": "Deck",
+        "fit": "A raised wooden patio.",
+        "familiarity": 4
+      },
+      {
+        "display": "Doorbell",
+        "fit": "Rings when a visitor arrives.",
+        "familiarity": 5
+      },
+      {
+        "display": "Shutter",
+        "fit": "A panel beside a window.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mailbox",
+        "fit": "Where letters are delivered.",
+        "familiarity": 5
+      },
+      {
+        "display": "Driveway",
+        "fit": "Where the car is parked outside.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Attic",
+      "Basement",
+      "Garage",
+      "Hallway",
+      "Foundation",
+      "Patio",
+      "Balcony",
+      "Skylight",
+      "Railing",
+      "Doorway",
+      "Siding",
+      "Beam"
+    ]
+  },
+  {
+    "id": "garage-items",
+    "category": "Things in a garage",
+    "group": "home",
+    "breadth": 0.6,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Car",
+        "fit": "The main thing parked in a garage.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bike",
+        "fit": "Often hung or parked in the garage.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ladder",
+        "fit": "Leaned against the garage wall.",
+        "familiarity": 5
+      },
+      {
+        "display": "Toolbox",
+        "fit": "Holds tools on a garage shelf.",
+        "familiarity": 5
+      },
+      {
+        "display": "Workbench",
+        "fit": "A sturdy table for projects.",
+        "familiarity": 4
+      },
+      {
+        "display": "Hose",
+        "fit": "Coiled on a reel in the garage.",
+        "familiarity": 4
+      },
+      {
+        "display": "Rake",
+        "fit": "A yard tool stored in the garage.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mower",
+        "fit": "Cuts the lawn and lives in the garage.",
+        "familiarity": 5
+      },
+      {
+        "display": "Paint",
+        "fit": "Leftover cans on a shelf.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tires",
+        "fit": "Spare tires stacked in a corner.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cooler",
+        "fit": "Stored for summer trips.",
+        "familiarity": 4
+      },
+      {
+        "display": "Broom",
+        "fit": "Sweeps out the garage floor.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bucket",
+        "fit": "Holds water for washing the car.",
+        "familiarity": 4
+      },
+      {
+        "display": "Freezer",
+        "fit": "A spare freezer for extra food.",
+        "familiarity": 3
+      },
+      {
+        "display": "Shovel",
+        "fit": "Stored for digging and snow.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Drill",
+      "Saw",
+      "Hammer",
+      "Shelves",
+      "Sled",
+      "Skis",
+      "Wagon",
+      "Grill",
+      "Lawn chair",
+      "Trash can",
+      "Oil",
+      "Boxes"
+    ]
+  }
+]

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-033",
+  "packId": "gh101-033-assumption-drift-hard",
+  "title": "Assumption Drift — Minimum Loss Ratio Compliance: ACA Rebate Obligation",
+  "meta": {
+    "difficulty": "hard",
+    "tags": ["minimum loss ratio", "MLR", "ACA", "rebate", "medical loss ratio", "85% rule"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A large-group fully-insured health plan is subject to the ACA's minimum loss ratio (MLR) requirement of 85% for large groups. MLR = (Incurred Claims + Quality Improvement Activities) / (Earned Premium). The insurer's current MLR is exactly 85.0%: incurred claims are $42.5M, quality improvement activities are $0, and earned premium is $50M. The insurer earns a 15% gross margin.",
+        "drift": "A favorable year results in actual claims being $3M lower than projected (incurred claims drop from $42.5M to $39.5M), while earned premium remains $50M. All other items are unchanged.",
+        "prompt": "What is the impact on the insurer's MLR rebate obligation to enrollees?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase (larger rebate required)" },
+          { "id": "dec", "label": "Decrease (smaller or no rebate required)" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "When claims fall to $39.5M, the realized MLR drops to $39.5M / $50M = 79%, which is below the 85% threshold. The insurer must rebate the shortfall: required rebate = (85% − 79%) × $50M = 6% × $50M = $3M back to enrollees. Previously at exactly 85% MLR, no rebate was due. Lower-than-expected claims improve the insurer's short-term margin but trigger an ACA rebate obligation that partially offsets the favorable claims experience, illustrating how the MLR floor redistributes insurer gains back to policyholders."
+        }
+      }
+    ]
+  }
+}

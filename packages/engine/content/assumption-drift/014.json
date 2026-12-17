@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-014",
+  "packId": "gh101-014-assumption-drift-medium",
+  "title": "Assumption Drift — IBNR Development: Claim Reporting Lag Lengthens",
+  "meta": {
+    "difficulty": "medium",
+    "tags": ["IBNR", "claim development", "reporting lag", "loss reserve", "tail factor"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An actuary is calculating the incurred-but-not-reported (IBNR) reserve for a group health plan. The development method uses claim development factors (CDFs) derived from historical triangles. The current 3-month-to-ultimate CDF is 1.08, reflecting an average reporting lag of about 30 days from date of service to claim submission.",
+        "drift": "A new billing system migration at a major hospital network causes the average claim reporting lag to increase from 30 days to 75 days. The 3-month-to-ultimate CDF increases from 1.08 to 1.20.",
+        "prompt": "What is the impact on the estimated IBNR reserve at the valuation date?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "A higher claim development factor means that a larger proportion of ultimate claims are still unreported at the valuation date, so the IBNR reserve — calculated as paid-to-date claims multiplied by (CDF − 1) — increases. With the 3-month CDF rising from 1.08 to 1.20, the estimated unreported tail grows from 8% to 20% of reported claims. Failing to update the development factors would cause the insurer to understate its reserve and overstate earnings."
+        }
+      }
+    ]
+  }
+}

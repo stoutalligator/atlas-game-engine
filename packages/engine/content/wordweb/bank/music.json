@@ -1,0 +1,330 @@
+[
+  {
+    "id": "instruments",
+    "category": "Musical instruments",
+    "group": "music",
+    "breadth": 0.3,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Piano",
+        "fit": "A keyboard instrument with hammers and strings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Guitar",
+        "fit": "A six-stringed instrument.",
+        "familiarity": 5
+      },
+      {
+        "display": "Violin",
+        "fit": "A small bowed string instrument.",
+        "familiarity": 5
+      },
+      {
+        "display": "Drum",
+        "fit": "A percussion instrument you strike.",
+        "familiarity": 5
+      },
+      {
+        "display": "Flute",
+        "fit": "A woodwind played sideways.",
+        "familiarity": 5
+      },
+      {
+        "display": "Trumpet",
+        "fit": "A bright brass instrument.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cello",
+        "fit": "A large bowed instrument played seated.",
+        "familiarity": 4
+      },
+      {
+        "display": "Harp",
+        "fit": "A tall instrument with plucked strings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tuba",
+        "fit": "The largest brass instrument.",
+        "familiarity": 4
+      },
+      {
+        "display": "Clarinet",
+        "fit": "A single-reed woodwind.",
+        "familiarity": 4
+      },
+      {
+        "display": "Saxophone",
+        "fit": "A brass-bodied reed instrument.",
+        "familiarity": 5
+      },
+      {
+        "display": "Banjo",
+        "fit": "A round-bodied plucked instrument.",
+        "familiarity": 4
+      },
+      {
+        "display": "Ukulele",
+        "fit": "A small four-stringed guitar.",
+        "familiarity": 4
+      },
+      {
+        "display": "Oboe",
+        "fit": "A double-reed woodwind.",
+        "familiarity": 3
+      },
+      {
+        "display": "Trombone",
+        "fit": "A brass instrument with a slide.",
+        "familiarity": 4
+      },
+      {
+        "display": "Harmonica",
+        "fit": "A small mouth organ.",
+        "familiarity": 4
+      },
+      {
+        "display": "Accordion",
+        "fit": "A squeezebox with keys and bellows.",
+        "familiarity": 4
+      },
+      {
+        "display": "Xylophone",
+        "fit": "Wooden bars struck with mallets.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bagpipes",
+        "fit": "A wind instrument with a bag and drones.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Viola",
+      "Bass",
+      "Organ",
+      "Mandolin",
+      "Bugle",
+      "Cymbal",
+      "Tambourine",
+      "Triangle",
+      "Bassoon",
+      "Piccolo",
+      "Kazoo",
+      "Recorder",
+      "Lute",
+      "Sitar"
+    ]
+  },
+  {
+    "id": "music-words",
+    "category": "Music words",
+    "group": "music",
+    "breadth": 0.6,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Tempo",
+        "fit": "How fast the music goes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Melody",
+        "fit": "The tune you hum.",
+        "familiarity": 5
+      },
+      {
+        "display": "Rhythm",
+        "fit": "The pattern of beats.",
+        "familiarity": 5
+      },
+      {
+        "display": "Chord",
+        "fit": "Several notes played together.",
+        "familiarity": 4
+      },
+      {
+        "display": "Harmony",
+        "fit": "Notes that sound good together.",
+        "familiarity": 5
+      },
+      {
+        "display": "Note",
+        "fit": "A single musical sound.",
+        "familiarity": 5
+      },
+      {
+        "display": "Scale",
+        "fit": "Notes going up or down in order.",
+        "familiarity": 4
+      },
+      {
+        "display": "Beat",
+        "fit": "The steady pulse of music.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lyrics",
+        "fit": "The words of a song.",
+        "familiarity": 5
+      },
+      {
+        "display": "Chorus",
+        "fit": "The repeated part of a song.",
+        "familiarity": 5
+      },
+      {
+        "display": "Verse",
+        "fit": "A section of a song between choruses.",
+        "familiarity": 4
+      },
+      {
+        "display": "Solo",
+        "fit": "A part performed by one musician.",
+        "familiarity": 5
+      },
+      {
+        "display": "Duet",
+        "fit": "A piece for two performers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Encore",
+        "fit": "An extra song after the show.",
+        "familiarity": 4
+      },
+      {
+        "display": "Octave",
+        "fit": "The span between one note and the same note higher.",
+        "familiarity": 3
+      },
+      {
+        "display": "Pitch",
+        "fit": "How high or low a note is.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Bass",
+      "Treble",
+      "Key",
+      "Bar",
+      "Measure",
+      "Rest",
+      "Clef",
+      "Staff",
+      "Riff",
+      "Hook",
+      "Bridge",
+      "Song",
+      "Tune",
+      "Choir"
+    ]
+  },
+  {
+    "id": "music-genres",
+    "category": "Music genres",
+    "group": "music",
+    "breadth": 0.5,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Rock",
+        "fit": "Guitar-driven popular music.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pop",
+        "fit": "Catchy, chart-topping music.",
+        "familiarity": 5
+      },
+      {
+        "display": "Jazz",
+        "fit": "Swinging, improvised music born in New Orleans.",
+        "familiarity": 5
+      },
+      {
+        "display": "Country",
+        "fit": "Music with roots in rural America.",
+        "familiarity": 5
+      },
+      {
+        "display": "Blues",
+        "fit": "Soulful music built on a twelve-bar pattern.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hip hop",
+        "fit": "Rhythmic music built on rapping and beats.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Classical",
+        "fit": "Orchestral music of the great composers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Opera",
+        "fit": "Drama told entirely in song.",
+        "familiarity": 5
+      },
+      {
+        "display": "Folk",
+        "fit": "Traditional songs, often acoustic.",
+        "familiarity": 4
+      },
+      {
+        "display": "Reggae",
+        "fit": "Laid-back music from Jamaica.",
+        "familiarity": 4
+      },
+      {
+        "display": "Disco",
+        "fit": "Dance music of the 1970s.",
+        "familiarity": 4
+      },
+      {
+        "display": "Funk",
+        "fit": "Groovy music with a strong bass line.",
+        "familiarity": 4
+      },
+      {
+        "display": "Punk",
+        "fit": "Fast, loud, rebellious rock.",
+        "familiarity": 4
+      },
+      {
+        "display": "Soul",
+        "fit": "Emotional music rooted in gospel and blues.",
+        "familiarity": 4
+      },
+      {
+        "display": "Techno",
+        "fit": "Electronic dance music with a steady beat.",
+        "familiarity": 3
+      },
+      {
+        "display": "Polka",
+        "fit": "A lively dance music with accordion.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Rap",
+      "Metal",
+      "Indie",
+      "Grunge",
+      "Swing",
+      "Bluegrass",
+      "Ska",
+      "House",
+      "Salsa",
+      "Ragtime",
+      "Electronic"
+    ]
+  }
+]

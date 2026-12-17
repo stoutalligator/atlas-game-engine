@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-010",
+  "packId": "gh101-010-assumption-drift-easy",
+  "title": "Assumption Drift — Administrative Expense Ratio: Required Premium",
+  "meta": {
+    "difficulty": "easy",
+    "tags": ["administrative expense", "expense ratio", "premium", "loading", "loss ratio"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group health insurer prices a plan using a gross premium formula: Gross Premium = Net Claims PMPM / (1 − Expense Ratio − Profit Margin). Current expense ratio is 12% and profit margin is 3%. Net claims PMPM is $400.",
+        "drift": "The administrative expense ratio increases from 12% to 15% due to new compliance reporting requirements.",
+        "prompt": "What is the impact on the required gross premium PMPM?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "The gross premium formula divides net claims by (1 − expense ratio − profit margin), so increasing the expense ratio reduces the denominator and raises the required gross premium. At 12% expense ratio the denominator is 0.85, yielding $471 PMPM; at 15% the denominator drops to 0.82, yielding approximately $488 PMPM — an increase of about $17. Higher expense loads must be passed through in the premium to maintain the insurer's target financial position."
+        }
+      }
+    ]
+  }
+}

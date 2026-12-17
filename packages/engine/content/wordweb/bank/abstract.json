@@ -1,0 +1,436 @@
+[
+  {
+    "id": "colors",
+    "category": "Colors",
+    "group": "abstract",
+    "breadth": 0.3,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Red",
+        "fit": "The color of a stop sign.",
+        "familiarity": 5
+      },
+      {
+        "display": "Blue",
+        "fit": "The color of a clear sky.",
+        "familiarity": 5
+      },
+      {
+        "display": "Green",
+        "fit": "The color of grass.",
+        "familiarity": 5
+      },
+      {
+        "display": "Yellow",
+        "fit": "The color of a lemon.",
+        "familiarity": 5
+      },
+      {
+        "display": "Orange",
+        "fit": "The color between red and yellow.",
+        "familiarity": 5
+      },
+      {
+        "display": "Purple",
+        "fit": "A mix of red and blue.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pink",
+        "fit": "A light red.",
+        "familiarity": 5
+      },
+      {
+        "display": "Brown",
+        "fit": "The color of soil.",
+        "familiarity": 5
+      },
+      {
+        "display": "Black",
+        "fit": "The darkest color.",
+        "familiarity": 5
+      },
+      {
+        "display": "White",
+        "fit": "The color of snow.",
+        "familiarity": 5
+      },
+      {
+        "display": "Violet",
+        "fit": "A blue-purple.",
+        "familiarity": 4
+      },
+      {
+        "display": "Indigo",
+        "fit": "A deep blue-violet.",
+        "familiarity": 4
+      },
+      {
+        "display": "Teal",
+        "fit": "A blue-green.",
+        "familiarity": 4
+      },
+      {
+        "display": "Maroon",
+        "fit": "A dark brownish red.",
+        "familiarity": 4
+      },
+      {
+        "display": "Beige",
+        "fit": "A pale sandy color.",
+        "familiarity": 4
+      },
+      {
+        "display": "Turquoise",
+        "fit": "A bright blue-green.",
+        "familiarity": 4
+      },
+      {
+        "display": "Crimson",
+        "fit": "A deep red.",
+        "familiarity": 4
+      },
+      {
+        "display": "Navy",
+        "fit": "A very dark blue.",
+        "familiarity": 4
+      },
+      {
+        "display": "Silver",
+        "fit": "A shiny gray metallic color.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Gold",
+      "Tan",
+      "Cyan",
+      "Magenta",
+      "Lilac",
+      "Lime",
+      "Olive",
+      "Ivory",
+      "Coral",
+      "Peach",
+      "Amber",
+      "Scarlet",
+      "Mauve",
+      "Khaki",
+      "Plum"
+    ]
+  },
+  {
+    "id": "shapes",
+    "category": "Shapes",
+    "group": "abstract",
+    "breadth": 0.35,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Circle",
+        "fit": "A round flat shape.",
+        "familiarity": 5
+      },
+      {
+        "display": "Square",
+        "fit": "Four equal sides and right angles.",
+        "familiarity": 5
+      },
+      {
+        "display": "Triangle",
+        "fit": "A shape with three sides.",
+        "familiarity": 5
+      },
+      {
+        "display": "Oval",
+        "fit": "An egg-like round shape.",
+        "familiarity": 5
+      },
+      {
+        "display": "Rectangle",
+        "fit": "Four right angles with two long sides.",
+        "familiarity": 5
+      },
+      {
+        "display": "Diamond",
+        "fit": "A square tilted onto a corner.",
+        "familiarity": 5
+      },
+      {
+        "display": "Star",
+        "fit": "A shape with pointed arms.",
+        "familiarity": 5
+      },
+      {
+        "display": "Heart",
+        "fit": "The shape of a valentine.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hexagon",
+        "fit": "A six-sided shape.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pentagon",
+        "fit": "A five-sided shape.",
+        "familiarity": 4
+      },
+      {
+        "display": "Octagon",
+        "fit": "An eight-sided shape, like a stop sign.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cube",
+        "fit": "A solid with six square faces.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sphere",
+        "fit": "A perfectly round solid.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cone",
+        "fit": "A solid tapering to a point.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cylinder",
+        "fit": "A solid shaped like a can.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pyramid",
+        "fit": "A solid with triangle sides meeting at a top point.",
+        "familiarity": 5
+      },
+      {
+        "display": "Crescent",
+        "fit": "The curved shape of a thin moon.",
+        "familiarity": 4
+      },
+      {
+        "display": "Rhombus",
+        "fit": "A four-sided shape with equal sides.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Arrow",
+      "Ellipse",
+      "Prism",
+      "Trapezoid",
+      "Polygon",
+      "Cross",
+      "Spiral",
+      "Ring",
+      "Kite",
+      "Torus",
+      "Wedge",
+      "Arc"
+    ]
+  },
+  {
+    "id": "round-things",
+    "category": "Things that are round",
+    "group": "abstract",
+    "breadth": 0.85,
+    "ambiguity": 0.7,
+    "answers": [
+      {
+        "display": "Ball",
+        "fit": "A sphere used in games.",
+        "familiarity": 5
+      },
+      {
+        "display": "Wheel",
+        "fit": "Turns to move a car or bike.",
+        "familiarity": 5
+      },
+      {
+        "display": "Coin",
+        "fit": "A round piece of money.",
+        "familiarity": 5
+      },
+      {
+        "display": "Plate",
+        "fit": "A round dish for food.",
+        "familiarity": 5
+      },
+      {
+        "display": "Clock",
+        "fit": "Many clocks have a round face.",
+        "familiarity": 4
+      },
+      {
+        "display": "Orange",
+        "fit": "A round citrus fruit.",
+        "familiarity": 4
+      },
+      {
+        "display": "Globe",
+        "fit": "A round model of the Earth.",
+        "familiarity": 5
+      },
+      {
+        "display": "Moon",
+        "fit": "Looks like a round disk in the sky.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ring",
+        "fit": "A round band worn on a finger.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pizza",
+        "fit": "A round pie cut into slices.",
+        "familiarity": 5
+      },
+      {
+        "display": "Button",
+        "fit": "A small round fastener.",
+        "familiarity": 4
+      },
+      {
+        "display": "Planet",
+        "fit": "A huge round body in space.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bubble",
+        "fit": "A round film of soap and air.",
+        "familiarity": 5
+      },
+      {
+        "display": "Marble",
+        "fit": "A small round glass ball.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cookie",
+        "fit": "A round baked treat.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tire",
+        "fit": "The round rubber part of a wheel.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Donut",
+      "Pearl",
+      "Hoop",
+      "Frisbee",
+      "Bagel",
+      "Wreath",
+      "Sun",
+      "Eye",
+      "Pie",
+      "Pancake",
+      "Lid",
+      "Drum",
+      "Bowl",
+      "Circle",
+      "Apple"
+    ]
+  },
+  {
+    "id": "things-with-keys",
+    "category": "Things with keys",
+    "group": "abstract",
+    "breadth": 0.85,
+    "ambiguity": 0.7,
+    "answers": [
+      {
+        "display": "Piano",
+        "fit": "Played by pressing black and white keys.",
+        "familiarity": 5
+      },
+      {
+        "display": "Keyboard",
+        "fit": "Typed on with letter keys.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lock",
+        "fit": "Opened with a key.",
+        "familiarity": 5
+      },
+      {
+        "display": "Door",
+        "fit": "Locked and unlocked with a key.",
+        "familiarity": 5
+      },
+      {
+        "display": "Car",
+        "fit": "Started or unlocked with a key.",
+        "familiarity": 5
+      },
+      {
+        "display": "Laptop",
+        "fit": "Has a built-in keyboard.",
+        "familiarity": 5
+      },
+      {
+        "display": "Typewriter",
+        "fit": "Types letters when keys are struck.",
+        "familiarity": 4
+      },
+      {
+        "display": "Organ",
+        "fit": "A keyboard instrument with pipes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Safe",
+        "fit": "A locked box opened with a key or code.",
+        "familiarity": 4
+      },
+      {
+        "display": "Padlock",
+        "fit": "A portable lock opened with a key.",
+        "familiarity": 5
+      },
+      {
+        "display": "Accordion",
+        "fit": "Has piano keys on one side.",
+        "familiarity": 4
+      },
+      {
+        "display": "Calculator",
+        "fit": "Has number keys.",
+        "familiarity": 4
+      },
+      {
+        "display": "Locker",
+        "fit": "A storage box opened with a key or combination.",
+        "familiarity": 4
+      },
+      {
+        "display": "Diary",
+        "fit": "A private book that often has a little lock.",
+        "familiarity": 3
+      },
+      {
+        "display": "Phone",
+        "fit": "Older phones had number keys.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Mailbox",
+      "Cabinet",
+      "Remote",
+      "Gate",
+      "Truck",
+      "House",
+      "Desk",
+      "Drawer"
+    ]
+  }
+]

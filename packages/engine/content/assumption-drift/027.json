@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-027",
+  "packId": "gh101-027-assumption-drift-hard",
+  "title": "Assumption Drift — ACA Risk Adjustment: Individual Market Risk Score Change",
+  "meta": {
+    "difficulty": "hard",
+    "tags": ["risk adjustment", "ACA", "risk score", "HHS", "individual market", "transfer payment"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An insurer participates in the ACA individual market and is subject to the HHS risk adjustment program. The insurer's plan average risk score is currently 0.92 relative to the statewide market average of 1.00, meaning the insurer's enrollees are healthier than average. The insurer therefore makes a net risk adjustment payment to the state pool. The risk adjustment transfer is proportional to the difference between the plan's risk score and the market average.",
+        "drift": "New HHS methodology revisions increase the risk adjustment factor (RAF) assigned to several chronic conditions common in the insurer's population. As a result, the insurer's average plan risk score increases from 0.92 to 1.04.",
+        "prompt": "What is the impact on the insurer's net risk adjustment transfer payment obligation?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase (larger payment out)" },
+          { "id": "dec", "label": "Decrease (smaller payment out, or receive payment)" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "When the insurer's risk score was below the market average (0.92 vs 1.00), it was a net payer — its enrollees were healthier, so it paid into the pool to compensate plans with sicker enrollees. As the plan risk score rises to 1.04 (above the market average of 1.00), the insurer transitions from a net payer to a net receiver of risk adjustment transfers, or at minimum significantly reduces its outgoing payment. This change reflects that the revised HHS methodology more accurately captures the insurer's actual morbidity burden, reducing or reversing the transfer obligation."
+        }
+      }
+    ]
+  }
+}

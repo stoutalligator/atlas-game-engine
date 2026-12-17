@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-030",
+  "packId": "gh101-030-assumption-drift-hard",
+  "title": "Assumption Drift — Partial Credibility Blend with Trend Adjustment",
+  "meta": {
+    "difficulty": "hard",
+    "tags": ["experience rating", "credibility", "trend adjustment", "manual rate", "blended rate"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An actuary is pricing a group renewal using a credibility-weighted experience rate. The formula is: Renewal Rate = Z × Trended Group Experience + (1 − Z) × Manual Rate. The group's base experience period is January–December of the prior year. The experience rate is trended to the midpoint of the prospective period (18 months forward) using a 7% annual medical trend. Current parameters: Z = 0.70, base group experience = $430 PMPM, manual rate = $480 PMPM, trend factor = 1.07^1.5 ≈ 1.108.",
+        "drift": "New economic data causes the medical trend assumption to increase from 7% to 9% annually. All other parameters remain the same.",
+        "prompt": "What is the impact on the blended renewal rate PMPM?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "Increasing the trend from 7% to 9% raises the trend factor from 1.07^1.5 ≈ 1.108 to 1.09^1.5 ≈ 1.137. The trended group experience increases from $430 × 1.108 = $476.44 to $430 × 1.137 = $489.00 PMPM. The blended rate changes from 0.70 × $476.44 + 0.30 × $480 = $477.51 to 0.70 × $489.00 + 0.30 × $480 = $486.30 — an increase of approximately $8.79 PMPM. Note that if the manual rate is also trended (common practice), the manual rate would also increase, amplifying the total impact."
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,329 @@
+[
+  {
+    "id": "transportation",
+    "category": "Types of transportation",
+    "group": "travel",
+    "breadth": 0.4,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Car",
+        "fit": "A personal road vehicle.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bus",
+        "fit": "Carries many passengers on a route.",
+        "familiarity": 5
+      },
+      {
+        "display": "Train",
+        "fit": "Runs on rails.",
+        "familiarity": 5
+      },
+      {
+        "display": "Truck",
+        "fit": "Hauls cargo on roads.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bicycle",
+        "fit": "A two-wheeled pedal vehicle.",
+        "familiarity": 5
+      },
+      {
+        "display": "Airplane",
+        "fit": "Flies passengers through the sky.",
+        "familiarity": 5
+      },
+      {
+        "display": "Boat",
+        "fit": "Travels on water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ship",
+        "fit": "A large ocean vessel.",
+        "familiarity": 5
+      },
+      {
+        "display": "Subway",
+        "fit": "An underground city train.",
+        "familiarity": 5
+      },
+      {
+        "display": "Taxi",
+        "fit": "A car for hire.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tram",
+        "fit": "A streetcar on city rails.",
+        "familiarity": 4
+      },
+      {
+        "display": "Ferry",
+        "fit": "Carries people across water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Scooter",
+        "fit": "A small two-wheeled ride.",
+        "familiarity": 5
+      },
+      {
+        "display": "Van",
+        "fit": "A boxy vehicle for people or cargo.",
+        "familiarity": 5
+      },
+      {
+        "display": "Helicopter",
+        "fit": "Flies with rotating blades.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tractor",
+        "fit": "A farm vehicle.",
+        "familiarity": 4
+      },
+      {
+        "display": "Rocket",
+        "fit": "Carries cargo into space.",
+        "familiarity": 4
+      },
+      {
+        "display": "Trolley",
+        "fit": "A streetcar or cable car.",
+        "familiarity": 4
+      },
+      {
+        "display": "Wagon",
+        "fit": "A four-wheeled cart.",
+        "familiarity": 4
+      },
+      {
+        "display": "Motorcycle",
+        "fit": "A motorized two-wheeler.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Jet",
+      "Canoe",
+      "Kayak",
+      "Yacht",
+      "Sailboat",
+      "Blimp",
+      "Glider",
+      "Moped",
+      "Monorail",
+      "Limo",
+      "Cart",
+      "Sled",
+      "Raft",
+      "Tank",
+      "Unicycle",
+      "Skateboard"
+    ]
+  },
+  {
+    "id": "airport",
+    "category": "Things at an airport",
+    "group": "travel",
+    "breadth": 0.6,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Gate",
+        "fit": "Where you board the plane.",
+        "familiarity": 5
+      },
+      {
+        "display": "Runway",
+        "fit": "Where planes take off and land.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ticket",
+        "fit": "Lets you board your flight.",
+        "familiarity": 5
+      },
+      {
+        "display": "Passport",
+        "fit": "Needed for international travel.",
+        "familiarity": 5
+      },
+      {
+        "display": "Luggage",
+        "fit": "Bags you bring on a trip.",
+        "familiarity": 5
+      },
+      {
+        "display": "Suitcase",
+        "fit": "A bag with a handle for travel.",
+        "familiarity": 5
+      },
+      {
+        "display": "Terminal",
+        "fit": "The building where passengers wait.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pilot",
+        "fit": "Flies the plane.",
+        "familiarity": 5
+      },
+      {
+        "display": "Security",
+        "fit": "The checkpoint before the gates.",
+        "familiarity": 5
+      },
+      {
+        "display": "Baggage",
+        "fit": "Checked bags carried in the hold.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tower",
+        "fit": "Where air traffic control works.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lounge",
+        "fit": "A quiet waiting area.",
+        "familiarity": 4
+      },
+      {
+        "display": "Customs",
+        "fit": "Checks travelers arriving from abroad.",
+        "familiarity": 4
+      },
+      {
+        "display": "Carousel",
+        "fit": "Where checked bags come out.",
+        "familiarity": 4
+      },
+      {
+        "display": "Departures",
+        "fit": "The board listing outgoing flights.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Jet",
+      "Shuttle",
+      "Hangar",
+      "Crew",
+      "Delay",
+      "Arrivals",
+      "Concourse",
+      "Kiosk",
+      "Cart",
+      "Flight",
+      "Escalator"
+    ]
+  },
+  {
+    "id": "car-parts",
+    "category": "Parts of a car",
+    "group": "travel",
+    "breadth": 0.5,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Wheel",
+        "fit": "Turns to move the car.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tire",
+        "fit": "Rubber around each wheel.",
+        "familiarity": 5
+      },
+      {
+        "display": "Engine",
+        "fit": "Powers the car.",
+        "familiarity": 5
+      },
+      {
+        "display": "Brake",
+        "fit": "Slows the car down.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mirror",
+        "fit": "Lets the driver see behind.",
+        "familiarity": 5
+      },
+      {
+        "display": "Seat",
+        "fit": "Where the driver and passengers sit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Trunk",
+        "fit": "Storage space at the back.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hood",
+        "fit": "Covers the engine.",
+        "familiarity": 5
+      },
+      {
+        "display": "Horn",
+        "fit": "Honks to warn others.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bumper",
+        "fit": "Protects the front and back.",
+        "familiarity": 5
+      },
+      {
+        "display": "Radio",
+        "fit": "Plays music while driving.",
+        "familiarity": 4
+      },
+      {
+        "display": "Windshield",
+        "fit": "The big front window.",
+        "familiarity": 5
+      },
+      {
+        "display": "Headlight",
+        "fit": "Lights the road at night.",
+        "familiarity": 5
+      },
+      {
+        "display": "Battery",
+        "fit": "Starts the engine.",
+        "familiarity": 4
+      },
+      {
+        "display": "Muffler",
+        "fit": "Quiets the exhaust.",
+        "familiarity": 4
+      },
+      {
+        "display": "Seatbelt",
+        "fit": "Keeps passengers safe.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Fender",
+      "Axle",
+      "Clutch",
+      "Wiper",
+      "Pedal",
+      "Dashboard",
+      "Gearshift",
+      "Odometer",
+      "Exhaust",
+      "Grille",
+      "Spoiler",
+      "Airbag"
+    ]
+  }
+]
