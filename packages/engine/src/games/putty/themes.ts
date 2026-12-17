@@ -18,7 +18,6 @@ export type ThemeId =
   | "glacier"
   | "dunes"
   | "night"
-  | "canopy"
   | "reef";
 export type WeatherId =
   | "sunny"
@@ -53,7 +52,7 @@ export interface Theme {
   /** The playing surface's own colours where it isn't grass (ice, regolith, roof turf). */
   turf?: { fairway: string; rough: string };
   /** What lies past the horizon instead of the park's hills. */
-  horizon?: "clouds" | "skyline" | "moon" | "canopy";
+  horizon?: "clouds" | "skyline" | "moon";
   /** Decorations scattered around the course, by weight. */
   decor: [DecorKind, number][];
   /** Canopy colours for trees. */
@@ -389,36 +388,7 @@ export const THEMES: Record<ThemeId, Theme> = {
     flag: "#22d3ee",
     weathers: [["night", 1]],
   },
-  canopy: {
-    id: "canopy",
-    name: "Treetops",
-    special: true,
-    horizon: "canopy",
-    // The forest floor, far below.
-    ground: "#2f5d2a",
-    groundFar: "#4f7f4a",
-    felt: "#2f9e5a",
-    sand: "#e9d6a0",
-    water: "#3f9be0",
-    waterHi: "#8fd0ff",
-    hills: "#2f6b34",
-    hillsFar: "#7fae84",
-    // The platforms' undersides: bark and branches.
-    rock: "#6b4a2f",
-    turf: { fairway: "#7cc35f", rough: "#3f8f3a" },
-    decor: [
-      ["tree", 6],
-      ["bush", 3],
-      ["flowers", 1],
-    ],
-    leaves: ["#3e9a43", "#4fae4a", "#2f8a3e"],
-    flag: "#f97316",
-    weathers: [
-      ["sunny", 4],
-      ["sunset", 2],
-      ["overcast", 1],
-    ],
-  },
+
   reef: {
     id: "reef",
     name: "Coral Reef",

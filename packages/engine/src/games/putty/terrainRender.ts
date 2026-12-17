@@ -13,6 +13,7 @@ import {
   deckHalf,
   fairwayHalfAt,
   groundZ,
+  inPatch,
   islesOf,
   pastShore,
   pointAlong,
@@ -48,6 +49,11 @@ interface Mesh {
    * underside of a deck's rim never shows through its grass.
    */
   n: Float32Array;
+  /**
+   * Under a pond or trench (set once the mesh is built): 1 where a face dips
+   * below the water's surface, 2 where it's wholly under it.
+   */
+  under?: Uint8Array;
 }
 
 const ROW = 5.5;
@@ -314,10 +320,38 @@ function buildMesh(h: GolfHole): Mesh {
   return { v, q, color, rgb, wet, n: new Float32Array(color.length * 3) };
 }
 
+/**
+ * Which faces go under a pond's surface. The water is one flat sheet sorted
+ * among the faces by distance, so a bank face reaching down under it could
+ * land on either side of it as the view turns, and show through the water
+ * or not from one frame to the next. Faces wholly under the water are hidden
+ * by it and never drawn; faces crossing the waterline are drawn before it,
+ * so the water's own edge makes the shoreline.
+ */
+function underWater(h: GolfHole, m: Mesh): Uint8Array {
+  const nq = m.q.length / 4;
+  const out = new Uint8Array(nq);
+  const pools = h.water.filter((w) => w.z !== undefined);
+  if (!pools.length) return out;
+  for (let k = 0; k < nq; k++) {
+    let below = 0;
+    for (let c = 0; c < 4; c++) {
+      const i = m.q[k * 4 + c];
+      const x = m.v[i * 3];
+      const y = m.v[i * 3 + 1];
+      const z = m.v[i * 3 + 2];
+      if (pools.some((w) => z < (w.z ?? 0) - 0.02 && inPatch(w, x, y, 0.5))) below++;
+    }
+    out[k] = below === 4 ? 2 : below ? 1 : 0;
+  }
+  return out;
+}
+
 function meshFor(h: GolfHole): Mesh {
   let m = meshes.get(h);
   if (!m) {
     m = h.decks ? buildDeckMesh(h, h.decks) : buildMesh(h);
+    m.under = underWater(h, m);
     meshes.set(h, m);
   }
   return m;
@@ -569,6 +603,8 @@ function buildDeckMesh(h: GolfHole, decks: Deck[]): Mesh {
 }
 
 const HAZE_STEPS = 12;
+/** Pushes a face crossing a pond's waterline behind everything else, so the water is drawn over it. */
+const WATERLINE = 1e4;
 const fills = new WeakMap<Mesh, Map<number, string>>();
 
 /**
@@ -617,6 +653,8 @@ export function terrainItems(ctx: CanvasRenderingContext2D, P: Projector, h: Gol
     const d = M.q[k * 4 + 3];
     const far = Math.max(cz[a], cz[b], cz[c], cz[d]);
     if (far < NEAR || far > 1400) continue;
+    const wet = M.under?.[k] ?? 0;
+    if (wet === 2) continue;
     const nx = M.n[k * 3];
     const ny = M.n[k * 3 + 1];
     const nz = M.n[k * 3 + 2];
@@ -645,7 +683,7 @@ export function terrainItems(ctx: CanvasRenderingContext2D, P: Projector, h: Gol
       if (Math.max(xa, xb, xc, xd) < 0 || Math.min(xa, xb, xc, xd) > w) continue;
       if (Math.max(ya, yb, yc, yd) < 0 || Math.min(ya, yb, yc, yd) > vh) continue;
       items.push({
-        depth: far,
+        depth: wet ? far + WATERLINE : far,
         draw: () => {
           ctx.fillStyle = color;
           ctx.strokeStyle = color;
@@ -664,7 +702,7 @@ export function terrainItems(ctx: CanvasRenderingContext2D, P: Projector, h: Gol
     } else {
       const pts: V3[] = [a, b, c, d].map((i) => [M.v[i * 3], M.v[i * 3 + 1], M.v[i * 3 + 2]]);
       items.push({
-        depth: far,
+        depth: wet ? far + WATERLINE : far,
         draw: () => {
           if (!tracePoly(ctx, P, pts)) return;
           ctx.fillStyle = color;

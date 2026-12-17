@@ -1104,12 +1104,7 @@ export function drawPlan(
   }
   if (h.decks) {
     // Islands or roofs over the drop: the sky's blue, or the street.
-    ctx.fillStyle =
-      h.feature === "skyIslands"
-        ? "#bfe3fb"
-        : h.feature === "treetops"
-          ? theme.ground
-          : shade(theme.ground, -0.15);
+    ctx.fillStyle = h.feature === "skyIslands" ? "#bfe3fb" : shade(theme.ground, -0.15);
     ctx.fillRect(0, 0, w, hh);
     const decks = new Path2D();
     for (const d of h.decks) {

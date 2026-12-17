@@ -159,7 +159,6 @@ export type HoleFeature =
   | "churchPews"
   // Rare holes added later (in the weekend draw from `RARE_V2_EPOCH`).
   | "nightGolf"
-  | "treetops"
   | "underwater";
 
 export interface FeatureSpec {
@@ -240,7 +239,6 @@ export const FEATURES: Record<HoleFeature, FeatureSpec> = {
     length: [375, 405],
   },
   nightGolf: { name: "Night Golf", pars: [4, 5], rare: true, theme: "night", since: RARE_V2_EPOCH },
-  treetops: { name: "Treetops", pars: [4, 5], rare: true, theme: "canopy", since: RARE_V2_EPOCH },
   underwater: {
     name: "Under the Sea",
     pars: [4, 5],
@@ -255,7 +253,7 @@ export const FEATURES: Record<HoleFeature, FeatureSpec> = {
  * is the drop off the edge; on a glacier, a crevasse. They all play the same:
  * a stroke, and the shot again from where it was played.
  */
-export type Liquid = "water" | "lava" | "sky" | "street" | "crevasse" | "canopy" | "trench";
+export type Liquid = "water" | "lava" | "sky" | "street" | "crevasse" | "trench";
 
 export const LIQUIDS: Record<
   Liquid,
@@ -290,13 +288,7 @@ export const LIQUIDS: Record<
     banner: "Down a crevasse! +1 stroke",
     wet: false,
   },
-  canopy: {
-    name: "Through the leaves",
-    mark: "🍃",
-    tile: "Fell +1",
-    banner: "Down through the leaves! +1 stroke",
-    wet: false,
-  },
+
   trench: {
     name: "Trench",
     mark: "🌊",
@@ -327,9 +319,8 @@ export interface Deck {
   play: boolean;
 }
 
-/** Floating decks with rocky undersides to play across: sky islands, or platforms in the treetops. */
-export const islesOf = (h: Pick<GolfHole, "feature">) =>
-  h.feature === "skyIslands" || h.feature === "treetops";
+/** Floating islands with rocky undersides to play across (not roofs). */
+export const islesOf = (h: Pick<GolfHole, "feature">) => h.feature === "skyIslands";
 
 /** A hole's name: a coastline in a park without a sea is on a lake. */
 export function featureName(h: Pick<GolfHole, "feature" | "theme">): string {
@@ -1081,17 +1072,15 @@ export function generateHole(
     water: [],
     liquid: is("volcano")
       ? "lava"
-      : is("treetops")
-        ? "canopy"
-        : is("underwater")
-          ? "trench"
-          : is("skyIslands")
-            ? "sky"
-            : is("rooftops")
-              ? "street"
-              : is("glacier")
-                ? "crevasse"
-                : "water",
+      : is("underwater")
+        ? "trench"
+        : is("skyIslands")
+          ? "sky"
+          : is("rooftops")
+            ? "street"
+            : is("glacier")
+              ? "crevasse"
+              : "water",
     sea: null,
     trees: [],
     decor: [],
@@ -1224,16 +1213,7 @@ export function generateHole(
       if (clearOfTeeAndGreen(crack.x, crack.y, 8)) hole.water.push(crack);
     }
   } else if (
-    is(
-      "skyIslands",
-      "rooftops",
-      "moon",
-      "dunes",
-      "treetops",
-      "postageStamp",
-      "roadHole",
-      "churchPews",
-    )
+    is("skyIslands", "rooftops", "moon", "dunes", "postageStamp", "roadHole", "churchPews")
   ) {
     // No ponds: the drops, the dust or the sand are the trouble here (an
     // oasis gets its pool below).
@@ -1294,7 +1274,7 @@ export function generateHole(
     };
     if (clearOfWalls(pond)) hole.water.push(pond);
   }
-  if (is("skyIslands", "rooftops", "treetops")) makeDecks(hole, rng, is("skyIslands", "treetops"));
+  if (is("skyIslands", "rooftops")) makeDecks(hole, rng, is("skyIslands"));
   if (is("dunes")) makeOases(hole, rng);
   makeTerrain(hole, mulberry32(seed ^ 0x5bd1e995));
   const sea = hole.sea;
@@ -1518,7 +1498,6 @@ const NO_GREEN_POND: HoleFeature[] = [
   "moon",
   "dunes",
   "glacier",
-  "treetops",
   "postageStamp",
   "goldenBell",
   "roadHole",
