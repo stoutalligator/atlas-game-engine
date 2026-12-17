@@ -1138,8 +1138,9 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         const close = it === "croquet" || it === "cornhole";
         const pinD = Math.hypot(hole.pin.x - S.spot.x, hole.pin.y - S.spot.y);
         const near = close || pinD < 30;
-        const back = near ? 3.4 : 9;
-        const up = near ? 1.6 : 4.2;
+        // High enough on a long shot to see over the first rise to where it lands.
+        const back = near ? 3.4 : 12;
+        const up = near ? 1.6 : 6.5;
         const yaw = L.yawTarget + L.yawNudge;
         let dy = yaw - cam.yaw;
         dy = Math.atan2(Math.sin(dy), Math.cos(dy));
@@ -1169,8 +1170,13 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         cam.z += (camZ - cam.z) * k;
         // Look at a point down the shot: the pin if it's close, else well
         // ahead; tipped down enough to keep the spot itself in view.
-        const look = Math.min(pinD, near ? 14 : 110) + dist;
-        const want = Math.max(Math.atan2(camZ - gz, look), Math.atan2(camZ - gz, dist) - 0.38);
+        const ahead = Math.min(pinD, near ? 14 : 120);
+        const look = ahead + dist;
+        // At the ground there, so a hole running uphill isn't lost behind its own slope.
+        const lx = S.spot.x + Math.cos(cam.yaw) * ahead;
+        const ly = S.spot.y + Math.sin(cam.yaw) * ahead;
+        const zLook = near ? gz : Math.min(camZ - 0.5, groundZ(hole, lx, ly));
+        const want = Math.max(Math.atan2(camZ - zLook, look), Math.atan2(camZ - gz, dist) - 0.38);
         cam.pitch += (want - cam.pitch) * k;
         L.camPlaced = true;
       }
@@ -1627,7 +1633,16 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           </div>
         )}
         {aiming && item && !engaged && (
-          <div className="pt-hint pt-hint-low" key={item}>
+          <div
+            className="pt-hint pt-hint-low"
+            key={item}
+            // Beside the side map, not under it.
+            style={
+              sideMap && !showMap && miniRef.current?.parentElement
+                ? { left: 18 + miniRef.current.parentElement.offsetWidth }
+                : undefined
+            }
+          >
             {HINTS[item]}
             {approach && (
               <span className="pt-hint-note">Near the pin: a full swing finishes at the hole</span>

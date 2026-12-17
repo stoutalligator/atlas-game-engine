@@ -537,12 +537,67 @@ export function tracePolyline(ctx: CanvasRenderingContext2D, P: Projector, pts: 
 
 export const depthOf = (P: Projector, x: number, y: number, z = 0) => P.toCam([x, y, z])[2];
 
+/** A colour lightened or darkened, cached: trees ask for the same few every frame. */
+const tones = new Map<string, string>();
+function tone(hex: string, amt: number): string {
+  const key = `${hex}${amt}`;
+  let t = tones.get(key);
+  if (!t) {
+    t = shade(hex, amt);
+    tones.set(key, t);
+  }
+  return t;
+}
+
+/** Puffs of a broadleaf canopy, in canopy radii: [x, up, r], back to front. */
+const CANOPY: [number, number, number][] = [
+  [0.02, 1.7, 0.45],
+  [-0.38, 1.25, 0.45],
+  [0.4, 1.3, 0.45],
+  [0, 1.4, 0.62],
+  [-0.22, 1.05, 0.45],
+  [0.28, 1.02, 0.42],
+];
+
+/**
+ * A rounded mass lit from the upper left: a dark silhouette, the leaf colour
+ * over most of it, and bright puffs where the sun catches the top. Drawn as
+ * three fills, each one path.
+ */
+function litPuffs(
+  ctx: CanvasRenderingContext2D,
+  puffs: [number, number, number][],
+  bx: number,
+  by: number,
+  u: number,
+  color: string,
+  sway: number,
+) {
+  const pass = (fill: string, k: number, dx: number, dy: number) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    for (const [ox, up, r] of puffs) {
+      const lean = sway * up;
+      const cx = bx + (ox + lean + dx * r) * u;
+      const cy = by - (up - dy * r) * u;
+      ctx.moveTo(cx + r * k * u, cy);
+      ctx.arc(cx, cy, r * k * u, 0, Math.PI * 2);
+    }
+    ctx.fill();
+  };
+  pass(tone(color, -0.32), 1, 0.04, -0.04);
+  pass(color, 0.86, -0.08, 0.08);
+  pass(tone(color, 0.2), 0.5, -0.28, 0.3);
+}
+
 export function decorItem(
   ctx: CanvasRenderingContext2D,
   P: Projector,
   d: Decor,
   theme: Theme,
   now: number,
+  /** Wind speed, m/s: trees sway more in a stronger wind. */
+  windSpeed = 0,
 ): Item | null {
   const base = P.project([d.x, d.y, d.z ?? 0]);
   if (!base) return null;
@@ -551,59 +606,86 @@ export function decorItem(
   const px = P.view.focal / depth;
   if (bx < -px * 3 || bx > w + px * 3 || by < -10 || by > h + px * 4) return null;
   const leaf = theme.leaves[d.v % theme.leaves.length];
+  // A slow sway, out of step from tree to tree, gentle in a calm.
+  const sway =
+    Math.sin(now * 1.4 + d.x * 0.37 + d.y * 0.21) * (0.006 + Math.min(12, windSpeed) * 0.0035);
   return {
     depth,
     draw: () => {
       const s = d.s;
-      // Shadow on the ground.
-      ctx.fillStyle = "rgba(20,30,20,0.18)";
-      ctx.beginPath();
-      const sh = d.kind === "flowers" ? 0 : d.kind === "rock" || d.kind === "bush" ? 0.35 : 0.5;
+      const u = px * s;
+      // Shadow on the ground, cast away from the sun (to the lower right).
+      ctx.fillStyle = "rgba(20,30,20,0.2)";
+      const sh =
+        d.kind === "flowers"
+          ? 0
+          : d.kind === "rock" || d.kind === "bush"
+            ? 0.35
+            : d.kind === "pine"
+              ? 0.5
+              : 0.62;
       if (sh) {
-        ctx.ellipse(bx + px * 0.12 * s, by, px * sh * s, px * sh * s * 0.28, 0, 0, Math.PI * 2);
+        ctx.beginPath();
+        ctx.ellipse(bx + u * 0.22, by + u * 0.02, u * sh, u * sh * 0.3, 0, 0, Math.PI * 2);
         ctx.fill();
       }
       switch (d.kind) {
         case "tree": {
-          ctx.fillStyle = "#8a5a35";
-          ctx.fillRect(bx - px * 0.07 * s, by - px * 0.9 * s, px * 0.14 * s, px * 0.9 * s);
-          const blobs: [number, number, number][] = [
-            [0, -1.35, 0.6],
-            [-0.38, -1.05, 0.42],
-            [0.4, -1.1, 0.45],
-            [0.05, -1.75, 0.42],
-          ];
-          for (const [ox, oy, r] of blobs) {
-            ctx.fillStyle = leaf;
-            ctx.beginPath();
-            ctx.arc(bx + px * ox * s, by + px * oy * s, px * r * s, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.fillStyle = "rgba(255,255,255,0.18)";
+          // A trunk, lit on its left, forking into the canopy.
+          const tw = u * 0.09;
+          ctx.fillStyle = "#6e4528";
           ctx.beginPath();
-          ctx.arc(bx - px * 0.18 * s, by - px * 1.55 * s, px * 0.28 * s, 0, Math.PI * 2);
+          ctx.moveTo(bx - tw * 1.3, by);
+          ctx.lineTo(bx - tw * 0.8, by - u * 1.05);
+          ctx.lineTo(bx + tw * 0.8 + sway * u, by - u * 1.05);
+          ctx.lineTo(bx + tw * 1.3, by);
+          ctx.closePath();
           ctx.fill();
+          ctx.fillStyle = "#9a6a42";
+          ctx.fillRect(bx - tw * 1.05, by - u * 0.95, tw * 0.8, u * 0.95);
+          litPuffs(ctx, CANOPY, bx, by, u, leaf, sway);
           break;
         }
         case "pine": {
-          ctx.fillStyle = "#6b4a2f";
-          ctx.fillRect(bx - px * 0.06 * s, by - px * 0.35 * s, px * 0.12 * s, px * 0.35 * s);
-          for (let k = 0; k < 3; k++) {
-            const y0 = by - px * (0.25 + k * 0.55) * s;
-            const half = px * (0.6 - k * 0.15) * s;
-            ctx.fillStyle = shade(leaf, -0.05 * k);
+          ctx.fillStyle = "#5a3d26";
+          ctx.fillRect(bx - u * 0.06, by - u * 0.38, u * 0.12, u * 0.38);
+          // Tiers, bottom up: each lit on its left half, in shade on its right,
+          // with a dark skirt where the tier above shades it.
+          for (let k = 0; k < 4; k++) {
+            const y0 = by - u * (0.28 + k * 0.42);
+            const half = u * (0.62 - k * 0.13);
+            const tipX = bx + sway * u * (1 + k * 0.6);
+            const tipY = y0 - u * 0.72;
+            const lit = tone(leaf, 0.08 - 0.02 * k);
+            const dark = tone(leaf, -0.3);
+            ctx.fillStyle = dark;
             ctx.beginPath();
             ctx.moveTo(bx - half, y0);
             ctx.lineTo(bx + half, y0);
-            ctx.lineTo(bx, y0 - px * 0.85 * s);
+            ctx.lineTo(tipX, tipY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = lit;
+            ctx.beginPath();
+            ctx.moveTo(bx - half, y0);
+            ctx.lineTo(bx + half * 0.12, y0 + u * 0.04);
+            ctx.lineTo(tipX, tipY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = tone(leaf, -0.45);
+            ctx.beginPath();
+            ctx.moveTo(bx - half, y0);
+            ctx.lineTo(bx + half, y0);
+            ctx.lineTo(bx + half * 0.7, y0 - u * 0.07);
+            ctx.lineTo(bx - half * 0.7, y0 - u * 0.07);
             ctx.closePath();
             ctx.fill();
             if (theme.id === "alpine") {
-              ctx.fillStyle = "rgba(255,255,255,0.9)";
+              ctx.fillStyle = "rgba(255,255,255,0.92)";
               ctx.beginPath();
-              ctx.moveTo(bx - half * 0.35, y0 - px * 0.55 * s);
-              ctx.lineTo(bx + half * 0.35, y0 - px * 0.55 * s);
-              ctx.lineTo(bx, y0 - px * 0.85 * s);
+              ctx.moveTo(bx - half * 0.32, y0 - u * 0.46);
+              ctx.lineTo(bx + half * 0.32, y0 - u * 0.46);
+              ctx.lineTo(tipX, tipY);
               ctx.closePath();
               ctx.fill();
             }
@@ -611,81 +693,114 @@ export function decorItem(
           break;
         }
         case "palm": {
-          ctx.strokeStyle = "#9b7148";
-          ctx.lineWidth = Math.max(1, px * 0.12 * s);
+          // A curved trunk with rings, then fronds: the far ones dark, the near ones lit.
+          const tx = bx + u * 0.15 + sway * u * 2;
+          const ty = by - u * 1.9;
           ctx.lineCap = "round";
+          ctx.strokeStyle = "#8a6240";
+          ctx.lineWidth = Math.max(1, u * 0.13);
           ctx.beginPath();
           ctx.moveTo(bx, by);
-          ctx.quadraticCurveTo(
-            bx + px * 0.35 * s,
-            by - px * 1.0 * s,
-            bx + px * 0.15 * s,
-            by - px * 1.9 * s,
-          );
+          ctx.quadraticCurveTo(bx + u * 0.35, by - u, tx, ty);
           ctx.stroke();
-          const tx = bx + px * 0.15 * s;
-          const ty = by - px * 1.9 * s;
-          const sway = Math.sin(now * 1.3 + d.v) * 0.06;
-          ctx.strokeStyle = leaf;
-          ctx.lineWidth = Math.max(1, px * 0.14 * s);
-          for (let k = 0; k < 6; k++) {
-            const a = (k / 6) * Math.PI * 2 + sway;
+          if (u > 18) {
+            ctx.strokeStyle = "rgba(60,38,20,0.45)";
+            ctx.lineWidth = Math.max(0.6, u * 0.02);
+            for (let k = 1; k < 8; k++) {
+              const t = k / 8;
+              const cx = (1 - t) ** 2 * bx + 2 * (1 - t) * t * (bx + u * 0.35) + t * t * tx;
+              const cy = (1 - t) ** 2 * by + 2 * (1 - t) * t * (by - u) + t * t * ty;
+              ctx.beginPath();
+              ctx.moveTo(cx - u * 0.065, cy);
+              ctx.lineTo(cx + u * 0.065, cy + u * 0.02);
+              ctx.stroke();
+            }
+          }
+          const frond = (a: number, color: string, droop: number) => {
+            ctx.strokeStyle = color;
             ctx.beginPath();
             ctx.moveTo(tx, ty);
             ctx.quadraticCurveTo(
-              tx + Math.cos(a) * px * 0.45 * s,
-              ty - px * 0.25 * s,
-              tx + Math.cos(a) * px * 0.8 * s,
-              ty + Math.abs(Math.sin(a)) * px * 0.35 * s,
+              tx + Math.cos(a) * u * 0.5,
+              ty - u * 0.28,
+              tx + Math.cos(a) * u * 0.85,
+              ty + (Math.abs(Math.sin(a)) * 0.3 + droop) * u,
             );
             ctx.stroke();
-          }
+          };
+          const flutter = sway * 3;
+          ctx.lineWidth = Math.max(1, u * 0.15);
+          for (let k = 0; k < 4; k++)
+            frond((k / 4) * Math.PI * 2 + 0.4 + flutter, tone(leaf, -0.3), 0.12);
+          ctx.fillStyle = "#5b4022";
+          ctx.beginPath();
+          ctx.arc(tx - u * 0.05, ty + u * 0.07, u * 0.07, 0, Math.PI * 2);
+          ctx.arc(tx + u * 0.07, ty + u * 0.09, u * 0.07, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.lineWidth = Math.max(1, u * 0.13);
+          for (let k = 0; k < 6; k++)
+            frond((k / 6) * Math.PI * 2 + flutter, k < 3 ? tone(leaf, 0.12) : leaf, 0);
           break;
         }
         case "cactus": {
-          ctx.fillStyle = "#4f8a3a";
-          const cw = px * 0.18 * s;
+          const cw = u * 0.18;
+          const arms = (fill: string, dx: number) => {
+            ctx.fillStyle = fill;
+            ctx.beginPath();
+            ctx.roundRect(bx - cw / 2 + dx, by - u * 1.2, cw, u * 1.2, cw / 2);
+            ctx.roundRect(bx - cw * 2 + dx, by - u * 0.85, cw * 0.8, u * 0.45, cw / 2);
+            ctx.roundRect(bx - cw * 2 + dx, by - u * 0.5, cw * 1.7, cw * 0.7, cw / 3);
+            ctx.roundRect(bx + cw * 1.2 + dx, by - u * 1.0, cw * 0.8, u * 0.5, cw / 2);
+            ctx.roundRect(bx + cw * 0.3 + dx, by - u * 0.6, cw * 1.6, cw * 0.7, cw / 3);
+            ctx.fill();
+          };
+          arms("#3b6e2c", 0);
+          ctx.save();
           ctx.beginPath();
-          ctx.roundRect(bx - cw / 2, by - px * 1.2 * s, cw, px * 1.2 * s, cw / 2);
-          ctx.roundRect(bx - cw * 2, by - px * 0.85 * s, cw * 0.8, px * 0.45 * s, cw / 2);
-          ctx.roundRect(bx - cw * 2, by - px * 0.5 * s, cw * 1.7, cw * 0.7, cw / 3);
-          ctx.roundRect(bx + cw * 1.2, by - px * 1.0 * s, cw * 0.8, px * 0.5 * s, cw / 2);
-          ctx.roundRect(bx + cw * 0.3, by - px * 0.6 * s, cw * 1.6, cw * 0.7, cw / 3);
-          ctx.fill();
+          ctx.rect(bx - u, by - u * 1.3, u, u * 1.3);
+          ctx.clip();
+          arms("#5c9a45", 0);
+          ctx.restore();
           break;
         }
         case "rock": {
-          ctx.fillStyle = theme.rock;
+          // A lit top-left face and a shaded right flank.
+          const rw = u * 0.34;
+          const rh = u * 0.3;
+          ctx.fillStyle = tone(theme.rock, -0.28);
           ctx.beginPath();
-          ctx.ellipse(bx, by - px * 0.12 * s, px * 0.32 * s, px * 0.2 * s, 0, Math.PI, 0);
-          ctx.lineTo(bx + px * 0.32 * s, by);
-          ctx.lineTo(bx - px * 0.32 * s, by);
+          ctx.moveTo(bx - rw, by);
+          ctx.lineTo(bx - rw * 0.7, by - rh * 0.75);
+          ctx.lineTo(bx - rw * 0.1, by - rh);
+          ctx.lineTo(bx + rw * 0.6, by - rh * 0.7);
+          ctx.lineTo(bx + rw, by);
+          ctx.closePath();
           ctx.fill();
-          ctx.fillStyle = "rgba(255,255,255,0.25)";
+          ctx.fillStyle = tone(theme.rock, 0.12);
           ctx.beginPath();
-          ctx.ellipse(
-            bx - px * 0.1 * s,
-            by - px * 0.2 * s,
-            px * 0.12 * s,
-            px * 0.06 * s,
-            0,
-            0,
-            Math.PI * 2,
-          );
+          ctx.moveTo(bx - rw, by);
+          ctx.lineTo(bx - rw * 0.7, by - rh * 0.75);
+          ctx.lineTo(bx - rw * 0.1, by - rh);
+          ctx.lineTo(bx + rw * 0.15, by - rh * 0.45);
+          ctx.lineTo(bx - rw * 0.15, by);
+          ctx.closePath();
           ctx.fill();
           break;
         }
         case "bush": {
-          ctx.fillStyle = shade(leaf, -0.08);
-          for (const [ox, r] of [
-            [-0.2, 0.22],
-            [0.2, 0.24],
-            [0, 0.3],
-          ] as [number, number][]) {
-            ctx.beginPath();
-            ctx.arc(bx + px * ox * s, by - px * r * 0.8 * s, px * r * s, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          litPuffs(
+            ctx,
+            [
+              [-0.2, 0.2, 0.22],
+              [0.22, 0.21, 0.24],
+              [0, 0.3, 0.3],
+            ],
+            bx,
+            by,
+            u,
+            tone(leaf, -0.06),
+            sway * 0.3,
+          );
           break;
         }
         case "flowers": {

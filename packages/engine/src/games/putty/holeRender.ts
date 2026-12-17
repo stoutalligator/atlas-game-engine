@@ -403,11 +403,11 @@ export function drawHole(
   lavaSmoke(ctx, P, h, st.now, items);
   // Objects, far to near, among the ground.
   for (const d of h.decor) {
-    const it = decorItem(ctx, P, d, theme, st.now);
+    const it = decorItem(ctx, P, d, theme, st.now, h.wind.speed);
     if (it) items.push(it);
   }
   for (const t of h.trees) {
-    const it = decorItem(ctx, P, t, theme, st.now);
+    const it = decorItem(ctx, P, t, theme, st.now, h.wind.speed);
     if (!it) continue;
     // (Over an oasis it stands on.)
     if (h.oases) above(it, t.x, t.y);
@@ -614,36 +614,56 @@ function lavaSmoke(
   });
 }
 
-/** The green's shading: small quads lit by their slope, worked out once per detail level. */
+/** Width of a mowing stripe on the green, metres. */
+const GREEN_STRIPE = 2.2;
+
+/**
+ * The green's shading: mowing stripes running across the line of play, light
+ * and dark with crisp edges, each cut into short pieces along its length that
+ * follow the slope and take its light, so the contours read without tiling.
+ * Worked out once per detail level.
+ */
 function greenQuads(h: GolfHole, theme: Theme, step: number): { pts: V3[]; color: string }[] {
   return once(h, `greenQuads${step}`, () => {
     const g = h.green;
     const zAt = (x: number, y: number) => groundZ(h, x, y) + 0.012;
     const R = Math.max(g.rx, g.ry) + 0.5;
-    const c = Math.cos(g.rot);
-    const s = Math.sin(g.rot);
+    // Stripes cross the way the hole comes into the green.
+    const a = pointAlong(h, h.length).a;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const at = (t: number, n: number): V3 => {
+      const x = g.x + t * ca - n * sa;
+      const y = g.y + t * sa + n * ca;
+      return [x, y, zAt(x, y)];
+    };
+    const inside = (t: number, n: number, pad: number) => {
+      const x = t * ca - n * sa;
+      const y = t * sa + n * ca;
+      const u = x * Math.cos(g.rot) + y * Math.sin(g.rot);
+      const v = -x * Math.sin(g.rot) + y * Math.cos(g.rot);
+      return (u / (g.rx + pad)) ** 2 + (v / (g.ry + pad)) ** 2 <= 1;
+    };
     const out: { pts: V3[]; color: string }[] = [];
-    for (let u = -R; u < R; u += step) {
-      for (let v = -R; v < R; v += step) {
-        const um = u + step / 2;
-        const vm = v + step / 2;
-        if ((um / (g.rx + step)) ** 2 + (vm / (g.ry + step)) ** 2 > 1) continue;
+    const t0 = -Math.ceil(R / GREEN_STRIPE) * GREEN_STRIPE;
+    for (let k = 0, t = t0; t < R; k++, t += GREEN_STRIPE) {
+      const stripe = k % 2 ? -0.05 : 0.06;
+      for (let n = -R; n < R; n += step) {
+        const tm = t + GREEN_STRIPE / 2;
+        const nm = n + step / 2;
+        if (!inside(tm, nm, GREEN_STRIPE + step)) continue;
         const pts = [
-          [u, v],
-          [u + step, v],
-          [u + step, v + step],
-          [u, v + step],
-        ].map(([a, b]) => {
-          const x = g.x + a * c - b * s;
-          const y = g.y + a * s + b * c;
-          return [x, y, zAt(x, y)] as V3;
-        });
-        const [, gx, gy] = groundAt(h, g.x + um * c - vm * s, g.y + um * s + vm * c);
-        // Lit when facing the sun (from the upper left), with mown stripes.
+          at(t, n),
+          at(t, n + step),
+          at(t + GREEN_STRIPE, n + step),
+          at(t + GREEN_STRIPE, n),
+        ];
+        const c = at(tm, nm);
+        const [, gx, gy] = groundAt(h, c[0], c[1]);
+        // Lit when facing the sun (from the upper left).
         const light = (gx * 0.45 + gy * 0.35) * 4;
-        const stripe = Math.floor((um + R) / 2.4) % 2 ? -0.02 : 0.016;
-        const amt = Math.max(-0.13, Math.min(0.13, light)) + stripe;
-        out.push({ pts, color: shade(theme.felt, amt) });
+        const amt = Math.max(-0.1, Math.min(0.1, light)) + stripe;
+        out.push({ pts, color: shade(theme.felt, Math.round(amt * 50) / 50) });
       }
     }
     return out;
@@ -819,7 +839,7 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
       const air = Math.min(1, Math.max(0, (height - 0.05) / 0.6));
       // In the air it's drawn a little larger than life, as on TV, so it
       // can be followed; it eases back to true size as it lands.
-      const minR = o.item === "driver" ? 2.4 + 1.6 * air : 3.5 + 3 * air;
+      const minR = o.item === "driver" ? 3.3 + 1.2 * air : 3.5 + 3 * air;
       const r = Math.max(minR, px * size * (1 + 0.6 * air));
       if (!sticks(o.item)) {
         // On the ground the sprite sits on the turf with a tight contact

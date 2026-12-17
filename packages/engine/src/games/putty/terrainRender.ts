@@ -89,12 +89,20 @@ const jitter = (i: number, j: number) => {
 };
 
 /** On a side with sea, the index of the column at the water's edge. */
-const SHORE_COL = 5;
+const SHORE_COL = 6;
+/** Width of the first cut: a lighter strip of rough framing the fairway, metres. */
+const FIRST_CUT = 2.2;
+/** Width of a mowing stripe across the fairway, metres: two rows of faces. */
+const STRIPE = ROW * 2;
+
+/** The first cut's outer edge, short of the next column out. */
+const cutEdge = (fw: number, next: number) => fw + Math.min(FIRST_CUT, (next - fw) * 0.45);
 
 /**
  * Offsets of the mesh's columns from the centre line on one side, inner to
- * outer: the fairway's edge, the boundary, and past it; a canyon's walls; or
- * the top of the bluff and the water's edge on the side the sea is on.
+ * outer: the fairway's edge, the first cut, the boundary, and past it; a
+ * canyon's walls; or the top of the bluff and the water's edge on the side
+ * the sea is on. Every hole has the same number of columns on each side.
  */
 function columns(h: GolfHole, s: number, side: 1 | -1): number[] {
   const c = h.corridor;
@@ -102,14 +110,31 @@ function columns(h: GolfHole, s: number, side: 1 | -1): number[] {
     const shore = shoreAt(h, s, side);
     const top = shore - BLUFF;
     const fw = Math.min(fairwayHalfAt(h, s), top - 2);
+    const mid = (fw + top) / 2;
     // Not far out: wider faces fold over on the inside of a bend. The
     // backdrop carries the sea on to the horizon.
-    return [0, fw * 0.5, fw, (fw + top) / 2, top, shore, shore + 30, shore + 110];
+    return [0, fw * 0.5, fw, cutEdge(fw, mid), mid, top, shore, shore + 30, shore + 110];
   }
   const fw = Math.min(fairwayHalfAt(h, s), c - 4);
-  if (h.terrain.wall)
-    return [0, fw * 0.5, fw, (fw + c) / 2, c, c + 4, c + 9, c + 15, c + 22, c + 50];
-  return [0, fw * 0.5, fw, c - (c - fw) * (2 / 3), c - (c - fw) / 3, c, c + 30, c + 75];
+  if (h.terrain.wall) {
+    const mid = (fw + c) / 2;
+    return [0, fw * 0.5, fw, cutEdge(fw, mid), mid, c, c + 4, c + 9, c + 15, c + 22, c + 50];
+  }
+  const inner = c - (c - fw) * (2 / 3);
+  return [0, fw * 0.5, fw, cutEdge(fw, inner), inner, c - (c - fw) / 3, c, c + 30, c + 75];
+}
+
+/**
+ * Sunlight on smooth ground at (x, y): from the slope over a few metres, so
+ * neighbouring faces shade alike and hills read as soft shapes, not a
+ * patchwork of tiles.
+ */
+function smoothLit(h: GolfHole, x: number, y: number): number {
+  const e = 2.5;
+  const nx = -(groundZ(h, x + e, y) - groundZ(h, x - e, y)) / (2 * e);
+  const ny = -(groundZ(h, x, y + e) - groundZ(h, x, y - e)) / (2 * e);
+  const l = Math.hypot(nx, ny, 1);
+  return (nx * SUN[0] + ny * SUN[1] + SUN[2]) / l;
 }
 
 function buildMesh(h: GolfHole): Mesh {
@@ -158,9 +183,18 @@ function buildMesh(h: GolfHole): Mesh {
   let zMid = 0;
   for (let r = 0; r < rows; r++) zMid += v[(r * cols + (cols - 1) / 2) * 3 + 2];
   zMid /= rows;
+  // Smooth light at every vertex; a grassy face takes the mean of its corners.
+  const vLit = new Float64Array(rows * cols);
+  for (let i = 0; i < rows * cols; i++) vLit[i] = smoothLit(h, v[i * 3], v[i * 3 + 1]);
   for (let r = 0; r + 1 < rows; r++) {
     const s = from + (r + 0.5) * ROW;
     const fw = fairwayHalfAt(h, s);
+    // The fairway takes one light right across each row, so its stripes run
+    // clean from edge to edge instead of breaking into a checkerboard.
+    let rowLit = 0;
+    for (let k = -2; k <= 2; k++)
+      rowLit += vLit[r * cols + mid + k] + vLit[(r + 1) * cols + mid + k];
+    rowLit /= 10;
     for (let c = 0; c + 1 < cols; c++) {
       const i0 = r * cols + c;
       const quad = [i0, i0 + 1, i0 + cols + 1, i0 + cols];
@@ -186,6 +220,14 @@ function buildMesh(h: GolfHole): Mesh {
         outer <= Math.min(fw, h.corridor - 4) + 0.01 &&
         s >= h.fairwayFrom &&
         s <= h.length;
+      // The strip just outside the fairway: the column past its edge.
+      const firstCut =
+        !fairway &&
+        !bluff &&
+        j === 2 &&
+        s >= h.fairwayFrom - FIRST_CUT &&
+        s <= h.length + FIRST_CUT &&
+        inner < h.corridor - 0.01;
       // Sunlight on the face, from the normal of its diagonals.
       const P = (i: number) => [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]];
       const A = P(quad[0]);
@@ -219,16 +261,29 @@ function buildMesh(h: GolfHole): Mesh {
                 : fairway
                   ? "fairway"
                   : "rough";
-      const lit = (nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) / len;
-      let amt = isSea ? 0 : Math.max(-0.4, Math.min(0.3, (lit - SUN[2]) * 4.2));
+      const grassy = zone === "fairway" || zone === "rough" || zone === "out";
+      // Grass is lit smoothly from its corners; rock, beach and bluff keep
+      // their crisp facets so cliffs stay sharp.
+      const lit = fairway
+        ? rowLit
+        : grassy
+          ? (vLit[quad[0]] + vLit[quad[1]] + vLit[quad[2]] + vLit[quad[3]]) / 4
+          : (nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) / len;
+      let amt = isSea
+        ? 0
+        : Math.max(
+            -0.4,
+            Math.min(0.3, (lit - SUN[2]) * (zone === "rough" ? 2.5 : grassy ? 3.4 : 4.2)),
+          );
       // Rock takes the light more softly, so a dark stone stays dark.
       if (zone === "rock") amt *= 0.55;
       const zq = (A[2] + B[2] + Cq[2] + D[2]) / 4;
       if (!isSea) amt += Math.max(-0.07, Math.min(0.07, (zq - zMid) * 0.012));
-      if (zone === "fairway") amt += Math.floor(s / (ROW * 2)) % 2 ? -0.035 : 0.02;
-      else if (zone === "rough")
-        // Fainter, wider mowing stripes: they bunch and spread over the slopes.
-        amt += (Math.floor(s / (ROW * 3)) % 2 ? -0.03 : 0.015) + (jitter(r, c) - 0.5) * 0.02;
+      if (zone === "fairway")
+        // Bold mowing stripes across the hole, light and dark, with crisp edges
+        // (each band is whole rows of faces).
+        amt += Math.floor((s - h.fairwayFrom) / STRIPE) % 2 ? -0.06 : 0.055;
+      else if (zone === "rough") amt += firstCut ? 0.06 : -0.02;
       else if (zone === "rock")
         // Bands of strata across the rock.
         amt += (Math.floor(zq / 3.2) % 2 ? -0.07 : 0.05) + (jitter(r, c) - 0.5) * 0.05;
@@ -386,11 +441,7 @@ function buildDeckMesh(h: GolfHole, decks: Deck[]): Mesh {
       for (let k = 0; k + 1 < 7; k++) {
         const fair = d.play && mown[r] && mown[r + 1] && k >= 1 && k <= 4;
         const base = fair ? C.fairway : C.rough;
-        const stripe = fair
-          ? Math.floor(us[r] / 10) % 2
-            ? -0.035
-            : 0.02
-          : (jitter(r, k) - 0.5) * 0.03;
+        const stripe = fair ? (r % 2 ? -0.06 : 0.055) : (jitter(r, k) - 0.5) * 0.02;
         B.face([grid[r][k], grid[r][k + 1], grid[r + 1][k + 1], grid[r + 1][k]], base, stripe);
       }
     }
