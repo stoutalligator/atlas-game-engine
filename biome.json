@@ -28,7 +28,8 @@
       "dist",
       "*.d.ts",
       "apps/playground/src/packs/doodle_bank.json",
-      "packages/engine/src/db/generated"
+      "packages/engine/src/db/generated",
+      "packages/engine/content"
     ]
   },
   "overrides": [
