@@ -249,12 +249,20 @@ and replay play are removed for now and return per game later; the games site ge
 profile settings and leaderboard opt-out, so Atlas's setting is not a concern yet; a pack
 is marked `live` in the engine source at release time, so Atlas's promotion stages gate it.
 
-1. **Prisma schema ownership.** Recommended: the game tables move into their own Postgres
-   schema (`games`) using Prisma multi-schema, so each repo's Prisma only manages its own
-   schema and neither can drop the other's tables. The alternative is two schema files and a
-   rule that only the owner migrates. Confirm before Phase 1 step 3.
-2. **Shared auth module.** Recommended: a copy in the engine repo, with a test that both
-   copies produce compatible sessions; extract to a shared package later if needed.
+None blocking. Two decisions below were settled in conversation; one detail needs a prototype.
+
+- **Schema ownership: settled, option B.** The game tables live in their own Postgres schema
+  (`games`) in the same Neon database and project, one per environment. Each repo's Prisma
+  lists only the schemas it owns. Atlas does not list `games`; it reads plays and
+  leaderboards through the engine's client. The foreign keys from game tables to `User`
+  (which delete a user's plays with the user) are added as SQL in the engine's migrations
+  and are not modeled in Prisma. **To prove in the prototype.** If it proves awkward, fall
+  back to two schema files in `public` with a rule that only the owner migrates.
+- **Auth: settled, two separate copies.** Atlas keeps its `auth.ts` and the engine repo gets
+  its own. Neither depends on the other, and Atlas gains no new dependency. They must agree
+  on: `NEXTAUTH_SECRET`, the session cookie name and domain (`.study-atlas.com`), the token
+  claims, the password hashing and the providers. A test in the engine repo decodes a token
+  made with Atlas's config. A note in both repos lists these shared requirements.
 
 ## 12. Next steps
 
