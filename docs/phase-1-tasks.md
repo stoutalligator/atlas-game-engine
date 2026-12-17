@@ -79,8 +79,12 @@ Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle
   the engine's copy can drift, so the queue must be copied again at cutover. The files are bundled
   into the host's build, so a host needs them at the path it passes in (the games site: this package's
   `content/`; Atlas, if it ever needs them, gets them from the package).
-- [ ] **2.5 (E, M)** Seafarer: move `SeafarerVoyage` and `lib/seafarer*` so the ownership is
-  clean, even though it is in no pack yet.
+- [x] **2.5 (E, M)** Seafarer: move `SeafarerVoyage` and `lib/seafarer*` so the ownership is
+  clean, even though it is in no pack yet. **Engine side done** on `feature/seafarer-content`
+  (stacked on `feature/file-content`): `games.SeafarerVoyage` (idempotent move, SQL-only User FK,
+  verified on PGlite with a row kept and no drift), and the calendar (`SEAFARER_SEASONS`,
+  `seasonPack`, `liveChallenge`) in the catalog entry. Not moved: `recordSeafarerVoyage` and
+  `loadSeafarerState` (play flow, task 2.7) and `seafarerTileThemes` (Atlas styling, goes in stage 4).
 - [ ] **2.6 (E, M)** Plays, saves and settings tables: move `DailyGamePlay`, `DailyGameSave`,
   `DailyGameSetting` into the `games` schema, and `GamesPass` and `GamesPassPurchase` too.
   Keep every row of the pass and purchase tables.
