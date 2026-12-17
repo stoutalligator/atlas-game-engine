@@ -5,6 +5,10 @@ packages:
 allowBuilds:
   '@biomejs/biome': true
   esbuild: true
+  # Prisma's install scripts are skipped on purpose: `prisma generate` runs from the engine's postinstall.
+  '@prisma/client': false
+  '@prisma/engines': false
+  prisma: false
 
 onlyBuiltDependencies:
   - '@biomejs/biome'
