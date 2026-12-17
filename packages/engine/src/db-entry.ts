@@ -103,3 +103,24 @@ export {
 export type { DoodleStatus } from "./games/doodle/content/rules.js";
 export { DOODLE_SOURCE_DIR, loadDoodleSourceFiles } from "./games/doodle/content/sourceFiles.js";
 export type { LoadedSources as LoadedDoodleSources } from "./games/doodle/content/sourceFiles.js";
+export {
+  BLACK_SWAN_STATUSES,
+  blackSwanContentStatus,
+  blackSwanQuestion,
+  blackSwanQuestionIdsFor,
+  blackSwanQuestionsFor,
+  hasBlackSwanContent,
+  isPlayableDate,
+  toEngineQuestion,
+} from "./games/black-swan/content/rules.js";
+export type {
+  BlackSwanContentStatus,
+  BlackSwanStatus,
+  PlayableQuestion,
+} from "./games/black-swan/content/rules.js";
+export { dedupeAliases, formKey } from "./games/black-swan/content/aliases.js";
+export { PLAN_HISTORY_DAYS, planDay, shiftDate } from "./games/black-swan/content/plan.js";
+export {
+  QUESTIONS as OUTLIER_QUESTIONS,
+  questionBySlug as outlierQuestionBySlug,
+} from "./games/black-swan/content/outlier/questions.js";

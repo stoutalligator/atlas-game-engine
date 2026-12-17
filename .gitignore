@@ -4,3 +4,4 @@ dist-putty
 *.local
 .DS_Store
 packages/engine/src/db/generated
+packages/engine/scripts/outlier/.cache/

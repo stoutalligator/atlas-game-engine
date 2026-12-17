@@ -57,9 +57,19 @@ Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle
   476 candidates. `DoodleSubmission.userId` has no modelled relation; its FK to `public."User"` is
   created in SQL only when that table exists. Still to do: the play flow (`doodleSubmissions.ts`) is
   task 2.7, and Atlas swaps its calls over when the tables move.
-- [ ] **2.3 (E, L)** Outlier: `BlackSwanBank`, `BlackSwanEntity`, `BlackSwanQuestion`,
-  `BlackSwanQuestionAnswer`, `BlackSwanSchedule`, `BlackSwanGuess`, plus `lib/outlier/` and
-  the aliases and plan code. Largest move.
+- [x] **2.3 (E, L)** Outlier: `BlackSwanBank`, `BlackSwanEntity`, `BlackSwanQuestion`,
+  `BlackSwanQuestionAnswer`, `BlackSwanSchedule`, `BlackSwanGuess`, plus the rule library, the
+  aliases and plan code. **Engine side done** on `feature/outlier-content` (stacked on
+  `feature/doodle-content`): tables and migration, `content/outlier/` (rules, summaries, tiers,
+  matching), question loading, day planning and status (`content/rules.ts`), and the pipeline
+  scripts (`outlier:bank|build|review|schedule|convert`). Verified on PGlite: Atlas history then the
+  engine migration (twice) is idempotent, no drift, a bank built a question, a typo matched through
+  `levenshtein_less_equal`, and a day was planned and saved.
+  Findings: (1) the driver adapter sets `search_path = games`, so the typo query now calls
+  `public.levenshtein_less_equal` and the migration pins `fuzzystrmatch` to `public`.
+  (2) `BlackSwanGuess.userId` is SQL-only like Doodle. (3) The scripts' download cache
+  (`scripts/outlier/.cache`, about 390 MB in Atlas) is git-ignored and was not copied; copy it from
+  Atlas before refreshing a bank. (4) Guess writes and the play flow are task 2.7.
 - [ ] **2.4 (E, S)** Assumption Drift and Word Web: move the JSON packs from Atlas
   `src/packs/` into the engine repo. Keep them as files unless a reason appears.
 - [ ] **2.5 (E, M)** Seafarer: move `SeafarerVoyage` and `lib/seafarer*` so the ownership is
