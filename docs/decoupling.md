@@ -39,49 +39,52 @@ goes away, the games platform must be able to carry on without it.
 
 ## 3. Packs
 
-A **pack** is a versioned bundle of 4–5 games that a host can serve. It is the unit of
+A **pack** is a versioned bundle of 3–5 games that a host can serve. It is the unit of
 distribution, like a Jackbox party pack.
 
 | Pack | Games |
 |---|---|
-| **Archive** | Box Plot, Cube Rush, Assumption Drift |
+| **Archive** | Box Plot, Cube Rush, Assumption Drift (3 games) |
 | **Pack 1** | Putty, Doodle, Outlier, Risk Pool, Word Web |
 | **Pack 2** (later) | Seafarer, plus new games |
 
 The Atlas study site serves only the **latest** pack. The games site serves all of them.
 
-### 3.1 Proposed contract
-
-This is a sketch to settle in review, not final code.
+### 3.1 The contract (built, `packages/engine/src/packs.ts`)
 
 ```ts
+type PackStatus = "draft" | "live";
+
 interface GamePack {
-  id: "archive" | "pack-1" | string;
+  id: string;             // "archive", "pack-1"
   title: string;
-  /** Monotonic; "latest" means the highest order among live packs. */
-  order: number;
-  /** Only "live" packs are served by hosts that follow latest. */
-  status: "draft" | "live";
-  games: readonly GameId[]; // 4–5 ids, each resolvable in the catalog
+  tagline: string;
+  order: number;          // increases with each pack; "latest" = highest order among LIVE packs
+  status: PackStatus;     // only live packs are served to hosts that follow the latest pack
+  games: readonly GameId[]; // 3 to 5, in display order
 }
 
-// catalog entry point (server-safe)
-listPacks(): readonly GamePack[];
-getLatestPack(): GamePack; // highest-order pack with status "live"
-getPack(id: string): GamePack | undefined;
-gamesInPack(id: string): readonly GameInfo[];
+// from "@stoutalligator/engine/catalog" (and the client entry)
+GAME_PACKS; PACK_SIZE;
+listPacks({ includeDraft? }); getPack(id, { includeDraft? }); getLatestPack();
+gamesInPack(id); packsForGame(gameId); unpackagedGames();
+visiblePacks(packs, includeDraft?); latestLivePack(packs); // pure, for tests and previews
 ```
 
-- `GAME_CATALOG` stays the registry of games. A pack only references game ids, so a game
-  can in principle appear in more than one pack.
+- `GAME_CATALOG` stays the registry of games. A pack only references game ids.
 - `AtlasGame` keeps rendering any game by id. Packs decide which games a host lists.
-- Seafarer stays in the package but is in no pack until Pack 2, so Atlas does not show it.
+- **Archive** (order 0): Box Plot, Cube Rush, Assumption Drift. **Pack 1** (order 1): Putty,
+  Doodle, Outlier, Risk Pool, Word Web. Both are live, so the latest pack is **Pack 1**. The
+  Archive has three games because that is the agreed lineup, so the size rule is 3 to 5.
+- Seafarer is in no pack until Pack 2, so a host following the latest pack does not show it.
 - **Atlas follows the latest live pack automatically.** A pack under development is marked
   `draft` and is never served to Atlas. The games site can show draft packs to staff.
 - Atlas promotes through develop, staging and main, and its engine dependency version moves
   with each promotion. So "latest" can legitimately differ between environments while the
   engine moves ahead: develop may be on a newer engine, and therefore a newer live pack,
   than production. That is expected and is how a new pack gets tested before it reaches users.
+- A pack is marked `live` in the engine source at release time (decided), so Atlas's promotion
+  stages gate it.
 
 ## 4. What lives where
 

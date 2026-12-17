@@ -3,6 +3,19 @@
 
 export { GAME_CATALOG, GAME_IDS, SEAFARER_TILES, getGameInfo, isGameId } from "./catalog.js";
 export type { GameAccent, GameInfo } from "./catalog.js";
+export {
+  GAME_PACKS,
+  PACK_SIZE,
+  gamesInPack,
+  getLatestPack,
+  getPack,
+  latestLivePack,
+  listPacks,
+  packsForGame,
+  unpackagedGames,
+  visiblePacks,
+} from "./packs.js";
+export type { GamePack, PackStatus } from "./packs.js";
 export { GameIcon } from "./ui/GameIcon.js";
 export { EPOCH, formatDateLabel, localDateKey, puzzleNumber } from "./core/daily.js";
 export {
