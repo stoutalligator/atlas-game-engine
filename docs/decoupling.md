@@ -244,16 +244,17 @@ automatically.
 ## 11. Open questions
 
 Settled: the engine ships its own DB client; Atlas follows the latest live pack; Seafarer
-leaves Atlas until Pack 2; Doodle submissions and Outlier guesses are cleared.
+leaves Atlas until Pack 2; Doodle submissions and Outlier guesses are cleared; unlimited
+and replay play are removed for now and return per game later; the games site gets its own
+profile settings and leaderboard opt-out, so Atlas's setting is not a concern yet; a pack
+is marked `live` in the engine source at release time, so Atlas's promotion stages gate it.
 
-1. Two Prisma schemas or one shared schema package?
-2. Where does the shared auth module live long term?
-3. Unlimited and replay play (`unlimitedActions`, replay passes): which pack's games get
-   them on Atlas, and does that behaviour move to the engine?
-4. The Atlas leaderboard and the "hide from leaderboards" user settings. These preferences
-   sit on `User`, so they carry across, but the games site must honour them.
-5. How is a pack marked `live`? In the engine source at release time, or by a setting in
-   the DB that staff can flip without a release?
+1. **Prisma schema ownership.** Recommended: the game tables move into their own Postgres
+   schema (`games`) using Prisma multi-schema, so each repo's Prisma only manages its own
+   schema and neither can drop the other's tables. The alternative is two schema files and a
+   rule that only the owner migrates. Confirm before Phase 1 step 3.
+2. **Shared auth module.** Recommended: a copy in the engine repo, with a test that both
+   copies produce compatible sessions; extract to a shared package later if needed.
 
 ## 12. Next steps
 
