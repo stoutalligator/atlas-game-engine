@@ -472,7 +472,7 @@ model DailyGamePlay {
 /// A daily game's saved state, as the game engine stores it (one day's progress, or the
 /// player's history for a game), so a puzzle started or finished on one device opens the
 /// same way on another — the website or the iOS app. Keys are the engine's storage keys
-/// ("atlas-games:v2:<game>:<YYYY-MM-DD>" or "atlas-games:v2:<game>:history"); see
+/// ("atlas-games:v3:<game>:<YYYY-MM-DD>" or "atlas-games:v3:<game>:history"); see
 /// src/lib/dailyGameSaves.ts.
 model DailyGameSave {
   userId    String
