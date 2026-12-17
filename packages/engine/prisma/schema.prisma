@@ -257,3 +257,142 @@ model DoodleSubmission {
   @@index([createdAt])
   @@schema("games")
 }
+
+/// A Black Swan answer bank: one list of things ("countries", "chemical
+/// elements") that many questions draw on. Built and refreshed by
+/// `npm run swan:bank`; questions are filters over it.
+model BlackSwanBank {
+  id          String              @id
+  /// e.g. "countries". Also the id prefix of its entities.
+  slug        String              @unique
+  name        String
+  /// Where it comes from, e.g. "wikidata".
+  source      String?
+  refreshedAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  entities    BlackSwanEntity[]
+  questions   BlackSwanQuestion[]
+
+  @@schema("games")
+}
+
+/// One thing in a bank, stored once however many questions use it: its name,
+/// the other ways people type it, how well known it is, and the facts that
+/// questions filter on.
+model BlackSwanEntity {
+  /// Derived from the bank and source id (or label), so it's stable across
+  /// rebuilds and environments.
+  id          String                    @id
+  bankId      String
+  label       String
+  /// Other spellings that count as this answer (offered as a correction).
+  aliases     String[]                  @default([])
+  /// The label and aliases as typed answers are compared (normalized, no
+  /// spaces), for looking a guess up in a rule-based question's bank.
+  keys        String[]                  @default([])
+  /// How well known it is (Wikipedia incoming links × pageviews, geometric
+  /// mean). Sets tiers in the pipeline; never changes a score directly.
+  familiarity Float?
+  /// Where it came from, e.g. a Wikidata id ("Q16").
+  sourceId    String?
+  /// Facts questions filter on, e.g. { continents: ["Africa"], landlocked: true }.
+  attributes  Json                      @default("{}")
+  bank        BlackSwanBank             @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  answers     BlackSwanQuestionAnswer[]
+
+  @@unique([bankId, label])
+  @@index([keys], type: Gin)
+  @@schema("games")
+}
+
+/// A Black Swan prompt ("Name a landlocked country"): a filter over one bank.
+/// Built by `npm run swan:build`, it lands as "draft" and only reaches players
+/// once it's "approved"; "retired" questions stay for old guesses but are
+/// never scheduled.
+model BlackSwanQuestion {
+  id         String                    @id @default(cuid())
+  /// Stable, human-readable id, e.g. "landlocked-countries". The pipeline upserts by it.
+  slug       String                    @unique
+  bankId     String
+  /// Shown to players as a pill: "geography", "science", "actuarial", …
+  category   String
+  prompt     String
+  /// draft | approved | retired
+  status     String                    @default("draft")
+  /// Which recipe built it, e.g. "bank:countries".
+  source     String?
+  notes      String?
+  /// Rule-based questions (src/lib/outlier/): the answer count, tier cutoffs,
+  /// Black Swan and most common answers. Their answers are the bank entities
+  /// that pass the rule, so they have no BlackSwanQuestionAnswer rows.
+  summary    Json?
+  createdAt  DateTime                  @default(now())
+  updatedAt  DateTime                  @updatedAt
+  approvedAt DateTime?
+  bank       BlackSwanBank             @relation(fields: [bankId], references: [id])
+  answers    BlackSwanQuestionAnswer[]
+  schedule   BlackSwanSchedule[]
+  guesses    BlackSwanGuess[]
+
+  @@index([status, category])
+  @@index([bankId])
+  @@schema("games")
+}
+
+/// An entity that answers a question, with its tier for that question. Tiers
+/// are relative to the question's own list, so the same entity can be Mode in
+/// one question and Tail in another. Exactly one answer per question is the
+/// Black Swan (checked when a question is approved).
+model BlackSwanQuestionAnswer {
+  questionId String
+  entityId   String
+  /// mode | expected | sigma | tail | swan
+  tier       String
+  /// Trivia shown with the question's Black Swan.
+  fact       String?
+  question   BlackSwanQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  entity     BlackSwanEntity   @relation(fields: [entityId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, entityId])
+  @@index([entityId])
+  @@schema("games")
+}
+
+/// The day-by-day plan: seven prompts per puzzle date.
+model BlackSwanSchedule {
+  puzzleDate String
+  slot       Int
+  questionId String
+  question   BlackSwanQuestion @relation(fields: [questionId], references: [id])
+
+  @@id([puzzleDate, slot])
+  @@index([questionId])
+  @@schema("games")
+}
+
+/// One row per Black Swan prompt a player opens: created when the prompt's
+/// clock starts, locked when they answer (or time runs out).
+model BlackSwanGuess {
+  id         String            @id @default(cuid())
+  /// The study site's User.id. The foreign key (cascade on delete) is added by SQL in the migration, not modeled here.
+  userId     String
+  /// The puzzle date (YYYY-MM-DD) and which of its seven prompts.
+  puzzleDate String
+  slot       Int
+  questionId String
+  openedAt   DateTime          @default(now())
+  lockedAt   DateTime?
+  /// What the player typed, and the accepted answer it matched (null = miss).
+  input      String?
+  answer     String?
+  tier       String?
+  points     Int?
+  /// The answer's rarity position (0–1), for the chart and the day's tie-break.
+  position   Float?
+  question   BlackSwanQuestion @relation(fields: [questionId], references: [id])
+
+  @@unique([userId, puzzleDate, slot])
+  @@index([questionId, puzzleDate, answer])
+  @@schema("games")
+}

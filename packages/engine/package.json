@@ -47,7 +47,12 @@
     "doodle:ideas": "tsx scripts/doodle/ideas.ts",
     "doodle:geo": "tsx scripts/doodle/import-geo.ts",
     "doodle:trend": "tsx scripts/doodle/trend.ts",
-    "doodle:rerender": "tsx scripts/doodle/rerender-trends.ts"
+    "doodle:rerender": "tsx scripts/doodle/rerender-trends.ts",
+    "outlier:bank": "tsx scripts/outlier/bank.ts",
+    "outlier:build": "tsx scripts/outlier/build.ts",
+    "outlier:review": "tsx scripts/outlier/review.ts",
+    "outlier:schedule": "tsx scripts/outlier/schedule.ts",
+    "outlier:convert": "tsx scripts/outlier/convert.ts"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0",
@@ -60,6 +65,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "prisma": "6.19.2",
     "react": "19.2.3",
+    "exceljs": "^4.4.0",
     "tsx": "^4.19.2",
     "vite": "^6.0.7",
     "vite-plugin-dts": "^4.3.0",
