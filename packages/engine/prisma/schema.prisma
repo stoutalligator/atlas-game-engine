@@ -396,3 +396,34 @@ model BlackSwanGuess {
   @@index([questionId, puzzleDate, answer])
   @@schema("games")
 }
+
+/// Seafarer: one row per challenge a player has charted in a monthly pack.
+/// Progress is per player, not per date: at most one new challenge per local
+/// day (the second unique key), always the next one in the pack. The route is
+/// kept so the expedition chart can ink it on any device. Mirrors a
+/// DailyGamePlay row (gameId "seafarer") for site-wide game stats.
+model SeafarerVoyage {
+  id          String   @id @default(cuid())
+  /// The study site's User.id. The foreign key (cascade on delete) is added by SQL in the migration, not modeled here.
+  userId      String
+  /// Engine pack id, e.g. "shattered-isles".
+  packId      String
+  /// Challenge number within the pack (1-based).
+  number      Int
+  /// The player's local date (YYYY-MM-DD) when they charted it.
+  localDate   String
+  stars       Int
+  /// Days at sea, a day in port per restart included.
+  days        Int
+  cargo       Int      @default(0)
+  restarts    Int      @default(0)
+  /// The final voyage's taps (the proof the server replayed).
+  taps        Json
+  durationSec Int
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, packId, number])
+  @@index([userId, packId, localDate])
+  @@index([packId])
+  @@schema("games")
+}

@@ -107,3 +107,8 @@ export {
   isDoodleRejectReason,
 } from "./games/doodle/content/constants.js";
 export type { DoodleRejectReason } from "./games/doodle/content/constants.js";
+export {
+  SEAFARER_SEASONS,
+  liveChallenge,
+  seasonPack,
+} from "./games/seafarer/content/schedule.js";
