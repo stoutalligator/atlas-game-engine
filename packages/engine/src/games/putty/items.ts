@@ -8,11 +8,13 @@
 import { hashString, mulberry32 } from "../../core/rng.js";
 import {
   CUP_RADIUS,
+  type Deck,
   type GolfHole,
   HOLE_RADIUS,
   type Lie,
   type Vec2,
   deckAt,
+  deckHalf,
   groundAt,
   groundZ,
   lieAt,
@@ -412,6 +414,41 @@ export interface SimOptions {
   dt?: number;
 }
 
+/** Seconds rolling after which a ball is coaxed to settle. */
+const SETTLE_AFTER = 8;
+/**
+ * A floating island's underside, as drawn: share of its outline left at each
+ * depth below the top (depths scale with its size), tapering to a point.
+ */
+const ISLE_TAPER: [number, number][] = [
+  [1, 0],
+  [0.97, 2],
+  [0.78, 8],
+  [0.5, 16],
+  [0.18, 25],
+  [0, 30],
+];
+
+/** Whether a point `depth` metres under an island's top is inside its rock. */
+function inIsleRock(d: Deck, x: number, y: number, depth: number): boolean {
+  const k = 0.5 + d.hw / 60;
+  const c = Math.cos(d.rot);
+  const sn = Math.sin(d.rot);
+  const u = (x - d.x) * c + (y - d.y) * sn;
+  const v = -(x - d.x) * sn + (y - d.y) * c;
+  // How far out it is, 0 at the middle and 1 at the edge.
+  const out = Math.max(Math.abs(u) / d.hl, Math.abs(v) / Math.max(0.4, deckHalf(d, u)));
+  for (let i = 1; i < ISLE_TAPER.length; i++) {
+    const [w0, z0] = ISLE_TAPER[i - 1];
+    const [w1, z1] = ISLE_TAPER[i];
+    if (depth <= z1 * k) {
+      const f = (depth - z0 * k) / ((z1 - z0) * k);
+      return out <= w0 + (w1 - w0) * Math.max(0, Math.min(1, f));
+    }
+  }
+  return false;
+}
+
 /** Play one shot from a spot. */
 export function simulate(
   h: GolfHole,
@@ -591,9 +628,11 @@ export function simulate(
         knocked = true;
         g = 9.81 * G;
       }
-      push();
       const gz = groundZ(h, p.x, p.y);
-      if (p.z <= gz) {
+      // Under a floating island, below its rocky underside, is open air.
+      const deck = h.decks && p.z <= gz ? deckAt(h, p.x, p.y) : null;
+      const underIsle = !!deck && deck.shape === "isle" && !inIsleRock(deck, p.x, p.y, gz - p.z);
+      if (p.z <= gz && !underIsle) {
         if (h.decks && gz - was.z > 0.4) {
           // The side of an island or a building: it bounces off and drops.
           p.x = was.x;
@@ -611,6 +650,8 @@ export function simulate(
         p.z = gz;
         break;
       }
+      // (Recorded only once it's clear of the ground, so it's never drawn inside a wall.)
+      push();
       if (p.z < gone || airTime > 20) break;
     }
     const landLie = lieAt(h, p.x, p.y);
@@ -702,7 +743,11 @@ export function simulate(
     const lie = lieAt(h, p.x, p.y);
     const sp = Math.hypot(v.x, v.y);
     const slope = Math.hypot(gx, gy) * ROLL_G * G;
-    const dec = decelOn(h, lie);
+    // A ball still rocking to and fro in a hollow (or running on and on over
+    // ice) after a long while is slowed more and more, so it settles before
+    // the time runs out instead of stopping dead mid-roll.
+    const late = Math.max(0, steps * rollDt - SETTLE_AFTER);
+    const dec = decelOn(h, lie) + late * late * 0.12;
     if (sp < 0.04 && slope < dec) break;
     crawl = sp < 0.35 ? crawl + rollDt : 0;
     if (crawl > 1.5) break;

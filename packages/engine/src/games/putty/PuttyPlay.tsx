@@ -241,9 +241,9 @@ function glide(u: number): number {
 }
 /** How fast each item turns in the air (radians a second) and rolling (radians a metre). */
 const AIR_SPIN: Record<ItemId, number> = {
-  driver: 0,
+  driver: 9,
   softball: 5,
-  frisbee: 0,
+  frisbee: 22,
   football: 16,
   soccer: 3,
   bow: 0,
@@ -252,16 +252,18 @@ const AIR_SPIN: Record<ItemId, number> = {
   croquet: 0,
 };
 const ROLL_SPIN: Record<ItemId, number> = {
-  driver: 0,
+  driver: 14,
   softball: 8,
   frisbee: 0,
   football: 1.2,
-  soccer: 1.6,
+  soccer: 6,
   bow: 0,
   javelin: 0,
   cornhole: 0,
-  croquet: 0,
+  croquet: 10,
 };
+/** Balls whose markings turn in 3D: forward over the turf, backspin in the air. */
+const ROLLS_3D: ReadonlySet<ItemId> = new Set(["softball", "soccer", "croquet", "driver"]);
 /** Presses above this fraction of the view's height turn the aim instead of playing. */
 const PAN_ZONE = 0.34;
 const PLAY_RATE = 1.35;
@@ -338,7 +340,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
       rate: number;
       /** Turn so far, and where it was last frame (it turns as it moves, not after). */
       spin: number;
-      /** A ball's 3D turn, for markings that roll the way it moves (the softball). */
+      /** A ball's 3D turn, for markings that roll the way it moves. */
       orient: Mat3;
       last: { el: number; x: number; y: number } | null;
     },
@@ -977,10 +979,10 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
           const moved = Math.hypot(f.x - sh.last.x, f.y - sh.last.y);
           const dEl = Math.max(0, Math.min(el, res.duration) - sh.last.el);
           sh.spin += air ? dEl * AIR_SPIN[sh.item] : moved * ROLL_SPIN[sh.item];
-          if (sh.item === "softball")
+          if (ROLLS_3D.has(sh.item))
             sh.orient = air
-              ? spinInAir(sh.orient, f.x - sh.last.x, f.y - sh.last.y, dEl * AIR_SPIN.softball)
-              : rollOn(sh.orient, hole, sh.last.x, sh.last.y, f.x, f.y, ROLL_SPIN.softball);
+              ? spinInAir(sh.orient, f.x - sh.last.x, f.y - sh.last.y, dEl * AIR_SPIN[sh.item])
+              : rollOn(sh.orient, hole, sh.last.x, sh.last.y, f.x, f.y, ROLL_SPIN[sh.item]);
           if (!air) sh.rolled += dEl;
         }
         sh.last = { el: Math.min(el, res.duration), x: f.x, y: f.y };

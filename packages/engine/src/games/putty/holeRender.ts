@@ -868,6 +868,15 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
       if (o.tracer && o.tracer.length > 1) drawTracer(ctx, P, o.tracer);
       // Heading relative to the view: 0 going straight away from us.
       const rel = o.h - P.cam.yaw;
+      // A ball's markings: body → camera space (right, up, forward), the
+      // world turn then the view's, so they roll the way the ball moves.
+      const m = o.orient;
+      const view = m
+        ? (q: V3) => {
+            const w = apply(m, q);
+            return P.toCam([P.cam.x + w[0], P.cam.y + w[1], P.cam.z + w[2]]);
+          }
+        : undefined;
       ctx.save();
       switch (o.item) {
         case "bow": {
@@ -924,7 +933,7 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
           break;
         }
         case "frisbee": {
-          drawDisc(ctx, c[0], c[1], r * 1.1, Math.sin(rel) * 0.5 * air, 0.26 + 0.08 * air);
+          drawDisc(ctx, c[0], c[1], r * 1.1, Math.sin(rel) * 0.5 * air, 0.26 + 0.08 * air, o.spin);
           break;
         }
         case "football": {
@@ -947,25 +956,16 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
           break;
         }
         case "soccer":
-          drawSoccerBall(ctx, c[0], c[1], r, o.spin);
+          drawSoccerBall(ctx, c[0], c[1], r, o.spin, view);
           break;
-        case "softball": {
-          const m = o.orient;
-          // Body → camera space (right, up, forward): the world turn, then the view's.
-          const view = m
-            ? (q: V3) => {
-                const w = apply(m, q);
-                return P.toCam([P.cam.x + w[0], P.cam.y + w[1], P.cam.z + w[2]]);
-              }
-            : undefined;
+        case "softball":
           drawSoftball(ctx, c[0], c[1], r, o.spin, view);
           break;
-        }
         case "croquet":
-          drawCroquetBall(ctx, c[0], c[1], r, BALL_COLORS.croquet);
+          drawCroquetBall(ctx, c[0], c[1], r, BALL_COLORS.croquet, view);
           break;
         default:
-          drawGolfBall(ctx, c[0], c[1], r);
+          drawGolfBall(ctx, c[0], c[1], r, view);
       }
       ctx.restore();
     },

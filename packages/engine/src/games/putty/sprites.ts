@@ -54,7 +54,15 @@ function pentagon(ctx: Ctx, x: number, y: number, s: number, rot: number) {
  * A classic panelled soccer ball: a black pentagon facing us, five more round
  * the rim foreshortened over the edge, seams between, all turning with `spin`.
  */
-export function drawSoccerBall(ctx: Ctx, x: number, y: number, r: number, spin = 0) {
+export function drawSoccerBall(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  spin = 0,
+  /** With a turn in 3D, the panels roll the way the ball moves. */
+  view?: View3,
+) {
   ctx.save();
   sphere(ctx, x, y, r, "#ffffff", "#aeb6c2");
   if (r < 3.5) {
@@ -64,6 +72,14 @@ export function drawSoccerBall(ctx: Ctx, x: number, y: number, r: number, spin =
   ctx.beginPath();
   ctx.arc(x, y, r, 0, TAU);
   ctx.clip();
+  if (view) panels3d(ctx, x, y, r, view);
+  else flatPanels(ctx, x, y, r, spin);
+  ctx.restore();
+  soccerShade(ctx, x, y, r);
+}
+
+/** The panels as drawn face-on (in the bag, or with no 3D turn). */
+function flatPanels(ctx: Ctx, x: number, y: number, r: number, spin: number) {
   // The pattern drifts across the face as it rolls.
   const drift = Math.sin(spin) * r * 0.22;
   const cx = x + drift;
@@ -102,7 +118,10 @@ export function drawSoccerBall(ctx: Ctx, x: number, y: number, r: number, spin =
       ctx.stroke();
     }
   }
-  ctx.restore();
+}
+
+/** Shade over the soccer ball's pattern so it reads as round, and its glint. */
+function soccerShade(ctx: Ctx, x: number, y: number, r: number) {
   ctx.save();
   // Shade over the pattern so it reads as round.
   const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.2, x, y, r);
@@ -318,11 +337,138 @@ function seams3d(
   ctx.stroke();
 }
 
+/** Body → camera space (right, up, forward) for a ball turned in 3D. */
+export type View3 = (q: [number, number, number]) => [number, number, number];
+type P3 = [number, number, number];
+
+const norm3 = (v: P3): P3 => {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+const cross3 = (a: P3, b: P3): P3 => [
+  a[1] * b[2] - a[2] * b[1],
+  a[2] * b[0] - a[0] * b[2],
+  a[0] * b[1] - a[1] * b[0],
+];
+
+/** The twelve pentagons of a soccer ball: centres, and the five corners of each on the sphere. */
+const PENTAGONS: { c: P3; corners: P3[]; seams: [P3, P3][] }[] = (() => {
+  const g = (1 + Math.sqrt(5)) / 2;
+  const raw: P3[] = [];
+  for (const a of [-1, 1])
+    for (const b of [-g, g]) {
+      raw.push([0, a, b], [a, b, 0], [b, 0, a]);
+    }
+  const cs = raw.map(norm3);
+  // Angular radius of a panel, and how far its seams run out to the hexagons.
+  const R = 0.36;
+  const SEAM = 0.62;
+  return cs.map((c) => {
+    // A neighbour fixes each panel's turn, so the pattern is a whole ball.
+    let best = cs[0] === c ? cs[1] : cs[0];
+    let bd = -2;
+    for (const o of cs) {
+      if (o === c) continue;
+      const d = o[0] * c[0] + o[1] * c[1] + o[2] * c[2];
+      if (d > bd && d < 0.999) {
+        bd = d;
+        best = o;
+      }
+    }
+    const u1 = norm3(cross3(c, best));
+    const u2 = cross3(c, u1);
+    const at = (phi: number, th: number): P3 =>
+      norm3([
+        c[0] * Math.cos(th) + (u1[0] * Math.cos(phi) + u2[0] * Math.sin(phi)) * Math.sin(th),
+        c[1] * Math.cos(th) + (u1[1] * Math.cos(phi) + u2[1] * Math.sin(phi)) * Math.sin(th),
+        c[2] * Math.cos(th) + (u1[2] * Math.cos(phi) + u2[2] * Math.sin(phi)) * Math.sin(th),
+      ]);
+    const corners: P3[] = [];
+    const seams: [P3, P3][] = [];
+    for (let k = 0; k < 5; k++) {
+      const phi = (k / 5) * TAU;
+      corners.push(at(phi, R));
+      seams.push([at(phi, R), at(phi, SEAM)]);
+    }
+    return { c, corners, seams };
+  });
+})();
+
+/** Points spread evenly over a sphere (a Fibonacci lattice), for dimples. */
+const DIMPLES: P3[] = Array.from({ length: 70 }, (_, k) => {
+  const y = 1 - (2 * (k + 0.5)) / 70;
+  const rr = Math.sqrt(1 - y * y);
+  const a = k * 2.39996;
+  return [Math.cos(a) * rr, y, Math.sin(a) * rr];
+});
+
+/** The soccer ball's panels and seams in 3D, turned by `view`, on its near side. */
+function panels3d(ctx: Ctx, x: number, y: number, r: number, view: View3) {
+  const sx = (c: P3) => x + c[0] * r;
+  const sy = (c: P3) => y - c[1] * r;
+  ctx.fillStyle = "#1f2430";
+  ctx.beginPath();
+  for (const p of PENTAGONS) {
+    if (view(p.c)[2] > 0.35) continue;
+    p.corners.forEach((q, k) => {
+      const c = view(q);
+      if (k) ctx.lineTo(sx(c), sy(c));
+      else ctx.moveTo(sx(c), sy(c));
+    });
+    ctx.closePath();
+  }
+  ctx.fill();
+  if (r < 6) return;
+  ctx.strokeStyle = "rgba(60,66,80,0.5)";
+  ctx.lineWidth = Math.max(0.6, r * 0.035);
+  ctx.beginPath();
+  for (const p of PENTAGONS)
+    for (const [a, b] of p.seams) {
+      const ca = view(a);
+      const cb = view(b);
+      if (ca[2] > 0 || cb[2] > 0) continue;
+      ctx.moveTo(sx(ca), sy(ca));
+      ctx.lineTo(sx(cb), sy(cb));
+    }
+  ctx.stroke();
+}
+
+/** A band right round the ball (its equator in the body), drawn on the near side. */
+function band3d(ctx: Ctx, x: number, y: number, r: number, view: View3, color: string, w: number) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = w;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  let pen = false;
+  for (let k = 0; k <= 64; k++) {
+    const a = (k / 64) * TAU;
+    const c = view([Math.cos(a), 0, Math.sin(a)]);
+    if (c[2] < 0.05) {
+      if (pen) ctx.lineTo(x + c[0] * r, y - c[1] * r);
+      else ctx.moveTo(x + c[0] * r, y - c[1] * r);
+      pen = true;
+    } else pen = false;
+  }
+  ctx.stroke();
+}
+
 /** A golf ball: white, softly dimpled. */
-export function drawGolfBall(ctx: Ctx, x: number, y: number, r: number) {
+export function drawGolfBall(ctx: Ctx, x: number, y: number, r: number, view?: View3) {
   ctx.save();
   sphere(ctx, x, y, r, "#ffffff", "#b9c0cb");
-  if (r >= 7) {
+  if (view && r >= 5) {
+    // Dimples fixed to the ball, so they roll with it.
+    ctx.fillStyle = "rgba(120,130,145,0.28)";
+    ctx.beginPath();
+    for (const q of DIMPLES) {
+      const c = view(q);
+      if (c[2] > -0.1) continue;
+      const dr = r * 0.075 * Math.sqrt(-c[2]);
+      ctx.moveTo(x + c[0] * r + dr, y - c[1] * r);
+      ctx.arc(x + c[0] * r, y - c[1] * r, dr, 0, TAU);
+    }
+    ctx.fill();
+  } else if (r >= 7) {
     ctx.fillStyle = "rgba(120,130,145,0.22)";
     for (let k = 0; k < 14; k++) {
       const a = k * 2.4;
@@ -337,9 +483,25 @@ export function drawGolfBall(ctx: Ctx, x: number, y: number, r: number) {
 }
 
 /** A croquet ball: a glossy solid colour. */
-export function drawCroquetBall(ctx: Ctx, x: number, y: number, r: number, color = "#1d4ed8") {
+export function drawCroquetBall(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  color = "#1d4ed8",
+  /** With a turn in 3D, a white band round it shows the ball rolling. */
+  view?: View3,
+) {
   ctx.save();
   sphere(ctx, x, y, r, mix(color, "#ffffff", 0.4), mix(color, "#000000", 0.5));
+  if (view && r >= 4) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, TAU);
+    ctx.clip();
+    band3d(ctx, x, y, r, view, "rgba(255,255,255,0.85)", Math.max(1, r * 0.22));
+    ctx.restore();
+  }
   glint(ctx, x, y, r, 0.75);
   ctx.restore();
 }
@@ -348,7 +510,16 @@ export function drawCroquetBall(ctx: Ctx, x: number, y: number, r: number, color
  * A flying disc seen from behind and a little above: top face, rim and an
  * inner ring. `tilt` banks it; `flat` squashes it (1 face-on, small edge-on).
  */
-export function drawDisc(ctx: Ctx, x: number, y: number, r: number, tilt = 0, flat = 0.38) {
+export function drawDisc(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  tilt = 0,
+  flat = 0.38,
+  /** How far it has turned: the print on top goes round with it. */
+  spin = 0,
+) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(tilt);
@@ -375,6 +546,21 @@ export function drawDisc(ctx: Ctx, x: number, y: number, r: number, tilt = 0, fl
     ctx.beginPath();
     ctx.ellipse(0, 0, r * 0.96, r * flat * 0.92, 0, 0, TAU);
     ctx.stroke();
+    // A printed swoosh on top, going round as it spins.
+    ctx.save();
+    ctx.scale(1, flat);
+    ctx.rotate(spin);
+    ctx.strokeStyle = "rgba(255,255,255,0.8)";
+    ctx.lineWidth = Math.max(1, r * 0.1);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.36, -0.4, 1.6);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(154,52,18,0.75)";
+    ctx.beginPath();
+    ctx.arc(r * 0.36 * Math.cos(-2.2), r * 0.36 * Math.sin(-2.2), r * 0.1, 0, TAU);
+    ctx.fill();
+    ctx.restore();
   }
   ctx.restore();
 }
