@@ -110,9 +110,11 @@ export const tossHeight = (s: number) => {
  * (above is negative). Early pulls it left, late pushes it right; under the
  * ball pops it up, over it tops it into a grounder. Null: missed it.
  */
-export function softballSwing(early: number, contact: number): Played | null {
-  if (Math.abs(contact) > 1.7 || Math.abs(early) > TOSS.window * 2) return null;
-  const d = clamp(early / TOSS.window, -1.5, 1.5);
+export function softballSwing(early: number, contact: number, tight = 1): Played | null {
+  // `tight` < 1 for a smaller ball: less time to get it right.
+  const window = TOSS.window * tight;
+  if (Math.abs(contact) > 1.7 || Math.abs(early) > window * 2) return null;
+  const d = clamp(early / window, -1.5, 1.5);
   return played({
     aimOff: -d * 0.16,
     curve: d * 0.4,

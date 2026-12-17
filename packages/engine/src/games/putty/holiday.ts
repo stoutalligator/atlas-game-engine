@@ -141,15 +141,15 @@ export function drawHolidayOverlay(
   P: Projector,
   hol: Holiday,
   now: number,
-  /** The day already has its own snow: no need for more. */
-  snowing = false,
+  /** The day already has its own rain or snow: no holiday snow on top of it. */
+  falling = false,
 ): void {
   const { w, h } = P.view;
   const horizon = P.view.cy - P.view.focal * Math.tan(P.cam.pitch);
   ctx.save();
   switch (hol.id) {
     case "christmas": {
-      if (snowing) break;
+      if (falling) break;
       ctx.fillStyle = "rgba(255,255,255,0.85)";
       for (let i = 0; i < 90; i++) {
         const l = 0.4 + rnd(i) * 0.6;
