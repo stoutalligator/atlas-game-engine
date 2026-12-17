@@ -28,7 +28,7 @@ pipeline and an admin, but is smaller than Outlier.
 - [x] **0.6 (E, S)** Write up the result in decoupling.md. **Go/no-go.** If the foreign keys
   or multi-schema prove awkward, fall back to two schema files in `public` and note why.
 
-Done when (verified against an in-memory database, see decoupling.md section 13; a real develop run is still to do): Putty plays on the Atlas develop site with its content read through the engine,
+Done when (verified on develop 2026-12-17, see decoupling.md section 13; the deployed develop study site needs Atlas's matching change): Putty plays on the Atlas develop site with its content read through the engine,
 and neither repo's Prisma wants to drop or alter the other's tables.
 
 ## Stage 1: Packs (needs 0.6)
@@ -59,6 +59,10 @@ Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle
 - [ ] **2.6 (E, M)** Plays, saves and settings tables: move `DailyGamePlay`, `DailyGameSave`,
   `DailyGameSetting` into the `games` schema, and `GamesPass` and `GamesPassPurchase` too.
   Keep every row of the pass and purchase tables.
+- [ ] **2.8 (E, L)** Promotion for the `games` schema, in the engine repo: develop, staging,
+  main. A script (modelled on Atlas's `content-promote.ts`, but schema-aware) compares the
+  content tables between environments and copies reviewed rows forward. Plus the engine
+  repo's own branch flow and environment URLs. Atlas's script stops covering moved tables.
 - [ ] **2.7 (E, M)** Server exports for recording a play, finishing it (calls
   `verifyGameResult`), and the leaderboard queries. Start and finish are idempotent, so a
   second site opening the same day reuses the row and never overwrites a better result.

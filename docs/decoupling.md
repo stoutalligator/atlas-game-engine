@@ -341,8 +341,29 @@ against Neon.
     workflow, the admin pages and the in-game bug-report action. These keep working but are
     still Atlas code, and go away in Stage 4.5.
 
-**Not run:** a full `next build` of Atlas (static generation needs a real database), and
-anything against Neon. Running the two migrations on develop is yours to do.
+**Real run on the develop database (2026-12-17)**
+- Preflight confirmed the host was develop (`ep-fragrant-sunset`), not staging or production.
+  A JSON backup of the three tables was taken first (56 holes, 2 scheduled days, 1 report).
+- `prisma migrate deploy` with the direct (non-pooler) URL and `?schema=games` applied
+  `20261217000000_games_schema_putty`. All rows and both foreign keys came across. The engine's
+  history lives in `games._prisma_migrations`; Atlas's 112 migrations in
+  `public._prisma_migrations` were untouched, which confirms finding 1.
+- The engine client read the moved tables through Neon's **pooler** URL, which is how the apps
+  connect at runtime. Migrations need the direct host; runtime does not.
+- **Side effect:** until Atlas's matching change reaches develop, the deployed develop study site
+  looks for `public."Putty*"` and does not find it. The Putty game falls back to variant 0, the
+  Putty admin pages error, and the daily Putty pipeline workflow fails. Atlas's guarded
+  migration will then do nothing, because the tables are already moved.
+- **Rollback**, if ever needed, is three statements and loses nothing:
+  `ALTER TABLE games."PuttyHole" SET SCHEMA public;` and the same for `"PuttySchedule"` and
+  `"PuttyHoleReport"`.
+
+**Promotion (decided):** content in the `games` schema is promoted by the **engine repo**, not by
+Atlas. The engine repo adopts the same develop, staging, main flow: content is made in develop,
+and a promotion script compares and copies the `games` tables between environments. Atlas's
+`content-promote.ts` stops covering the moved tables (finding 10). This is a Stage 2 task.
+
+**Not run:** a full `next build` of Atlas (static generation needs a real database).
 
 ## 12. Next steps
 
