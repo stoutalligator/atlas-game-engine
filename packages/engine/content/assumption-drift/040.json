@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-040",
+  "packId": "ad-040-assumption-drift-medium",
+  "title": "Assumption Drift — Pure Premium: Frequency Down, Severity Up",
+  "meta": {
+    "difficulty": "medium",
+    "tags": [
+      "frequency",
+      "severity",
+      "pure premium",
+      "aggregate loss",
+      "P&C"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A homeowners book has an expected claim frequency of 0.050 per policy and an expected severity of $12,000, for a pure premium of $600 per policy.",
+        "drift": "A mitigation program cuts claim frequency by 10%, but the claims that remain are larger: severity rises by 10%.",
+        "prompt": "What is the impact on the pure premium?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "Pure premium = frequency × severity. New frequency 0.045 × new severity $13,200 = $594, a 1% decrease: 0.9 × 1.1 = 0.99. Equal percentage moves in opposite directions don't cancel. The tempting answer is \"no change\", but multiplicative effects compound."
+        }
+      }
+    ]
+  }
+}

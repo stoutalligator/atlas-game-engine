@@ -1,0 +1,111 @@
+[
+  {
+    "id": "body-parts",
+    "category": "Parts of the body",
+    "group": "body",
+    "breadth": 0.15,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Arm",
+        "fit": "Reaches from shoulder to hand.",
+        "familiarity": 5
+      },
+      {
+        "display": "Leg",
+        "fit": "Used for walking.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hand",
+        "fit": "Has five fingers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Foot",
+        "fit": "What you stand on.",
+        "familiarity": 5
+      },
+      {
+        "display": "Head",
+        "fit": "Sits on top of the neck.",
+        "familiarity": 5
+      },
+      {
+        "display": "Elbow",
+        "fit": "The joint in the middle of the arm.",
+        "familiarity": 5
+      },
+      {
+        "display": "Knee",
+        "fit": "The joint in the middle of the leg.",
+        "familiarity": 5
+      },
+      {
+        "display": "Shoulder",
+        "fit": "Where the arm meets the body.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ankle",
+        "fit": "Joins the foot to the leg.",
+        "familiarity": 5
+      },
+      {
+        "display": "Wrist",
+        "fit": "Joins the hand to the arm.",
+        "familiarity": 5
+      },
+      {
+        "display": "Finger",
+        "fit": "One of five on each hand.",
+        "familiarity": 5
+      },
+      {
+        "display": "Thumb",
+        "fit": "The short, thick finger.",
+        "familiarity": 5
+      },
+      {
+        "display": "Nose",
+        "fit": "What you smell with.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ear",
+        "fit": "What you hear with.",
+        "familiarity": 5
+      },
+      {
+        "display": "Chin",
+        "fit": "The bottom of the face.",
+        "familiarity": 5
+      },
+      {
+        "display": "Neck",
+        "fit": "Holds up the head.",
+        "familiarity": 5
+      },
+      {
+        "display": "Eyebrow",
+        "fit": "Hair above the eye.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Toe",
+      "Hip",
+      "Heel",
+      "Palm",
+      "Cheek",
+      "Forehead",
+      "Lip",
+      "Back",
+      "Chest",
+      "Waist",
+      "Eye",
+      "Mouth",
+      "Hair"
+    ]
+  }
+]

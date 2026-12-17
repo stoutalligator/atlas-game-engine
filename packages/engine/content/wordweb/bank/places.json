@@ -1,0 +1,213 @@
+[
+  {
+    "id": "buildings",
+    "category": "Kinds of buildings",
+    "group": "places",
+    "breadth": 0.5,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "House",
+        "fit": "A home for a family.",
+        "familiarity": 5
+      },
+      {
+        "display": "School",
+        "fit": "Where students learn.",
+        "familiarity": 5
+      },
+      {
+        "display": "Library",
+        "fit": "Holds books to borrow.",
+        "familiarity": 5
+      },
+      {
+        "display": "Museum",
+        "fit": "Displays art and history.",
+        "familiarity": 5
+      },
+      {
+        "display": "Castle",
+        "fit": "A fortified home for royalty.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tower",
+        "fit": "A tall, narrow building.",
+        "familiarity": 4
+      },
+      {
+        "display": "Barn",
+        "fit": "A farm building for animals and hay.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hotel",
+        "fit": "Where travelers stay overnight.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bank",
+        "fit": "Where money is kept.",
+        "familiarity": 5
+      },
+      {
+        "display": "Store",
+        "fit": "Where goods are sold.",
+        "familiarity": 5
+      },
+      {
+        "display": "Factory",
+        "fit": "Where things are made.",
+        "familiarity": 5
+      },
+      {
+        "display": "Theater",
+        "fit": "Where plays and movies are shown.",
+        "familiarity": 5
+      },
+      {
+        "display": "Stadium",
+        "fit": "Where big games are played.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bakery",
+        "fit": "Where bread is baked and sold.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cabin",
+        "fit": "A small wooden house.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lighthouse",
+        "fit": "A tower with a light that guides ships.",
+        "familiarity": 5
+      },
+      {
+        "display": "Skyscraper",
+        "fit": "A very tall city building.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Office",
+      "Igloo",
+      "Mall",
+      "Garage",
+      "Warehouse",
+      "Apartment",
+      "Cottage",
+      "Mansion",
+      "Palace",
+      "Hut",
+      "Shed",
+      "Arena",
+      "Post office"
+    ]
+  },
+  {
+    "id": "city-things",
+    "category": "Things in a city",
+    "group": "places",
+    "breadth": 0.65,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Street",
+        "fit": "Roads lined with buildings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Taxi",
+        "fit": "A car for hire.",
+        "familiarity": 5
+      },
+      {
+        "display": "Subway",
+        "fit": "An underground train.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bus",
+        "fit": "Public transit on the street.",
+        "familiarity": 5
+      },
+      {
+        "display": "Park",
+        "fit": "Green space in the city.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bridge",
+        "fit": "Crosses a river in the city.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sidewalk",
+        "fit": "Where people walk.",
+        "familiarity": 5
+      },
+      {
+        "display": "Traffic",
+        "fit": "Cars crowding the streets.",
+        "familiarity": 5
+      },
+      {
+        "display": "Plaza",
+        "fit": "An open public square.",
+        "familiarity": 4
+      },
+      {
+        "display": "Alley",
+        "fit": "A narrow lane between buildings.",
+        "familiarity": 4
+      },
+      {
+        "display": "Crosswalk",
+        "fit": "Where people cross the street.",
+        "familiarity": 5
+      },
+      {
+        "display": "Skyline",
+        "fit": "The outline of tall buildings.",
+        "familiarity": 4
+      },
+      {
+        "display": "Billboard",
+        "fit": "A big roadside advertisement.",
+        "familiarity": 4
+      },
+      {
+        "display": "Fountain",
+        "fit": "Water feature in a square.",
+        "familiarity": 4
+      },
+      {
+        "display": "Statue",
+        "fit": "A sculpture in a public place.",
+        "familiarity": 4
+      },
+      {
+        "display": "Hydrant",
+        "fit": "Firefighters connect hoses to it.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Tower",
+      "Mall",
+      "Hotel",
+      "Museum",
+      "Pigeon",
+      "Siren",
+      "Parking",
+      "Apartment",
+      "Cafe",
+      "Library",
+      "Train"
+    ]
+  }
+]

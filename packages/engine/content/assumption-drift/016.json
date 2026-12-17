@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-016",
+  "packId": "gh101-016-assumption-drift-medium",
+  "title": "Assumption Drift — Medical Trend Split: Utilization Up, Severity Down",
+  "meta": {
+    "difficulty": "medium",
+    "tags": ["medical trend", "utilization", "severity", "frequency", "PMPM", "trend components"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A health plan's medical trend is modeled as the product of a utilization (frequency) component and a severity (average cost per service) component: Total Trend = (1 + Utilization Trend) × (1 + Severity Trend) − 1. Currently utilization trend is +2% and severity trend is +5%, yielding a combined trend of approximately 7.1%. PMPM claims are $480.",
+        "drift": "New data shows a shift: utilization trend rises to +5% (more office visits and outpatient services) while severity trend falls to +2% (network discounts compress unit costs). The combined trend is still approximately 7.1%.",
+        "prompt": "What is the impact on projected PMPM claims cost if the combined trend is unchanged?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "same",
+        "solution": {
+          "text": "Because total trend is the product of the two components, swapping the utilization and severity percentages while keeping their product constant leaves the combined trend factor unchanged at approximately 1.071. Since projected PMPM is current PMPM multiplied by the trend factor, the projected claims cost is unchanged. However, the mix shift matters for benefit design: higher utilization with lower severity suggests more frequent but less costly encounters, which has different implications for deductible leverage and stop-loss attachment."
+        }
+      }
+    ]
+  }
+}

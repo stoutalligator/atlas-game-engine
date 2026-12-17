@@ -1,0 +1,197 @@
+[
+  {
+    "id": "night-sky",
+    "category": "Things in the night sky",
+    "group": "space",
+    "breadth": 0.6,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Moon",
+        "fit": "Earth's natural satellite.",
+        "familiarity": 5
+      },
+      {
+        "display": "Star",
+        "fit": "A distant sun that twinkles at night.",
+        "familiarity": 5
+      },
+      {
+        "display": "Comet",
+        "fit": "An icy body with a glowing tail.",
+        "familiarity": 4
+      },
+      {
+        "display": "Planet",
+        "fit": "A world that orbits the sun.",
+        "familiarity": 5
+      },
+      {
+        "display": "Meteor",
+        "fit": "A shooting star.",
+        "familiarity": 4
+      },
+      {
+        "display": "Galaxy",
+        "fit": "A vast system of stars.",
+        "familiarity": 4
+      },
+      {
+        "display": "Nebula",
+        "fit": "A glowing cloud of gas and dust.",
+        "familiarity": 3
+      },
+      {
+        "display": "Satellite",
+        "fit": "An object orbiting Earth.",
+        "familiarity": 4
+      },
+      {
+        "display": "Asteroid",
+        "fit": "A rocky body orbiting the sun.",
+        "familiarity": 4
+      },
+      {
+        "display": "Aurora",
+        "fit": "Colored lights near the poles.",
+        "familiarity": 3
+      },
+      {
+        "display": "Eclipse",
+        "fit": "When one body hides another.",
+        "familiarity": 4
+      },
+      {
+        "display": "Milky Way",
+        "fit": "The band of our own galaxy across the sky.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Cloud",
+        "fit": "Drifts across the moon at night.",
+        "familiarity": 4
+      },
+      {
+        "display": "Airplane",
+        "fit": "Its blinking lights cross the night sky.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Venus",
+      "Mars",
+      "Jupiter",
+      "Orion",
+      "Quasar",
+      "Pulsar",
+      "Crescent",
+      "Sun",
+      "Rocket",
+      "Firefly",
+      "Owl",
+      "Bat"
+    ]
+  },
+  {
+    "id": "space-words",
+    "category": "Space exploration",
+    "group": "space",
+    "breadth": 0.55,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Planet",
+        "fit": "A world orbiting a star.",
+        "familiarity": 5
+      },
+      {
+        "display": "Rocket",
+        "fit": "Launches people and cargo into space.",
+        "familiarity": 5
+      },
+      {
+        "display": "Astronaut",
+        "fit": "A person trained to travel in space.",
+        "familiarity": 5
+      },
+      {
+        "display": "Orbit",
+        "fit": "The path around a planet or star.",
+        "familiarity": 5
+      },
+      {
+        "display": "Gravity",
+        "fit": "The force that pulls things together.",
+        "familiarity": 5
+      },
+      {
+        "display": "Comet",
+        "fit": "An icy body with a glowing tail.",
+        "familiarity": 4
+      },
+      {
+        "display": "Galaxy",
+        "fit": "A huge system of stars.",
+        "familiarity": 5
+      },
+      {
+        "display": "Telescope",
+        "fit": "Lets us see distant stars.",
+        "familiarity": 5
+      },
+      {
+        "display": "Meteor",
+        "fit": "A shooting star.",
+        "familiarity": 4
+      },
+      {
+        "display": "Crater",
+        "fit": "A hollow left by an impact.",
+        "familiarity": 4
+      },
+      {
+        "display": "Launch",
+        "fit": "When a rocket lifts off.",
+        "familiarity": 5
+      },
+      {
+        "display": "Shuttle",
+        "fit": "A reusable spacecraft.",
+        "familiarity": 4
+      },
+      {
+        "display": "Capsule",
+        "fit": "The crew's small spacecraft.",
+        "familiarity": 4
+      },
+      {
+        "display": "Satellite",
+        "fit": "An object circling the Earth.",
+        "familiarity": 5
+      },
+      {
+        "display": "Spacesuit",
+        "fit": "Keeps astronauts alive outside the ship.",
+        "familiarity": 5
+      },
+      {
+        "display": "Rover",
+        "fit": "A robot vehicle that explores a planet.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Moon",
+      "Star",
+      "Asteroid",
+      "Probe",
+      "Cosmos",
+      "Nebula",
+      "Mission",
+      "Countdown",
+      "Lander",
+      "Alien"
+    ]
+  }
+]

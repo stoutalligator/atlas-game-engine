@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-045",
+  "packId": "ad-045-assumption-drift-medium",
+  "title": "Assumption Drift — Pension Salary Scale: Effect on the ABO",
+  "meta": {
+    "difficulty": "medium",
+    "tags": [
+      "pensions",
+      "salary scale",
+      "ABO",
+      "PBO",
+      "final average pay"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A final-average-pay pension plan reports both its accumulated benefit obligation (ABO), based on current salaries, and its projected benefit obligation (PBO), which projects salaries to retirement using a 3.5% salary scale.",
+        "drift": "The plan sponsor lowers the salary scale assumption to 2.5%. The discount rate and all demographic assumptions are unchanged.",
+        "prompt": "What is the impact on the ABO?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "same",
+        "solution": {
+          "text": "The ABO values benefits earned to date using current pay. It contains no future salary increases, so the salary scale doesn't enter it at all. The PBO would fall, because it projects pay to retirement, but the ABO is unchanged. The gap between PBO and ABO is exactly the value of projected salary growth."
+        }
+      }
+    ]
+  }
+}

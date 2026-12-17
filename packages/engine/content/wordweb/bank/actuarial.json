@@ -1,0 +1,392 @@
+[
+  {
+    "id": "actuarial-designations",
+    "category": "Actuarial designations and societies",
+    "group": "actuarial",
+    "breadth": 0.5,
+    "ambiguity": 0.5,
+    "actuarial": true,
+    "answers": [
+      {
+        "display": "FSA",
+        "fit": "Fellow of the Society of Actuaries.",
+        "familiarity": 4,
+        "kind": "abbreviation"
+      },
+      {
+        "display": "ASA",
+        "fit": "Associate of the Society of Actuaries.",
+        "familiarity": 4,
+        "kind": "abbreviation"
+      },
+      {
+        "display": "SOA",
+        "fit": "The Society of Actuaries.",
+        "familiarity": 5,
+        "kind": "abbreviation"
+      },
+      {
+        "display": "CAS",
+        "fit": "The Casualty Actuarial Society.",
+        "familiarity": 5,
+        "kind": "abbreviation"
+      },
+      {
+        "display": "FCAS",
+        "fit": "Fellow of the Casualty Actuarial Society.",
+        "familiarity": 4,
+        "kind": "abbreviation"
+      },
+      {
+        "display": "ACAS",
+        "fit": "Associate of the Casualty Actuarial Society.",
+        "familiarity": 4,
+        "kind": "abbreviation"
+      },
+      {
+        "display": "Fellow",
+        "fit": "The top actuarial credential level.",
+        "familiarity": 4
+      },
+      {
+        "display": "Associate",
+        "fit": "The first full actuarial credential level.",
+        "familiarity": 4
+      },
+      {
+        "display": "Exam",
+        "fit": "Each step toward an actuarial credential.",
+        "familiarity": 5
+      },
+      {
+        "display": "Syllabus",
+        "fit": "The reading list for an actuarial exam.",
+        "familiarity": 4
+      },
+      {
+        "display": "Credential",
+        "fit": "What an actuary earns by passing exams.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "MAAA",
+      "CERA",
+      "Actuary",
+      "Society",
+      "Academy",
+      "Module",
+      "Study",
+      "Pass"
+    ]
+  },
+  {
+    "id": "insurance-terms",
+    "category": "Insurance terms",
+    "group": "actuarial",
+    "breadth": 0.7,
+    "ambiguity": 0.6,
+    "actuarial": true,
+    "answers": [
+      {
+        "display": "Premium",
+        "fit": "The price paid for an insurance policy.",
+        "familiarity": 5
+      },
+      {
+        "display": "Claim",
+        "fit": "A request for payment under a policy.",
+        "familiarity": 5
+      },
+      {
+        "display": "Policy",
+        "fit": "The insurance contract.",
+        "familiarity": 5
+      },
+      {
+        "display": "Deductible",
+        "fit": "What the insured pays before coverage starts.",
+        "familiarity": 5
+      },
+      {
+        "display": "Copay",
+        "fit": "A fixed fee per service.",
+        "familiarity": 4
+      },
+      {
+        "display": "Reserve",
+        "fit": "Money set aside for future claims.",
+        "familiarity": 4
+      },
+      {
+        "display": "Rider",
+        "fit": "An add-on to a policy.",
+        "familiarity": 3
+      },
+      {
+        "display": "Annuity",
+        "fit": "A contract that pays a stream of income.",
+        "familiarity": 4
+      },
+      {
+        "display": "Benefit",
+        "fit": "What the policy pays out.",
+        "familiarity": 4
+      },
+      {
+        "display": "Coverage",
+        "fit": "What a policy protects against.",
+        "familiarity": 5
+      },
+      {
+        "display": "Exposure",
+        "fit": "The unit of risk being insured.",
+        "familiarity": 3
+      },
+      {
+        "display": "Hazard",
+        "fit": "A condition that makes a loss more likely.",
+        "familiarity": 3
+      },
+      {
+        "display": "Peril",
+        "fit": "A cause of loss, like fire or theft.",
+        "familiarity": 3
+      },
+      {
+        "display": "Insured",
+        "fit": "The person or business covered.",
+        "familiarity": 4
+      },
+      {
+        "display": "Broker",
+        "fit": "Places insurance on a client's behalf.",
+        "familiarity": 4
+      },
+      {
+        "display": "Agent",
+        "fit": "Sells insurance for a company.",
+        "familiarity": 4
+      },
+      {
+        "display": "Liability",
+        "fit": "Legal responsibility for harm to others.",
+        "familiarity": 4
+      },
+      {
+        "display": "Underwrite",
+        "fit": "To assess and accept a risk.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Loss",
+      "Rate",
+      "Payout",
+      "Insurer",
+      "Endorsement",
+      "Lapse",
+      "Surrender",
+      "Reinsurer",
+      "Limit",
+      "Beneficiary",
+      "Renewal",
+      "Quote"
+    ]
+  },
+  {
+    "id": "health-plan-terms",
+    "category": "Health plan terms",
+    "group": "actuarial",
+    "breadth": 0.7,
+    "ambiguity": 0.6,
+    "actuarial": true,
+    "answers": [
+      {
+        "display": "PMPM",
+        "fit": "Per member per month, the health plan cost unit.",
+        "familiarity": 4,
+        "kind": "abbreviation"
+      },
+      {
+        "display": "HMO",
+        "fit": "A plan that uses a closed provider network.",
+        "familiarity": 4,
+        "kind": "abbreviation"
+      },
+      {
+        "display": "PPO",
+        "fit": "A plan with a preferred provider network.",
+        "familiarity": 4,
+        "kind": "abbreviation"
+      },
+      {
+        "display": "PBM",
+        "fit": "Pharmacy benefit manager.",
+        "familiarity": 3,
+        "kind": "abbreviation"
+      },
+      {
+        "display": "Copay",
+        "fit": "A flat fee paid at each visit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Network",
+        "fit": "The providers a plan contracts with.",
+        "familiarity": 4
+      },
+      {
+        "display": "Formulary",
+        "fit": "The list of drugs a plan covers.",
+        "familiarity": 3
+      },
+      {
+        "display": "Provider",
+        "fit": "A doctor or hospital that bills the plan.",
+        "familiarity": 4
+      },
+      {
+        "display": "Member",
+        "fit": "A person enrolled in the plan.",
+        "familiarity": 4
+      },
+      {
+        "display": "Premium",
+        "fit": "What members or employers pay each month.",
+        "familiarity": 5
+      },
+      {
+        "display": "Referral",
+        "fit": "Permission to see a specialist.",
+        "familiarity": 4
+      },
+      {
+        "display": "Deductible",
+        "fit": "What the member pays before the plan pays.",
+        "familiarity": 5
+      },
+      {
+        "display": "Claims",
+        "fit": "Bills submitted to the plan for payment.",
+        "familiarity": 4
+      },
+      {
+        "display": "Enrollee",
+        "fit": "Someone signed up for coverage.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "EPO",
+      "Plan",
+      "Rebate",
+      "Tier",
+      "Benefit",
+      "Coverage",
+      "Utilization",
+      "Capitation",
+      "Accrual",
+      "Payer"
+    ]
+  },
+  {
+    "id": "actuarial-work",
+    "category": "Actuarial work",
+    "group": "actuarial",
+    "breadth": 0.75,
+    "ambiguity": 0.65,
+    "actuarial": true,
+    "answers": [
+      {
+        "display": "Model",
+        "fit": "A mathematical picture of future outcomes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Reserve",
+        "fit": "Money held for future claims.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pricing",
+        "fit": "Setting the rate for a product.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mortality",
+        "fit": "How likely people are to die at each age.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lapse",
+        "fit": "When a policyholder stops paying and coverage ends.",
+        "familiarity": 3
+      },
+      {
+        "display": "Exposure",
+        "fit": "The amount of risk being measured.",
+        "familiarity": 3
+      },
+      {
+        "display": "Assumption",
+        "fit": "An estimate the model relies on.",
+        "familiarity": 4
+      },
+      {
+        "display": "Trend",
+        "fit": "How costs change over time.",
+        "familiarity": 4
+      },
+      {
+        "display": "Valuation",
+        "fit": "Measuring what future obligations are worth today.",
+        "familiarity": 3
+      },
+      {
+        "display": "Projection",
+        "fit": "An estimate of future results.",
+        "familiarity": 3
+      },
+      {
+        "display": "Experience",
+        "fit": "Actual results compared with expected.",
+        "familiarity": 3
+      },
+      {
+        "display": "Margin",
+        "fit": "A cushion added for uncertainty.",
+        "familiarity": 3
+      },
+      {
+        "display": "Loss ratio",
+        "fit": "Claims divided by premiums.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Morbidity",
+        "fit": "How often people become sick or disabled.",
+        "familiarity": 3
+      },
+      {
+        "display": "Capital",
+        "fit": "Money held so the company stays solvent.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Rate",
+      "Risk",
+      "Data",
+      "Table",
+      "Factor",
+      "Scenario",
+      "Discount",
+      "Premium",
+      "Claims",
+      "Basis",
+      "Audit"
+    ]
+  }
+]

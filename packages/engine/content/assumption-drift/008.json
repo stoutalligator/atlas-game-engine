@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-008",
+  "packId": "gh101-008-assumption-drift-easy",
+  "title": "Assumption Drift — Employee Contribution Increase: Adverse Selection",
+  "meta": {
+    "difficulty": "easy",
+    "tags": ["employee contribution", "adverse selection", "enrollment", "risk mix"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group health plan currently requires employees to contribute $150/month toward single coverage. The employer is considering raising the required employee contribution to manage benefit costs. Some employees have access to a spouse's employer plan as an alternative.",
+        "drift": "The required employee monthly contribution increases from $150 to $300.",
+        "prompt": "What is the likely impact on the average health risk profile (morbidity) of remaining plan enrollees?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase (risk profile worsens)" },
+          { "id": "dec", "label": "Decrease (risk profile improves)" },
+          { "id": "same", "label": "No material change" }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "When employee contributions rise significantly, healthier members who expect low utilization are more likely to waive coverage or enroll under a spouse's plan because their perceived value of insurance is lower relative to cost. Sicker members with high expected utilization are more likely to remain enrolled regardless of the higher premium because their anticipated claims far exceed their cost. This adverse selection dynamic leaves a higher-risk pool, increasing the average morbidity of remaining enrollees."
+        }
+      }
+    ]
+  }
+}

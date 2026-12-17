@@ -1,0 +1,411 @@
+[
+  {
+    "id": "sports-equipment",
+    "category": "Sports equipment",
+    "group": "sports",
+    "breadth": 0.5,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Ball",
+        "fit": "Used in most team sports.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bat",
+        "fit": "Swung in baseball and cricket.",
+        "familiarity": 5
+      },
+      {
+        "display": "Racket",
+        "fit": "Strings on a frame for hitting tennis balls.",
+        "familiarity": 5
+      },
+      {
+        "display": "Helmet",
+        "fit": "Protects the head.",
+        "familiarity": 5
+      },
+      {
+        "display": "Glove",
+        "fit": "Worn to catch a baseball.",
+        "familiarity": 5
+      },
+      {
+        "display": "Net",
+        "fit": "Divides a tennis or volleyball court.",
+        "familiarity": 5
+      },
+      {
+        "display": "Puck",
+        "fit": "The disk hit in hockey.",
+        "familiarity": 4
+      },
+      {
+        "display": "Club",
+        "fit": "Swung at a golf ball.",
+        "familiarity": 4
+      },
+      {
+        "display": "Skates",
+        "fit": "Worn to glide on ice.",
+        "familiarity": 5
+      },
+      {
+        "display": "Goggles",
+        "fit": "Protect a swimmer's eyes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Paddle",
+        "fit": "Used in table tennis and canoeing.",
+        "familiarity": 4
+      },
+      {
+        "display": "Hoop",
+        "fit": "The ring a basketball goes through.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cleats",
+        "fit": "Shoes with studs for grass fields.",
+        "familiarity": 4
+      },
+      {
+        "display": "Jersey",
+        "fit": "A team's shirt.",
+        "familiarity": 4
+      },
+      {
+        "display": "Whistle",
+        "fit": "The referee blows it.",
+        "familiarity": 5
+      },
+      {
+        "display": "Dumbbell",
+        "fit": "A hand weight for training.",
+        "familiarity": 4
+      },
+      {
+        "display": "Javelin",
+        "fit": "A spear thrown in track and field.",
+        "familiarity": 3
+      },
+      {
+        "display": "Shin guards",
+        "fit": "Protect a soccer player's legs.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Skateboard",
+        "fit": "A board on wheels.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Stick",
+      "Mitt",
+      "Tee",
+      "Shuttlecock",
+      "Mouthguard",
+      "Barbell",
+      "Baton",
+      "Discus",
+      "Saddle",
+      "Kneepads",
+      "Bow",
+      "Arrow",
+      "Ski",
+      "Surfboard",
+      "Sled"
+    ]
+  },
+  {
+    "id": "sports",
+    "category": "Sports",
+    "group": "sports",
+    "breadth": 0.45,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Soccer",
+        "fit": "Played by kicking a ball into a goal.",
+        "familiarity": 5
+      },
+      {
+        "display": "Baseball",
+        "fit": "Played with bats, bases and a diamond.",
+        "familiarity": 5
+      },
+      {
+        "display": "Football",
+        "fit": "Played with an oval ball and touchdowns.",
+        "familiarity": 5
+      },
+      {
+        "display": "Basketball",
+        "fit": "Played by shooting a ball through a hoop.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tennis",
+        "fit": "Played with rackets over a net.",
+        "familiarity": 5
+      },
+      {
+        "display": "Golf",
+        "fit": "Played by hitting a ball into holes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hockey",
+        "fit": "Played with sticks and a puck.",
+        "familiarity": 5
+      },
+      {
+        "display": "Volleyball",
+        "fit": "Played by hitting a ball over a high net.",
+        "familiarity": 5
+      },
+      {
+        "display": "Swimming",
+        "fit": "Racing through water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Rugby",
+        "fit": "Played by running an oval ball to the try line.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cricket",
+        "fit": "Played with bats, wickets and overs.",
+        "familiarity": 4
+      },
+      {
+        "display": "Rowing",
+        "fit": "Racing boats with oars.",
+        "familiarity": 4
+      },
+      {
+        "display": "Skiing",
+        "fit": "Gliding down snowy slopes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Archery",
+        "fit": "Shooting arrows at a target.",
+        "familiarity": 4
+      },
+      {
+        "display": "Fencing",
+        "fit": "Dueling with blunted swords.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cycling",
+        "fit": "Racing on bicycles.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bowling",
+        "fit": "Rolling a ball at ten pins.",
+        "familiarity": 5
+      },
+      {
+        "display": "Surfing",
+        "fit": "Riding ocean waves.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lacrosse",
+        "fit": "Played with netted sticks.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Softball",
+      "Squash",
+      "Polo",
+      "Diving",
+      "Running",
+      "Badminton",
+      "Handball",
+      "Curling",
+      "Skating",
+      "Sailing",
+      "Track",
+      "Karate",
+      "Judo",
+      "Pickleball"
+    ]
+  },
+  {
+    "id": "winter-sports",
+    "category": "Winter sports",
+    "group": "sports",
+    "breadth": 0.55,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Skiing",
+        "fit": "Gliding down snowy slopes on skis.",
+        "familiarity": 5
+      },
+      {
+        "display": "Skating",
+        "fit": "Gliding on ice.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hockey",
+        "fit": "A team sport played on ice with sticks.",
+        "familiarity": 5
+      },
+      {
+        "display": "Curling",
+        "fit": "Sliding stones toward a target on ice.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sledding",
+        "fit": "Riding a sled down a hill.",
+        "familiarity": 5
+      },
+      {
+        "display": "Snowboard",
+        "fit": "Riding down a slope on one board.",
+        "familiarity": 5
+      },
+      {
+        "display": "Luge",
+        "fit": "Racing feet-first on a small sled.",
+        "familiarity": 3
+      },
+      {
+        "display": "Bobsled",
+        "fit": "A team racing a sled down an icy track.",
+        "familiarity": 4
+      },
+      {
+        "display": "Biathlon",
+        "fit": "Skiing combined with target shooting.",
+        "familiarity": 3
+      },
+      {
+        "display": "Ski jump",
+        "fit": "Flying off a ramp on skis.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Slalom",
+        "fit": "Skiing around gates.",
+        "familiarity": 3
+      },
+      {
+        "display": "Snowshoe",
+        "fit": "Walking on snow with wide shoes.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Ski",
+      "Snowmobile",
+      "Downhill",
+      "Moguls",
+      "Halfpipe"
+    ]
+  },
+  {
+    "id": "water-sports",
+    "category": "Water sports",
+    "group": "sports",
+    "breadth": 0.55,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Swimming",
+        "fit": "Moving through water with strokes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Surfing",
+        "fit": "Riding waves on a board.",
+        "familiarity": 5
+      },
+      {
+        "display": "Diving",
+        "fit": "Jumping into water from a board.",
+        "familiarity": 5
+      },
+      {
+        "display": "Rowing",
+        "fit": "Racing boats with oars.",
+        "familiarity": 4
+      },
+      {
+        "display": "Kayaking",
+        "fit": "Paddling a small, closed boat.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sailing",
+        "fit": "Moving a boat with the wind.",
+        "familiarity": 5
+      },
+      {
+        "display": "Snorkeling",
+        "fit": "Swimming face-down with a breathing tube.",
+        "familiarity": 4
+      },
+      {
+        "display": "Fishing",
+        "fit": "Catching fish from a boat or shore.",
+        "familiarity": 4
+      },
+      {
+        "display": "Canoeing",
+        "fit": "Paddling an open boat.",
+        "familiarity": 4
+      },
+      {
+        "display": "Rafting",
+        "fit": "Riding river rapids in a raft.",
+        "familiarity": 4
+      },
+      {
+        "display": "Water polo",
+        "fit": "A ball game played in a pool.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Waterski",
+        "fit": "Being towed on skis behind a boat.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bodyboard",
+        "fit": "Riding waves lying on a short board.",
+        "familiarity": 4
+      },
+      {
+        "display": "Windsurf",
+        "fit": "Sailing a board with a sail.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Scuba",
+      "Wakeboard",
+      "Bodyboard",
+      "Kitesurf",
+      "Jet ski",
+      "Tubing",
+      "Sculling",
+      "Free dive"
+    ]
+  }
+]

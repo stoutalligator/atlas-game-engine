@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-038",
+  "packId": "ad-038-assumption-drift-hard",
+  "title": "Assumption Drift — Endowment Insurance: Mortality Rises",
+  "meta": {
+    "difficulty": "hard",
+    "tags": [
+      "endowment insurance",
+      "APV",
+      "mortality",
+      "timing",
+      "life contingencies"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A 20-year endowment insurance on a 40-year-old pays $50,000 at the end of the year of death if death occurs within 20 years, or $50,000 at age 60 if the insured survives. Interest is 4%.",
+        "drift": "The insured's mortality is reassessed upward: death rates at every age from 40 to 60 rise by 30%.",
+        "prompt": "What is the impact on the APV of the endowment insurance?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "The $50,000 is certain to be paid, either on death or at maturity, so higher mortality changes only when it is paid. More deaths move payments from year 20 to earlier years, and earlier payments are discounted less (v^(k+1) > v^20 for k < 19). The term-insurance part rises by more than the pure-endowment part falls, so the APV increases. Without interest the two would offset exactly."
+        }
+      }
+    ]
+  }
+}

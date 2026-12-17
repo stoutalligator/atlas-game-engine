@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-048",
+  "packId": "ad-048-assumption-drift-medium",
+  "title": "Assumption Drift — Convexity: Rates Fall Sharply",
+  "meta": {
+    "difficulty": "medium",
+    "tags": [
+      "convexity",
+      "duration",
+      "bond pricing",
+      "interest rate risk"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A portfolio of option-free bonds has a modified duration of 8 and positive convexity. The manager estimates price changes with the duration-only approximation: %ΔP ≈ −D × Δy.",
+        "drift": "Yields fall by 150 basis points overnight.",
+        "prompt": "Compared with the duration-only estimate of +12%, how does the portfolio's actual price change compare?",
+        "choiceStyle": "conceptual",
+        "choices": [
+          {
+            "id": "larger",
+            "label": "A larger gain than estimated"
+          },
+          {
+            "id": "smaller",
+            "label": "A smaller gain than estimated"
+          },
+          {
+            "id": "equal",
+            "label": "About the same as estimated"
+          },
+          {
+            "id": "unknown",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "larger",
+        "solution": {
+          "text": "The price–yield curve of an option-free bond is convex: it bends upward. The duration line is tangent to it, so the actual price always sits above the line. When yields fall, the actual gain beats the duration estimate; when yields rise, the actual loss is smaller than estimated. The convexity term adds about ½ × C × Δy² to the estimate."
+        }
+      }
+    ]
+  }
+}

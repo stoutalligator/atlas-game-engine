@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-025",
+  "packId": "gh101-025-assumption-drift-medium",
+  "title": "Assumption Drift — Continuance Table: High-Cost Claimant Tail Thickens",
+  "meta": {
+    "difficulty": "medium",
+    "tags": ["continuance table", "large claimants", "cost distribution", "stop-loss", "pooling"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An actuary uses a continuance table (claims cost distribution) to estimate the proportion of members who will exceed a given cost threshold in a plan year. A group has 1,000 members. Under the current table, 2.5% of members are expected to exceed $100,000 in annual claims. The plan uses a $100,000 pooling charge to remove the impact of large claimants from experience rating.",
+        "drift": "Updated industry data shows that the incidence of very high-cost claimants (cancer, gene therapy, specialty biologics) has increased. The continuance table is revised, and the percentage of members exceeding $100,000 increases from 2.5% to 3.8%.",
+        "prompt": "What is the impact on the pooled claims PMPM (the amount above the pooling threshold) that must be added back as a pooling charge?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "A thicker high-cost tail means more members exceed the pooling threshold, resulting in more claims being pooled (removed from group experience) and a higher aggregate pooled amount per member per month. The pooling charge — the average cost of claims above the pooling point spread across all members — increases proportionally with the number and severity of large claimants. This higher pooling charge must be added back to the credibility-weighted experience rate, raising the manual component of the renewal rate."
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,207 @@
+[
+  {
+    "id": "money-words",
+    "category": "Money words",
+    "group": "money",
+    "breadth": 0.6,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Coin",
+        "fit": "Metal money.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cash",
+        "fit": "Bills and coins.",
+        "familiarity": 5
+      },
+      {
+        "display": "Dollar",
+        "fit": "The basic unit of US money.",
+        "familiarity": 5
+      },
+      {
+        "display": "Penny",
+        "fit": "A one-cent coin.",
+        "familiarity": 5
+      },
+      {
+        "display": "Nickel",
+        "fit": "A five-cent coin.",
+        "familiarity": 5
+      },
+      {
+        "display": "Dime",
+        "fit": "A ten-cent coin.",
+        "familiarity": 5
+      },
+      {
+        "display": "Quarter",
+        "fit": "A twenty-five-cent coin.",
+        "familiarity": 5
+      },
+      {
+        "display": "Wallet",
+        "fit": "Holds cash and cards.",
+        "familiarity": 5
+      },
+      {
+        "display": "Savings",
+        "fit": "Money set aside for later.",
+        "familiarity": 5
+      },
+      {
+        "display": "Interest",
+        "fit": "Money earned on savings or paid on a loan.",
+        "familiarity": 4
+      },
+      {
+        "display": "Loan",
+        "fit": "Borrowed money paid back over time.",
+        "familiarity": 5
+      },
+      {
+        "display": "Check",
+        "fit": "A written order to pay money.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bank",
+        "fit": "Where money is kept safe.",
+        "familiarity": 5
+      },
+      {
+        "display": "Receipt",
+        "fit": "Proof of a purchase.",
+        "familiarity": 5
+      },
+      {
+        "display": "Credit",
+        "fit": "Buying now and paying later.",
+        "familiarity": 4
+      },
+      {
+        "display": "Change",
+        "fit": "Coins returned after paying.",
+        "familiarity": 4
+      },
+      {
+        "display": "Budget",
+        "fit": "A plan for spending money.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Bill",
+      "Debit",
+      "Deposit",
+      "Account",
+      "Allowance",
+      "Salary",
+      "Wage",
+      "Price",
+      "Tax",
+      "Cent",
+      "Piggy bank",
+      "Fund"
+    ]
+  },
+  {
+    "id": "retirement-terms",
+    "category": "Retirement and pensions",
+    "group": "money",
+    "breadth": 0.7,
+    "ambiguity": 0.6,
+    "actuarial": true,
+    "answers": [
+      {
+        "display": "Pension",
+        "fit": "Regular income paid after retiring.",
+        "familiarity": 5
+      },
+      {
+        "display": "Annuity",
+        "fit": "A contract that pays income for life.",
+        "familiarity": 4
+      },
+      {
+        "display": "Retiree",
+        "fit": "Someone who has stopped working.",
+        "familiarity": 5
+      },
+      {
+        "display": "Vesting",
+        "fit": "Earning the right to employer contributions over time.",
+        "familiarity": 3
+      },
+      {
+        "display": "Benefit",
+        "fit": "What the plan pays out.",
+        "familiarity": 4
+      },
+      {
+        "display": "Accrual",
+        "fit": "Benefits building up with each year of service.",
+        "familiarity": 3
+      },
+      {
+        "display": "Rollover",
+        "fit": "Moving retirement savings from one plan to another.",
+        "familiarity": 4
+      },
+      {
+        "display": "Payout",
+        "fit": "A payment from the plan.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lump sum",
+        "fit": "A single payment instead of monthly ones.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Funding",
+        "fit": "Money set aside to pay future pensions.",
+        "familiarity": 3
+      },
+      {
+        "display": "Trustee",
+        "fit": "Oversees a pension plan's assets.",
+        "familiarity": 3
+      },
+      {
+        "display": "Employer",
+        "fit": "The company that sponsors the plan.",
+        "familiarity": 4
+      },
+      {
+        "display": "Savings",
+        "fit": "Money put aside for retirement.",
+        "familiarity": 4
+      },
+      {
+        "display": "Survivor",
+        "fit": "A spouse who keeps receiving benefits.",
+        "familiarity": 3
+      },
+      {
+        "display": "Service",
+        "fit": "Years worked, which set the benefit.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Plan",
+      "Pensioner",
+      "Fund",
+      "Match",
+      "Actuary",
+      "Discount",
+      "Liability",
+      "Income",
+      "Withdrawal"
+    ]
+  }
+]

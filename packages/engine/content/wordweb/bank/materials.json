@@ -1,0 +1,303 @@
+[
+  {
+    "id": "gemstones",
+    "category": "Gemstones",
+    "group": "materials",
+    "breadth": 0.45,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Diamond",
+        "fit": "The hardest, most famous gemstone.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ruby",
+        "fit": "A deep red gemstone.",
+        "familiarity": 5
+      },
+      {
+        "display": "Emerald",
+        "fit": "A rich green gemstone.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sapphire",
+        "fit": "A blue gemstone.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pearl",
+        "fit": "A gem formed inside an oyster.",
+        "familiarity": 5
+      },
+      {
+        "display": "Opal",
+        "fit": "A milky gem with flashes of color.",
+        "familiarity": 4
+      },
+      {
+        "display": "Topaz",
+        "fit": "A golden or blue gemstone.",
+        "familiarity": 4
+      },
+      {
+        "display": "Amethyst",
+        "fit": "A purple quartz gemstone.",
+        "familiarity": 4
+      },
+      {
+        "display": "Garnet",
+        "fit": "A dark red gemstone.",
+        "familiarity": 4
+      },
+      {
+        "display": "Jade",
+        "fit": "A green stone carved into jewelry.",
+        "familiarity": 4
+      },
+      {
+        "display": "Quartz",
+        "fit": "A common clear crystal.",
+        "familiarity": 4
+      },
+      {
+        "display": "Onyx",
+        "fit": "A black banded stone.",
+        "familiarity": 3
+      },
+      {
+        "display": "Amber",
+        "fit": "Fossilized tree resin used in jewelry.",
+        "familiarity": 4
+      },
+      {
+        "display": "Turquoise",
+        "fit": "A sky-blue stone.",
+        "familiarity": 4
+      },
+      {
+        "display": "Jasper",
+        "fit": "An opaque red or brown stone.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Crystal",
+      "Agate",
+      "Peridot",
+      "Citrine",
+      "Aquamarine",
+      "Moonstone",
+      "Coral",
+      "Lapis",
+      "Tanzanite",
+      "Zircon",
+      "Beryl"
+    ]
+  },
+  {
+    "id": "metals",
+    "category": "Metals",
+    "group": "materials",
+    "breadth": 0.45,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Gold",
+        "fit": "A precious yellow metal.",
+        "familiarity": 5
+      },
+      {
+        "display": "Silver",
+        "fit": "A shiny precious metal.",
+        "familiarity": 5
+      },
+      {
+        "display": "Copper",
+        "fit": "A reddish metal used in wires and pennies.",
+        "familiarity": 5
+      },
+      {
+        "display": "Iron",
+        "fit": "A strong metal that rusts.",
+        "familiarity": 5
+      },
+      {
+        "display": "Steel",
+        "fit": "A strong alloy of iron.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tin",
+        "fit": "A soft metal used to coat cans.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bronze",
+        "fit": "An alloy of copper and tin.",
+        "familiarity": 4
+      },
+      {
+        "display": "Brass",
+        "fit": "A gold-colored alloy of copper and zinc.",
+        "familiarity": 4
+      },
+      {
+        "display": "Nickel",
+        "fit": "A silvery metal used in coins.",
+        "familiarity": 4
+      },
+      {
+        "display": "Zinc",
+        "fit": "A metal used to coat steel.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lead",
+        "fit": "A heavy, soft gray metal.",
+        "familiarity": 4
+      },
+      {
+        "display": "Aluminum",
+        "fit": "A light metal used in cans and foil.",
+        "familiarity": 5
+      },
+      {
+        "display": "Platinum",
+        "fit": "A rare, precious silvery metal.",
+        "familiarity": 4
+      },
+      {
+        "display": "Titanium",
+        "fit": "A light, very strong metal.",
+        "familiarity": 4
+      },
+      {
+        "display": "Chrome",
+        "fit": "A shiny plating on car parts.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pewter",
+        "fit": "A gray alloy used in old tableware.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Mercury",
+      "Cobalt",
+      "Magnesium",
+      "Tungsten",
+      "Lithium",
+      "Uranium",
+      "Solder",
+      "Alloy",
+      "Ore",
+      "Metal"
+    ]
+  },
+  {
+    "id": "building-materials",
+    "category": "Building materials",
+    "group": "materials",
+    "breadth": 0.55,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Brick",
+        "fit": "Baked clay blocks for walls.",
+        "familiarity": 5
+      },
+      {
+        "display": "Wood",
+        "fit": "Lumber from trees.",
+        "familiarity": 5
+      },
+      {
+        "display": "Stone",
+        "fit": "Natural rock for walls and paths.",
+        "familiarity": 5
+      },
+      {
+        "display": "Concrete",
+        "fit": "Hardened mix of cement and gravel.",
+        "familiarity": 5
+      },
+      {
+        "display": "Steel",
+        "fit": "Beams that hold up skyscrapers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Glass",
+        "fit": "Clear panes for windows.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tile",
+        "fit": "Squares for floors and walls.",
+        "familiarity": 5
+      },
+      {
+        "display": "Marble",
+        "fit": "A polished stone for counters and floors.",
+        "familiarity": 4
+      },
+      {
+        "display": "Plaster",
+        "fit": "A smooth coating for walls.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cement",
+        "fit": "The powder that binds concrete.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lumber",
+        "fit": "Wood cut into boards.",
+        "familiarity": 4
+      },
+      {
+        "display": "Drywall",
+        "fit": "Panels used for inside walls.",
+        "familiarity": 4
+      },
+      {
+        "display": "Granite",
+        "fit": "A hard stone used for countertops.",
+        "familiarity": 4
+      },
+      {
+        "display": "Shingle",
+        "fit": "Overlapping pieces covering a roof.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bamboo",
+        "fit": "A fast-growing grass used for floors.",
+        "familiarity": 3
+      },
+      {
+        "display": "Slate",
+        "fit": "A flat stone used for roofs.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Clay",
+      "Mortar",
+      "Gravel",
+      "Sand",
+      "Asphalt",
+      "Plywood",
+      "Stucco",
+      "Adobe",
+      "Iron",
+      "Timber",
+      "Rebar",
+      "Insulation"
+    ]
+  }
+]

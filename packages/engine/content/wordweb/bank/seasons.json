@@ -1,0 +1,401 @@
+[
+  {
+    "id": "autumn",
+    "category": "Things in autumn",
+    "group": "seasons",
+    "breadth": 0.7,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Leaves",
+        "fit": "They change color and fall.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pumpkin",
+        "fit": "Carved and baked in the fall.",
+        "familiarity": 5
+      },
+      {
+        "display": "Acorn",
+        "fit": "Falls from oak trees in autumn.",
+        "familiarity": 4
+      },
+      {
+        "display": "Rake",
+        "fit": "Gathers fallen leaves.",
+        "familiarity": 4
+      },
+      {
+        "display": "Scarecrow",
+        "fit": "Guards the fields at harvest.",
+        "familiarity": 4
+      },
+      {
+        "display": "Harvest",
+        "fit": "Gathering crops in the fall.",
+        "familiarity": 5
+      },
+      {
+        "display": "Apple",
+        "fit": "Picked at orchards in autumn.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sweater",
+        "fit": "Worn as the weather cools.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cider",
+        "fit": "A warm apple drink of the season.",
+        "familiarity": 4
+      },
+      {
+        "display": "Hayride",
+        "fit": "A wagon ride through autumn farms.",
+        "familiarity": 4
+      },
+      {
+        "display": "Squirrel",
+        "fit": "Busy storing nuts for winter.",
+        "familiarity": 4
+      },
+      {
+        "display": "Maple",
+        "fit": "A tree with brilliant fall leaves.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bonfire",
+        "fit": "A big outdoor fire on cool nights.",
+        "familiarity": 4
+      },
+      {
+        "display": "Gourd",
+        "fit": "A decorative squash of the season.",
+        "familiarity": 3
+      },
+      {
+        "display": "Corn maze",
+        "fit": "A puzzle path cut through a cornfield.",
+        "familiarity": 4,
+        "kind": "multiword"
+      }
+    ],
+    "alsoValid": [
+      "Football",
+      "Turkey",
+      "Pie",
+      "Orchard",
+      "Wind",
+      "Frost",
+      "Mums",
+      "Hay",
+      "Flannel",
+      "Boots"
+    ]
+  },
+  {
+    "id": "winter",
+    "category": "Things in winter",
+    "group": "seasons",
+    "breadth": 0.65,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Snow",
+        "fit": "Falls on cold winter days.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sled",
+        "fit": "Rides down snowy hills.",
+        "familiarity": 5
+      },
+      {
+        "display": "Mittens",
+        "fit": "Keep hands warm.",
+        "familiarity": 5
+      },
+      {
+        "display": "Scarf",
+        "fit": "Wraps the neck against the cold.",
+        "familiarity": 5
+      },
+      {
+        "display": "Icicle",
+        "fit": "Ice hanging from the roof.",
+        "familiarity": 5
+      },
+      {
+        "display": "Snowman",
+        "fit": "Built from rolled snowballs.",
+        "familiarity": 5
+      },
+      {
+        "display": "Skates",
+        "fit": "Glide on frozen ponds.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cocoa",
+        "fit": "A hot drink on cold days.",
+        "familiarity": 5
+      },
+      {
+        "display": "Fireplace",
+        "fit": "A cozy fire indoors.",
+        "familiarity": 4
+      },
+      {
+        "display": "Blizzard",
+        "fit": "A heavy snowstorm.",
+        "familiarity": 4
+      },
+      {
+        "display": "Frost",
+        "fit": "Ice crystals on windows.",
+        "familiarity": 4
+      },
+      {
+        "display": "Shovel",
+        "fit": "Clears the snowy driveway.",
+        "familiarity": 4
+      },
+      {
+        "display": "Parka",
+        "fit": "A heavy winter coat.",
+        "familiarity": 4
+      },
+      {
+        "display": "Igloo",
+        "fit": "A dome built from snow blocks.",
+        "familiarity": 4
+      },
+      {
+        "display": "Snowflake",
+        "fit": "A single six-sided crystal of snow.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Ice",
+      "Boots",
+      "Ski",
+      "Snowball",
+      "Earmuffs",
+      "Hat",
+      "Sleet",
+      "Penguin",
+      "Chill",
+      "Flannel",
+      "Blanket"
+    ]
+  },
+  {
+    "id": "summer",
+    "category": "Things in summer",
+    "group": "seasons",
+    "breadth": 0.65,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Sun",
+        "fit": "Shines long and hot in summer.",
+        "familiarity": 5
+      },
+      {
+        "display": "Beach",
+        "fit": "A favorite summer destination.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pool",
+        "fit": "Where you swim to cool off.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sunscreen",
+        "fit": "Protects skin from sunburn.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lemonade",
+        "fit": "A cold summer drink.",
+        "familiarity": 5
+      },
+      {
+        "display": "Fireworks",
+        "fit": "Light up summer holidays.",
+        "familiarity": 4
+      },
+      {
+        "display": "Fan",
+        "fit": "Keeps the house cool.",
+        "familiarity": 4
+      },
+      {
+        "display": "Picnic",
+        "fit": "A meal outdoors.",
+        "familiarity": 5
+      },
+      {
+        "display": "Vacation",
+        "fit": "Time off for summer travel.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sandals",
+        "fit": "Open shoes for hot days.",
+        "familiarity": 4
+      },
+      {
+        "display": "Watermelon",
+        "fit": "A juicy summer fruit.",
+        "familiarity": 5
+      },
+      {
+        "display": "Barbecue",
+        "fit": "Cooking outside on the grill.",
+        "familiarity": 5
+      },
+      {
+        "display": "Shorts",
+        "fit": "Cool clothes for hot weather.",
+        "familiarity": 4
+      },
+      {
+        "display": "Ice cream",
+        "fit": "A cold summer treat.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Sprinkler",
+        "fit": "Kids run through it on hot days.",
+        "familiarity": 4
+      },
+      {
+        "display": "Hammock",
+        "fit": "A shady place to nap.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Heat",
+      "Camp",
+      "Grill",
+      "Swimsuit",
+      "Sunglasses",
+      "Fireflies",
+      "Lake",
+      "Boat",
+      "Corn",
+      "Pool party",
+      "Tan"
+    ]
+  },
+  {
+    "id": "spring",
+    "category": "Things in spring",
+    "group": "seasons",
+    "breadth": 0.65,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Flower",
+        "fit": "Blooms as the weather warms.",
+        "familiarity": 5
+      },
+      {
+        "display": "Rain",
+        "fit": "Spring showers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bloom",
+        "fit": "Flowers opening up.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tulip",
+        "fit": "A classic spring flower.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bud",
+        "fit": "A flower about to open.",
+        "familiarity": 4
+      },
+      {
+        "display": "Robin",
+        "fit": "A bird that returns in spring.",
+        "familiarity": 4
+      },
+      {
+        "display": "Nest",
+        "fit": "Built by birds in spring.",
+        "familiarity": 4
+      },
+      {
+        "display": "Garden",
+        "fit": "Planted in spring.",
+        "familiarity": 5
+      },
+      {
+        "display": "Seeds",
+        "fit": "Sown in the spring soil.",
+        "familiarity": 4
+      },
+      {
+        "display": "Umbrella",
+        "fit": "Keeps you dry in spring showers.",
+        "familiarity": 4
+      },
+      {
+        "display": "Puddle",
+        "fit": "Left behind by spring rain.",
+        "familiarity": 5
+      },
+      {
+        "display": "Butterfly",
+        "fit": "Appears as flowers bloom.",
+        "familiarity": 5
+      },
+      {
+        "display": "Rainbow",
+        "fit": "Follows a spring shower.",
+        "familiarity": 4
+      },
+      {
+        "display": "Blossom",
+        "fit": "Flowers on fruit trees.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lamb",
+        "fit": "Born on farms in spring.",
+        "familiarity": 4
+      },
+      {
+        "display": "Daffodil",
+        "fit": "An early yellow spring flower.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Breeze",
+      "Sprout",
+      "Chick",
+      "Clover",
+      "Kite",
+      "Grass",
+      "Mud",
+      "Showers",
+      "Pollen",
+      "Bee",
+      "Thaw"
+    ]
+  }
+]

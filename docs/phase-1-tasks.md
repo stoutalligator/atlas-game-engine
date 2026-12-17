@@ -70,8 +70,15 @@ Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle
   (2) `BlackSwanGuess.userId` is SQL-only like Doodle. (3) The scripts' download cache
   (`scripts/outlier/.cache`, about 390 MB in Atlas) is git-ignored and was not copied; copy it from
   Atlas before refreshing a bank. (4) Guess writes and the play flow are task 2.7.
-- [ ] **2.4 (E, S)** Assumption Drift and Word Web: move the JSON packs from Atlas
-  `src/packs/` into the engine repo. Keep them as files unless a reason appears.
+- [x] **2.4 (E, S)** Assumption Drift and Word Web: move the JSON packs from Atlas
+  `src/packs/` into the engine repo. Kept as files. **Engine side done** on `feature/file-content`
+  (stacked on `feature/outlier-content`): `content/assumption-drift` (all packs), `content/wordweb`
+  (bank and queue), `loadDriftPacks(dir)`, `readWordWebQueue(dir)`, `wordWebPuzzlesFor` and
+  `wordWebQueueStatus` in the `/db` entry, and the `wordweb:check|plan|report` scripts. The Word Web
+  queue workflow (it commits `queue.json`) moves to this repo with 2.8; until then Atlas's copy and
+  the engine's copy can drift, so the queue must be copied again at cutover. The files are bundled
+  into the host's build, so a host needs them at the path it passes in (the games site: this package's
+  `content/`; Atlas, if it ever needs them, gets them from the package).
 - [ ] **2.5 (E, M)** Seafarer: move `SeafarerVoyage` and `lib/seafarer*` so the ownership is
   clean, even though it is in no pack yet.
 - [ ] **2.6 (E, M)** Plays, saves and settings tables: move `DailyGamePlay`, `DailyGameSave`,

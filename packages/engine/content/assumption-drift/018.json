@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-018",
+  "packId": "gh101-018-assumption-drift-medium",
+  "title": "Assumption Drift — Drug Rebate Guarantee Increases from PBM",
+  "meta": {
+    "difficulty": "medium",
+    "tags": ["drug rebates", "PBM", "pharmacy benefit manager", "net cost", "pharmacy PMPM"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group health plan contracts with a pharmacy benefit manager (PBM). The PBM negotiates manufacturer rebates on brand-name drugs and passes them back to the plan. Currently the PBM guarantees $8.00 PMPM in rebates, which is subtracted from gross pharmacy claims to arrive at net pharmacy cost. Gross pharmacy PMPM is $95.",
+        "drift": "The plan renegotiates its PBM contract and increases the guaranteed rebate from $8.00 PMPM to $14.00 PMPM due to favorable formulary positioning of higher-rebate drugs.",
+        "prompt": "What is the impact on the plan's net pharmacy claims PMPM?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "Net pharmacy cost equals gross claims minus rebates, so an increase in the guaranteed rebate directly reduces the net PMPM. Net cost drops from $95 − $8 = $87 PMPM to $95 − $14 = $81 PMPM, a reduction of $6 PMPM. Actuaries must use net claims (after rebates) when pricing the pharmacy benefit to avoid double-counting, and the improved rebate guarantee represents a genuine cost reduction that should be reflected in the renewal premium."
+        }
+      }
+    ]
+  }
+}

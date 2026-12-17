@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-026",
+  "packId": "gh101-026-assumption-drift-hard",
+  "title": "Assumption Drift — Pooling Charge: Aggregate Attachment Point Interaction",
+  "meta": {
+    "difficulty": "hard",
+    "tags": ["pooling charge", "aggregate stop-loss", "attachment point", "experience rating", "self-funded"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A self-funded group health plan has both specific stop-loss (SSL) at $150,000 per member and aggregate stop-loss (ASL) at 125% of expected claims. The SSL pooling charge (cost of claims above $150K spread PMPM) is $18 PMPM. The aggregate attachment point is based on expected claims net of the SSL pooling charge. Expected net PMPM is $470 and the ASL attachment point is 1.25 × $470 = $587.50 PMPM. The plan experiences a significant increase in high-cost claimants.",
+        "drift": "Actual large claimant activity causes the SSL pooling charge to increase from $18 PMPM to $35 PMPM. Because more claims are pooled out, the net expected claims used as the ASL base also change.",
+        "prompt": "What is the impact on the aggregate stop-loss attachment point (in PMPM terms)?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "uncertain",
+        "solution": {
+          "text": "The relationship is complex: a higher SSL pooling charge reduces net expected claims (since more dollars are pooled above the specific threshold), which lowers the ASL base and therefore lowers the ASL attachment point in absolute PMPM terms. However, whether the employer is more or less likely to trigger the ASL depends on whether actual net retained claims (gross claims minus SSL reimbursements) also shift — if the SSL carrier absorbs the large-claimant surge, net retained claims may not rise enough to breach the lower attachment point. The direction cannot be determined without knowing the actual retained claims distribution, making this a case where actuarial judgment and sensitivity testing are required."
+        }
+      }
+    ]
+  }
+}

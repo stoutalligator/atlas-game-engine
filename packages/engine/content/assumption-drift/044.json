@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-044",
+  "packId": "ad-044-assumption-drift-easy",
+  "title": "Assumption Drift — Pension Obligation: Discount Rate Falls",
+  "meta": {
+    "difficulty": "easy",
+    "tags": [
+      "pensions",
+      "discount rate",
+      "PBO",
+      "liability",
+      "interest rate"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A defined benefit plan's projected benefit obligation (PBO) is $500M, measured with a 5.5% discount rate based on high-quality corporate bond yields. The obligation's duration is about 12 years.",
+        "drift": "Corporate bond yields fall and the discount rate drops to 4.5%.",
+        "prompt": "What is the impact on the PBO?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "Benefits are fixed future cash flows, and a lower discount rate raises their present value. With a 12-year duration, a 1% drop raises the PBO by roughly 12%, to about $560M. Falling rates are a major driver of pension deficits even when nothing about the benefits changes."
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,107 @@
+[
+  {
+    "id": "dance-styles",
+    "category": "Dance styles",
+    "group": "dance",
+    "breadth": 0.55,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Ballet",
+        "fit": "Graceful dance on pointe shoes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tango",
+        "fit": "A dramatic partner dance from Argentina.",
+        "familiarity": 5
+      },
+      {
+        "display": "Salsa",
+        "fit": "A lively Latin partner dance.",
+        "familiarity": 5
+      },
+      {
+        "display": "Waltz",
+        "fit": "A ballroom dance in three-four time.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tap",
+        "fit": "Dance with metal-soled shoes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Swing",
+        "fit": "A bouncy partner dance of the jazz era.",
+        "familiarity": 4
+      },
+      {
+        "display": "Hip hop",
+        "fit": "Street dance set to hip hop music.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Jazz",
+        "fit": "An energetic theatrical dance style.",
+        "familiarity": 4
+      },
+      {
+        "display": "Polka",
+        "fit": "A hopping folk dance.",
+        "familiarity": 4
+      },
+      {
+        "display": "Foxtrot",
+        "fit": "A smooth ballroom dance.",
+        "familiarity": 3
+      },
+      {
+        "display": "Rumba",
+        "fit": "A slow, sensual Latin dance.",
+        "familiarity": 3
+      },
+      {
+        "display": "Samba",
+        "fit": "A fast dance from Brazil.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cha-cha",
+        "fit": "A Latin dance with a quick triple step.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Line dance",
+        "fit": "Dancers in rows doing the same steps.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Breakdance",
+        "fit": "Acrobatic street dance with spins.",
+        "familiarity": 4
+      },
+      {
+        "display": "Flamenco",
+        "fit": "A passionate Spanish dance with stomping.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Disco",
+      "Mambo",
+      "Square",
+      "Jive",
+      "Lindy",
+      "Twist",
+      "Conga",
+      "Limbo",
+      "Modern",
+      "Clog",
+      "Ballroom"
+    ]
+  }
+]
