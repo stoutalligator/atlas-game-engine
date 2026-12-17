@@ -101,9 +101,24 @@ Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle
   main. A script (modelled on Atlas's `content-promote.ts`, but schema-aware) compares the
   content tables between environments and copies reviewed rows forward. Plus the engine
   repo's own branch flow and environment URLs. Atlas's script stops covering moved tables.
-- [ ] **2.7 (E, M)** Server exports for recording a play, finishing it (calls
+- [x] **2.7 (E, M)** Server exports for recording a play, finishing it (calls
   `verifyGameResult`), and the leaderboard queries. Start and finish are idempotent, so a
   second site opening the same day reuses the row and never overwrites a better result.
+  **Engine side done** on `feature/play-server` (stacked on `feature/plays-tables`), in the `/db`
+  entry: `recordGameStart`, `recordGameFinish` (replays the proof; the first finish wins, enforced by
+  an `updateMany ... completedAt: null` so two racing requests cannot both write), `packsFor`,
+  `finishTags`, the timed/Outlier/Doodle/Putty daily boards, Drift all-time and Seafarer boards, and
+  the stats helpers. Verified on PGlite with the real tables: start twice gives one row, a bad proof
+  and a blocked player are refused, hidden and friends-only players are left off the global board and
+  friends-only ones show on the friends board, ties share a place. Not exercised: a finish with a
+  valid proof (covered by the engine's own `verifyGameResult` tests).
+  Decisions for hosts: (1) boards join the study site's `public."User"` (name, avatar, the two
+  privacy columns); that is a shared requirement for the games site. (2) The viewer's friends are
+  passed in as `audience.circle`; the engine knows nothing about friendships. (3) Premium is a
+  `canPlay` callback: the pass logic reads exam purchases, which stay in Atlas. (4) Badges are gone, so
+  `recordGameFinish` returns tags only. (5) Outlier and Doodle guess/submission writes and Seafarer
+  voyages are still host code for now (they score on the server per day); only start/finish,
+  boards and content are shared.
 
 ## Stage 3: Release v4 (needs stages 1 and 2)
 

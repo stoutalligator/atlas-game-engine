@@ -41,3 +41,11 @@ export function stable(v: unknown): string {
       .join(",")}}`;
   return JSON.stringify(v);
 }
+
+/** Puzzle dates are the player's local date, so allow ±1 day around UTC today. */
+export function isPlayableDate(date: string, now = new Date()): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  const t = Date.parse(`${date}T00:00:00Z`);
+  const today = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
+  return Math.abs(t - today) <= 86_400_000;
+}

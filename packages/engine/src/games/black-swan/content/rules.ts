@@ -9,19 +9,13 @@ import {
   questionsForDate,
   scoreGuess,
 } from "../logic.js";
+export { isPlayableDate } from "../../../db/content.js";
+import { isPlayableDate } from "../../../db/content.js";
 import { dedupeAliases } from "./aliases.js";
 import { matchRuleGuess, scoreRuleGuess } from "./outlier/play.js";
 import { questionBySlug } from "./outlier/questions.js";
 import type { QuestionSummary } from "./outlier/summary.js";
 import { PLAN_HISTORY_DAYS, type PlanUse, planDay, shiftDate } from "./plan.js";
-
-/** Puzzle dates are the player's local date, so allow ±1 day around UTC today. */
-export function isPlayableDate(date: string, now = new Date()): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
-  const t = Date.parse(`${date}T00:00:00Z`);
-  const today = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
-  return Math.abs(t - today) <= 86_400_000;
-}
 
 // Black Swan content lives in the database. A bank (BlackSwanBank) holds a list
 // of entities ("countries"), each stored once with its aliases and facts; a
