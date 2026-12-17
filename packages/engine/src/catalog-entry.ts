@@ -70,3 +70,13 @@ export {
   parsePuttyHoleId,
   puttyHoleId,
 } from "./games/putty/schedule.js";
+
+// Putty review vocabulary (pure constants), for hosts' browser code such as the bug-report form.
+export {
+  PUTTY_BUG_CATEGORIES,
+  PUTTY_HOLE_STATUSES,
+  PUTTY_REJECT_REASONS,
+  isPuttyBugCategory,
+  isPuttyRejectReason,
+} from "./games/putty/content/constants.js";
+export type { PuttyBugCategory, PuttyRejectReason } from "./games/putty/content/constants.js";

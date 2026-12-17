@@ -1,0 +1,93 @@
+// The engine's database: the tables the games own, in their own Postgres schema
+// ("games") inside the same database as the ATLAS study site. The study site's own
+// Prisma schema lists only "public" and never touches these tables; the engine
+// never touches "public". See docs/decoupling.md section 6.
+//
+// Migrations: run with a DATABASE_URL that ends in `?schema=games`, so Prisma's own
+// _prisma_migrations table lives in the games schema and does not collide with the
+// study site's migration history in public.
+
+generator client {
+  provider   = "prisma-client"
+  output     = "../src/db/generated"
+  engineType = "client" // no query-engine binary: the client talks through a driver adapter
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["games"]
+}
+
+/// Putty: a daily hole suggested for review. Each date can make a dozen holes
+/// (the engine's variants 0–11, all from the date's par, feature and park); the
+/// pipeline suggests the ones the engine's bot can play in about par, an admin
+/// plays and reviews them, and PuttySchedule says which hole runs on a date.
+model PuttyHole {
+  /// `${puzzleDate}~${variant}` (the engine's puttyHoleId)
+  id           String            @id
+  puzzleDate   String
+  variant      Int
+  par          Int
+  /// The engine's HoleFeature: classic, island, coast, canyon, volcano…
+  feature      String
+  /// The engine's PuttyHoleSummary: length, park, weather, wind, hazards…
+  summary      Json
+  /// The bot's strokes with perfect swings, and its mean with a person's wobble.
+  botBest      Int
+  botMean      Float
+  /// puttyFingerprint: changes when an engine update reshapes the hole.
+  fingerprint  String
+  /// draft | approved | rejected | retired (no longer made by the engine)
+  status       String            @default("draft")
+  rejectReason String?
+  reviewNote   String?
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  schedule     PuttySchedule?
+  reports      PuttyHoleReport[]
+
+  @@index([puzzleDate, status])
+  @@index([status, feature])
+  @@schema("games")
+}
+
+/// The hole that runs on a date. Dates without a row play variant 0.
+model PuttySchedule {
+  puzzleDate String    @id
+  holeId     String    @unique
+  /// Copied from the hole, so the game's packs need no join.
+  variant    Int
+  /// Planned without a review (the last chance to plan the day, nothing approved).
+  unreviewed Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  hole       PuttyHole @relation(fields: [holeId], references: [id])
+
+  @@schema("games")
+}
+
+/// A bug an admin found playing a hole. Open reports feed the generator's next
+/// round of changes (`putty:feedback`).
+model PuttyHoleReport {
+  id         String    @id @default(cuid())
+  holeId     String
+  /// physics | visuals | controls | layout | difficulty | other
+  category   String
+  note       String
+  /// Where it happened, e.g. "shot 3, frisbee off the bluff".
+  shot       String?
+  /// The reporting admin's name. Plain text on purpose: no foreign key to User.
+  reportedBy String
+  /// open | fixed | wontfix
+  status     String    @default("open")
+  resolution String?
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  hole       PuttyHole @relation(fields: [holeId], references: [id], onDelete: Cascade)
+
+  @@index([status, category])
+  @@index([holeId])
+  @@schema("games")
+}

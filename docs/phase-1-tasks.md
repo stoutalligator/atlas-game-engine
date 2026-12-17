@@ -1,0 +1,136 @@
+# Phase 1 task list
+
+Companion to [decoupling.md](decoupling.md). Order matters: each stage lists what it needs
+first. Sizes are rough: S under a day, M a few days, L about a week or more.
+
+Repos: **E** = atlas-game-engine, **A** = atlas (study site), **C** = atlas-companion.
+Rule for every stage touching the database: write the migration, and the user runs it,
+develop first, then staging, then production.
+
+## Stage 0: Prototype (blocks everything else)
+
+Goal: prove the engine can own a content pipeline and its tables, in a `games` Postgres
+schema, behind its own DB client. Use **Putty**, because it has content, a schedule, a
+pipeline and an admin, but is smaller than Outlier.
+
+- [x] **0.1 (E, S)** Add `packages/engine/prisma/schema.prisma` with `schemas = ["games"]`,
+  declaring only `PuttyHole`, `PuttySchedule`, `PuttyHoleReport`.
+- [x] **0.2 (E, M)** Write the migration that creates the `games` schema, moves the three
+  tables with `ALTER TABLE ... SET SCHEMA`, and recreates their `User` foreign keys as raw
+  SQL, preserving cascade-on-delete. Apply to the local Postgres first.
+- [x] **0.3 (E, M)** Add a repository interface (`PuttyRepo`: today's hole, schedule for a
+  date, record a report) and a Prisma-backed implementation. Export from `/server`.
+- [x] **0.4 (E, M)** Move `puttyPipeline` and the schedule logic out of Atlas `src/lib` into
+  the engine as a script. Run it against develop.
+- [x] **0.5 (A, S)** In a scratch branch, point one Atlas call site at the engine's
+  `PuttyRepo`. Confirm Atlas's own `prisma generate` and a `db push` do not try to drop the
+  moved tables (Atlas no longer lists the `games` schema).
+- [x] **0.6 (E, S)** Write up the result in decoupling.md. **Go/no-go.** If the foreign keys
+  or multi-schema prove awkward, fall back to two schema files in `public` and note why.
+
+Done when (verified on develop 2026-12-17, see decoupling.md section 13; the deployed develop study site needs Atlas's matching change): Putty plays on the Atlas develop site with its content read through the engine,
+and neither repo's Prisma wants to drop or alter the other's tables.
+
+## Stage 1: Packs (needs 0.6)
+
+- [ ] **1.1 (E, S)** Add `GamePack` with `status: "draft" | "live"`, plus `listPacks`,
+  `getLatestPack` (highest-order live pack), `getPack`, `gamesInPack`. Export from `/catalog`.
+- [ ] **1.2 (E, S)** Define **Archive** (Box Plot, Cube Rush, Assumption Drift) and **Pack 1**
+  (Putty, Doodle, Outlier, Risk Pool, Word Web), both `live`. Leave Seafarer in no pack.
+- [ ] **1.3 (E, S)** Tests: every pack has 4 to 5 games, every id resolves in the catalog, no
+  draft pack is returned by `getLatestPack`.
+- [ ] **1.4 (E, S)** Playground gets a pack switcher so packs can be tried before release.
+
+## Stage 2: Move the content layers (needs 0.6; can run in parallel per game)
+
+Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle, Outlier.
+
+- [ ] **2.1 (E, M)** Box Plot: tables, repo, pipeline, schedule. Tables: `BoxPlotSource`,
+  `BoxPlotVariant`, `BoxPlotSchedule`.
+- [ ] **2.2 (E, M)** Doodle: `DoodleSource`, `DoodleVariant`, `DoodleSchedule`,
+  `DoodleSubmission` (cleared in stage 6), plus the Doodle label and submission logic.
+- [ ] **2.3 (E, L)** Outlier: `BlackSwanBank`, `BlackSwanEntity`, `BlackSwanQuestion`,
+  `BlackSwanQuestionAnswer`, `BlackSwanSchedule`, `BlackSwanGuess`, plus `lib/outlier/` and
+  the aliases and plan code. Largest move.
+- [ ] **2.4 (E, S)** Assumption Drift and Word Web: move the JSON packs from Atlas
+  `src/packs/` into the engine repo. Keep them as files unless a reason appears.
+- [ ] **2.5 (E, M)** Seafarer: move `SeafarerVoyage` and `lib/seafarer*` so the ownership is
+  clean, even though it is in no pack yet.
+- [ ] **2.6 (E, M)** Plays, saves and settings tables: move `DailyGamePlay`, `DailyGameSave`,
+  `DailyGameSetting` into the `games` schema, and `GamesPass` and `GamesPassPurchase` too.
+  Keep every row of the pass and purchase tables.
+- [ ] **2.8 (E, L)** Promotion for the `games` schema, in the engine repo: develop, staging,
+  main. A script (modelled on Atlas's `content-promote.ts`, but schema-aware) compares the
+  content tables between environments and copies reviewed rows forward. Plus the engine
+  repo's own branch flow and environment URLs. Atlas's script stops covering moved tables.
+- [ ] **2.7 (E, M)** Server exports for recording a play, finishing it (calls
+  `verifyGameResult`), and the leaderboard queries. Start and finish are idempotent, so a
+  second site opening the same day reuses the row and never overwrites a better result.
+
+## Stage 3: Release v4 (needs stages 1 and 2)
+
+- [ ] **3.1 (E, S)** Bump to 4.0.0 and write the migration notes for hosts.
+- [ ] **3.2 (E, S)** Bump the storage key `atlas-games:v2` to `v3`.
+- [ ] **3.3 (E, S)** Tag and publish (the `v*` tag triggers `publish.yml`). The user pushes it.
+
+## Stage 4: Atlas cutover (needs 3.3)
+
+Do on a feature branch off develop, then promote through the usual PRs.
+
+- [ ] **4.1 (A, S)** Upgrade to engine v4.
+- [ ] **4.2 (A, M)** `/games` and `/games/[game]` list and render only the latest live pack.
+  An unknown or unpackaged game id gives the 404 page. Keep `/games/premium` at its URL.
+- [ ] **4.3 (A, M)** Swap the Atlas `src/lib` game code for engine calls, then delete it:
+  `blackSwan*`, `boxPlot*`, `doodle*`, `putty*`, `wordweb`, `seafarer*`, `outlier/`,
+  `dailyGames` and the pipelines. Atlas keeps recording plays for its own leaderboard
+  through the engine's play functions.
+- [ ] **4.4 (A, M)** Remove unlimited and replay modes: `unlimitedActions`,
+  `lib/unlimitedPlay`, replay passes and their UI. They return per game later.
+- [ ] **4.5 (A, M)** Remove `/admin/games` and its subpages, and `DailyGameSetting` admin.
+- [ ] **4.6 (A, M)** Remove game badges: definitions, awarding in `lib/badges*`, mobile
+  badges, and the game entries in `/admin/badges`. The badge tables stay for non-game badges.
+- [ ] **4.7 (A, S)** Remove the `User` relations to the moved tables from Atlas's schema, and
+  drop `prisma.dailyGame*` usage. Re-run `prisma generate`.
+- [ ] **4.8 (A, S)** Note the shared auth requirements in the Atlas repo (see decoupling.md
+  section 7).
+- [ ] **4.9 (A, S)** Update the Version Log post and release label for the promotion.
+
+## Stage 5: Companion (needs 4.2; ships before 5.2)
+
+- [ ] **5.1 (C, M)** Remove games screens, tabs and API calls from the Expo app. Ship a build.
+- [ ] **5.2 (A, S)** Remove `/api/mobile/games` routes and `lib/mobileGameApi.ts` once the
+  new Companion build is out, so no installed build calls a missing endpoint.
+
+## Stage 6: Data clear (needs 4.2 on the target environment)
+
+Destructive. You run it. Backup immediately before production.
+
+- [ ] **6.1 (E, S)** Write the clear migration: truncate `DailyGamePlay`, `DailyGameSave`,
+  `DoodleSubmission`, `BlackSwanGuess`, and delete the game rows of `UserBadge` and `Badge`.
+  Explicitly leave `GamesPass`, `GamesPassPurchase` and all content tables alone.
+- [ ] **6.2 (E, S)** Dry run on a copy: row counts before and after for each table.
+- [ ] **6.3** Run on develop, check the site, then staging, then take a backup and run on
+  production.
+
+## Stage 7: Domain (no deployment yet)
+
+- [ ] **7.1 (user, S)** Add `games.study-atlas.com` in Cloudflare and as a Vercel domain with
+  no deployment attached.
+
+## Dependencies at a glance
+
+```
+0 prototype ──► 1 packs ──┐
+      └──────► 2 content ─┴─► 3 release v4 ─► 4 Atlas cutover ─► 6 data clear
+                                                   └─► 5 Companion ─► 5.2
+7 domain: any time
+```
+
+## Risks to watch while doing this
+
+- Stage 4.3 deletes a lot of Atlas code. Do it in small PRs so each one is reviewable.
+- Stage 2.6 moves the tables Atlas's leaderboard reads, so the leaderboard on develop is
+  broken until Stage 4 lands. Accepted: all work goes to the develop DB first and is
+  promoted to staging and production only when ready, so production is never in that state.
+- A clean `prisma generate` is not enough proof for 0.5. Run `db push --dry-run` equivalent
+  checks (`prisma migrate diff`) against develop.

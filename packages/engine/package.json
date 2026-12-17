@@ -1,7 +1,7 @@
 {
   "name": "@stoutalligator/engine",
-  "version": "3.17.0",
-  "description": "ATLAS daily games — Assumption Drift, Cube Rush, Box Plot, Risk Pool, Black Swan, Word Web, Doodle, Seafarer and Putty as themed React components",
+  "version": "3.18.0",
+  "description": "ATLAS daily games — Assumption Drift, Cube Rush, Box Plot, Risk Pool, Black Swan, Word Web, Doodle, Seafarer and Putty as themed React components, plus the database layer for their content (/db)",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -22,28 +22,50 @@
       "import": "./dist/server.js",
       "require": "./dist/server.cjs"
     },
-    "./styles.css": "./dist/styles.css"
+    "./styles.css": "./dist/styles.css",
+    "./db": {
+      "types": "./dist/db-entry.d.ts",
+      "import": "./dist/db.js",
+      "require": "./dist/db.cjs"
+    }
   },
   "sideEffects": ["**/*.css"],
   "files": ["dist"],
   "scripts": {
-    "build": "tsc --noEmit && vite build",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "build": "prisma generate && tsc --noEmit && vite build",
+    "test": "prisma generate && vitest run",
+    "typecheck": "prisma generate && tsc --noEmit",
+    "generate": "prisma generate",
+    "putty:pipeline": "tsx scripts/putty/pipeline.ts",
+    "putty:feedback": "tsx scripts/putty/feedback.ts"
   },
   "peerDependencies": {
-    "react": "^18.0.0 || ^19.0.0"
+    "react": "^18.0.0 || ^19.0.0",
+    "@prisma/client": "^6.19.0"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "prisma": "6.19.2",
     "react": "19.2.3",
+    "tsx": "^4.19.2",
     "vite": "^6.0.7",
     "vite-plugin-dts": "^4.3.0",
     "vitest": "^2.1.8",
-    "tsx": "^4.19.2"
+    "@prisma/client": "6.19.2"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "^6.19.2",
+    "pg": "^8.23.1"
+  },
+  "peerDependenciesMeta": {
+    "@prisma/client": {
+      "optional": true
+    }
   }
 }
