@@ -170,6 +170,7 @@ export function PuttyDay({ date, hole, round, onRound, history, note }: PuttyDay
               onFinished={onFinished}
               intro={!practice}
               title={`Putty #${plan.number}`}
+              date={plan.date}
             />
           </div>
         </div>

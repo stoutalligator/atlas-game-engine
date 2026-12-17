@@ -13,6 +13,7 @@ import {
   deckHalf,
   fairwayHalfAt,
   groundZ,
+  islesOf,
   pastShore,
   pointAlong,
   seaOn,
@@ -403,7 +404,7 @@ function meshBuilder() {
 function buildDeckMesh(h: GolfHole, decks: Deck[]): Mesh {
   const theme = THEMES[h.theme];
   const C = groundColors(theme);
-  const isles = h.feature === "skyIslands";
+  const isles = islesOf(h);
   const floor = h.floor ?? -40;
   const B = meshBuilder();
   const earth = hexToRgb(theme.rock);

@@ -319,6 +319,56 @@ function drawSky(
     const d = az - P.cam.yaw;
     return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < 1.3;
   };
+  if (weather.id === "night") {
+    // Stars, and a crescent moon over the hole.
+    ctx.fillStyle = "#ffffff";
+    for (const st of C.stars) {
+      if (!ahead(st.az)) continue;
+      const y = horizon - P.view.focal * Math.tan(st.el);
+      if (y < 0 || y > horizon - 8) continue;
+      ctx.globalAlpha = 0.3 + 0.45 * (st.s / 1.5);
+      ctx.fillRect(azToX(st.az), y, st.s, st.s);
+    }
+    ctx.globalAlpha = 1;
+    const mx = azToX(holeAz + 0.35);
+    const my = horizon - P.view.focal * 0.32;
+    const mr = P.view.focal * 0.04;
+    if (ahead(holeAz + 0.35)) {
+      const mg = ctx.createRadialGradient(mx, my, mr, mx, my, mr * 4);
+      mg.addColorStop(0, "rgba(220,230,255,0.35)");
+      mg.addColorStop(1, "rgba(220,230,255,0)");
+      ctx.fillStyle = mg;
+      ctx.fillRect(mx - mr * 4, my - mr * 4, mr * 8, mr * 8);
+      ctx.fillStyle = "#f1f5ff";
+      ctx.beginPath();
+      ctx.arc(mx, my, mr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = weather.skyTop;
+      ctx.beginPath();
+      ctx.arc(mx + mr * 0.45, my - mr * 0.2, mr * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (weather.id === "underwater") {
+    // Shafts of light slanting down from the surface, swaying slowly.
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (let k = 0; k < 6; k++) {
+      const x0 = ((k + 0.5) / 6) * w + Math.sin(C.seed * 0.001 + k * 1.7) * 30;
+      const g2 = ctx.createLinearGradient(0, 0, 0, Math.max(1, horizon));
+      g2.addColorStop(0, "rgba(200,245,255,0.16)");
+      g2.addColorStop(1, "rgba(200,245,255,0)");
+      ctx.fillStyle = g2;
+      ctx.beginPath();
+      ctx.moveTo(x0 - 14, 0);
+      ctx.lineTo(x0 + 14, 0);
+      ctx.lineTo(x0 + 70, horizon);
+      ctx.lineTo(x0 + 20, horizon);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
   if (weather.id === "space") {
     // Stars that stay put as you turn, and the Earth low in the sky.
     ctx.fillStyle = "#ffffff";
@@ -358,9 +408,11 @@ function drawSky(
   const cloudColor =
     weather.id === "ash"
       ? "rgba(62,48,50,0.85)"
-      : weather.id === "rain" || weather.id === "overcast" || weather.id === "snow"
-        ? "rgba(235,240,245,0.85)"
-        : "rgba(255,255,255,0.92)";
+      : weather.id === "night"
+        ? "rgba(40,52,90,0.8)"
+        : weather.id === "rain" || weather.id === "overcast" || weather.id === "snow"
+          ? "rgba(235,240,245,0.85)"
+          : "rgba(255,255,255,0.92)";
   for (const cl of C.clouds.slice(0, weather.clouds)) {
     let d = cl.az - P.cam.yaw;
     d = Math.atan2(Math.sin(d), Math.cos(d));
@@ -693,6 +745,28 @@ export function decorItem(
           break;
         }
         case "palm": {
+          if (theme.id === "reef") {
+            // Kelp: a few ribbons swaying in the current.
+            ctx.lineCap = "round";
+            for (let k = 0; k < 4; k++) {
+              const ox = (k - 1.5) * u * 0.14;
+              const lean = (sway * 6 + Math.sin(now * 1.1 + k + d.v) * 0.12) * u;
+              ctx.strokeStyle = k % 2 ? tone(leaf, -0.15) : tone(leaf, 0.08);
+              ctx.lineWidth = Math.max(1, u * 0.09);
+              ctx.beginPath();
+              ctx.moveTo(bx + ox, by);
+              ctx.bezierCurveTo(
+                bx + ox + lean * 0.4 + u * 0.15,
+                by - u * 0.8,
+                bx + ox + lean * 0.8 - u * 0.15,
+                by - u * 1.4,
+                bx + ox + lean,
+                by - u * (1.9 + (k % 2) * 0.25),
+              );
+              ctx.stroke();
+            }
+            break;
+          }
           // A curved trunk with rings, then fronds: the far ones dark, the near ones lit.
           const tx = bx + u * 0.15 + sway * u * 2;
           const ty = by - u * 1.9;
@@ -787,6 +861,32 @@ export function decorItem(
           ctx.fill();
           break;
         }
+        case "coral": {
+          // Branching coral in a bright colour, lit on its left.
+          const colors = ["#f472b6", "#fb923c", "#facc15", "#a78bfa", "#f87171"];
+          const c0 = colors[d.v % colors.length];
+          ctx.lineCap = "round";
+          const branch = (color: string, dx: number) => {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = Math.max(1, u * 0.09);
+            ctx.beginPath();
+            for (let k = 0; k < 5; k++) {
+              const a = -Math.PI / 2 + (k - 2) * 0.38;
+              const L = u * (0.45 + ((k + d.v) % 3) * 0.12);
+              const mx = bx + dx + Math.cos(a) * L * 0.5;
+              const my = by + Math.sin(a) * L * 0.5;
+              ctx.moveTo(bx + dx, by);
+              ctx.lineTo(mx, my);
+              ctx.lineTo(bx + dx + Math.cos(a - 0.3) * L, by + Math.sin(a - 0.3) * L);
+              ctx.moveTo(mx, my);
+              ctx.lineTo(bx + dx + Math.cos(a + 0.3) * L, by + Math.sin(a + 0.3) * L);
+            }
+            ctx.stroke();
+          };
+          branch(tone(c0, -0.3), u * 0.03);
+          branch(c0, 0);
+          break;
+        }
         case "bush": {
           litPuffs(
             ctx,
@@ -868,6 +968,21 @@ function drawWeather(
       ctx.beginPath();
       ctx.arc(x * w, y, ember ? 0.8 + d.l : 0.7 + d.l * 0.9, 0, Math.PI * 2);
       ctx.fill();
+    }
+    ctx.restore();
+  }
+  if (weather.id === "underwater") {
+    // Bubbles wobbling up.
+    ctx.save();
+    ctx.strokeStyle = "rgba(230,250,255,0.6)";
+    ctx.lineWidth = 1;
+    for (const [i, d] of C.drops.entries()) {
+      if (i % 3) continue;
+      const y = (1 - ((d.y + now * 0.05 * d.s) % 1)) * h;
+      const x = (((d.x + Math.sin(now * 1.6 + d.y * 23) * 0.01) % 1) + 1) % 1;
+      ctx.beginPath();
+      ctx.arc(x * w, y, 1.2 + d.l * 2.2, 0, Math.PI * 2);
+      ctx.stroke();
     }
     ctx.restore();
   }

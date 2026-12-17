@@ -272,13 +272,21 @@ export const ICE_RUN = 1.5;
 const ICY: ReadonlySet<Lie> = new Set(["fairway", "tee"]);
 
 /** How fast something rolling on a lie slows down on this hole (gravity and ice change it). */
-export function decelOn(h: Pick<GolfHole, "gravity" | "ice"> | undefined, lie: Lie): number {
+export function decelOn(
+  h: Pick<GolfHole, "gravity" | "ice" | "murk"> | undefined,
+  lie: Lie,
+): number {
   const g = h?.gravity ?? 1;
-  return (DECEL[lie] * g) / (h?.ice && ICY.has(lie) ? ICE_RUN : 1);
+  // Under the sea the water holds a rolling ball back a little.
+  return (DECEL[lie] * g) / (h?.ice && ICY.has(lie) ? ICE_RUN : 1) / (h?.murk ?? 1);
 }
 
-/** How much further everything flies on this hole than on Earth (twice as far on the Moon). */
-export const flightScale = (h: Pick<GolfHole, "gravity"> | undefined) => 1 / (h?.gravity ?? 1);
+/**
+ * How much further everything flies on this hole than on Earth: twice as far
+ * on the Moon; under the sea a little shorter, and quicker to come down (never slow).
+ */
+export const flightScale = (h: Pick<GolfHole, "gravity" | "murk"> | undefined) =>
+  (h?.murk ?? 1) / (h?.gravity ?? 1);
 
 /** Croquet: full power rolls this far on the green (10 m on fairway, 3 m in the rough). */
 export const CROQUET_GREEN = 25;
@@ -375,7 +383,7 @@ export function carryFor(
   item: ItemId,
   lie: Lie,
   s: Pick<Swing, "power" | "loft" | "spiral">,
-  h?: Pick<GolfHole, "gravity">,
+  h?: Pick<GolfHole, "gravity" | "murk">,
 ): number {
   const S = SPECS[item];
   const p = Math.max(0, s.power);
@@ -393,7 +401,7 @@ export function carryFor(
 export function reach(
   item: ItemId,
   lie: Lie = "fairway",
-  h?: Pick<GolfHole, "gravity" | "ice">,
+  h?: Pick<GolfHole, "gravity" | "ice" | "murk">,
 ): number {
   const run = decelOn(h, "fairway");
   if (item === "croquet")

@@ -7,7 +7,7 @@
 
 import { addDays, dayIndex, weekday } from "../../core/daily.js";
 import { hashString, mulberry32 } from "../../core/rng.js";
-import { FEATURES, type GolfHole, type HoleFeature, generateHole } from "./hole.js";
+import { FEATURES, type GolfHole, type HoleFeature, RARE_V2_EPOCH, generateHole } from "./hole.js";
 import { type DayLook, THEMES, type ThemeId, pickWeather } from "./themes.js";
 
 /** 0 = Monday … 6 = Sunday, from a JS weekday (0 = Sunday). */
@@ -70,8 +70,14 @@ export function dayLook(date: string): DayLook {
 const PAR3 = [0.75, 0.45, 0.15, 0, 0, 0, 0];
 const PAR5 = [0, 0, 0, 0.35, 0.7, 1, 1];
 
-/** The day's par: 3s early in the week, 4s midweek, 5s at the weekend. */
+/** The day's par: 3s early in the week, 4s midweek, 5s at the weekend (a signature hole brings its own). */
 export function parFor(date: string): number {
+  const sig = signatureFor(date);
+  return sig ? FEATURES[sig].pars[0] : weekPar(date);
+}
+
+/** The par the week's plan gives a day, before any signature hole. */
+function weekPar(date: string): number {
   const level = levelForWeekday(weekday(date));
   const rng = mulberry32(hashString(`putty:par:${date}`));
   for (let k = 0; k < 4; k++) rng();
@@ -95,19 +101,28 @@ function featuresFor(date: string): HoleFeature[] {
   const last = monday <= SCHEDULE_EPOCH ? null : featuresFor(addDays(monday, -7));
   const rng = mulberry32(hashString(`putty:features:${monday}`));
   for (let k = 0; k < 4; k++) rng();
-  const all = (Object.keys(FEATURES) as HoleFeature[]).filter((f) => !FEATURES[f].rare);
+  const all = (Object.keys(FEATURES) as HoleFeature[]).filter(
+    (f) => !FEATURES[f].rare && !FEATURES[f].signature,
+  );
   for (let i = all.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [all[i], all[j]] = [all[j], all[i]];
   }
   // Now and then a rare hole, on Friday, Saturday or Sunday.
-  const rare = (Object.keys(FEATURES) as HoleFeature[]).filter((f) => FEATURES[f].rare);
+  // (A later rare hole joins the draw from its first week, so weeks before stay as they were.)
+  const rare = (Object.keys(FEATURES) as HoleFeature[]).filter((f) => {
+    const spec = FEATURES[f];
+    return spec.rare && (!spec.since || monday >= spec.since);
+  });
   const rareRoll = rng();
-  const rareFeature = rare[Math.floor(rng() * rare.length)];
+  const drawn = rare[Math.floor(rng() * rare.length)];
+  // The later rare holes make their debuts first, one rare weekend each.
+  const debut = monday >= RARE_V2_EPOCH ? RARE_DEBUTS[rareWeeksBefore(monday)] : undefined;
+  const rareFeature = debut ?? drawn;
   const rareDay = 4 + Math.floor(rng() * 3);
   const week: HoleFeature[] = [];
   for (let d = 0; d < 7; d++) {
-    const par = parFor(addDays(monday, d));
+    const par = weekPar(addDays(monday, d));
     if (
       d === rareDay &&
       rareRoll < RARE_WEEKS &&
@@ -127,8 +142,59 @@ function featuresFor(date: string): HoleFeature[] {
   return week;
 }
 
+/** The later rare holes, in the order they first come round. */
+const RARE_DEBUTS: readonly HoleFeature[] = ["nightGolf", "treetops", "underwater"];
+
+const rareCounts = new Map<string, number>();
+/** Weeks with a rare hole from the later rare holes' first week up to (not including) this one. */
+function rareWeeksBefore(monday: string): number {
+  if (monday <= RARE_V2_EPOCH) return 0;
+  const hit = rareCounts.get(monday);
+  if (hit !== undefined) return hit;
+  const prev = addDays(monday, -7);
+  const n = rareWeeksBefore(prev) + (featuresFor(prev).some((f) => FEATURES[f].rare) ? 1 : 0);
+  rareCounts.set(monday, n);
+  return n;
+}
+
 export const featureFor = (date: string): HoleFeature =>
-  featuresFor(date)[levelForWeekday(weekday(date))];
+  signatureFor(date) ?? featuresFor(date)[levelForWeekday(weekday(date))];
+
+// ── signature holes ───────────────────────────────────────────────────────
+
+/** The first signature hole: a Wednesday well past any schedule already reviewed. */
+export const SIGNATURE_EPOCH = "2027-01-13";
+/** Days between signature holes. */
+export const SIGNATURE_EVERY = 14;
+/** The signature holes, in the order they come round. */
+export const SIGNATURE_ORDER: readonly HoleFeature[] = [
+  "goldenBell",
+  "roadHole",
+  "postageStamp",
+  "churchPews",
+  "cliffCarry",
+];
+
+/**
+ * The signature hole on a date, if it's one of theirs: every other Wednesday
+ * from the epoch, round the five in turn. Everyone gets the same one.
+ */
+export function signatureFor(date: string): HoleFeature | null {
+  if (date < SIGNATURE_EPOCH) return null;
+  const days = dayIndex(date) - dayIndex(SIGNATURE_EPOCH);
+  if (days % SIGNATURE_EVERY) return null;
+  return SIGNATURE_ORDER[(days / SIGNATURE_EVERY) % SIGNATURE_ORDER.length];
+}
+
+/** The next signature hole on or after a date. */
+export function nextSignature(date: string): { date: string; feature: HoleFeature } {
+  let d = date < SIGNATURE_EPOCH ? SIGNATURE_EPOCH : date;
+  for (let k = 0; k < SIGNATURE_EVERY; k++, d = addDays(d, 1)) {
+    const f = signatureFor(d);
+    if (f) return { date: d, feature: f };
+  }
+  return { date: SIGNATURE_EPOCH, feature: SIGNATURE_ORDER[0] };
+}
 
 export interface DayPlan {
   date: string;

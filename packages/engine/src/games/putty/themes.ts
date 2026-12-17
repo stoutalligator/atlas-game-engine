@@ -16,9 +16,21 @@ export type ThemeId =
   | "city"
   | "moon"
   | "glacier"
-  | "dunes";
-export type WeatherId = "sunny" | "overcast" | "sunset" | "rain" | "snow" | "ash" | "space";
-export type DecorKind = "tree" | "pine" | "palm" | "cactus" | "rock" | "bush" | "flowers";
+  | "dunes"
+  | "night"
+  | "canopy"
+  | "reef";
+export type WeatherId =
+  | "sunny"
+  | "overcast"
+  | "sunset"
+  | "rain"
+  | "snow"
+  | "ash"
+  | "space"
+  | "night"
+  | "underwater";
+export type DecorKind = "tree" | "pine" | "palm" | "cactus" | "rock" | "bush" | "flowers" | "coral";
 
 export interface Theme {
   id: ThemeId;
@@ -41,7 +53,7 @@ export interface Theme {
   /** The playing surface's own colours where it isn't grass (ice, regolith, roof turf). */
   turf?: { fairway: string; rough: string };
   /** What lies past the horizon instead of the park's hills. */
-  horizon?: "clouds" | "skyline" | "moon";
+  horizon?: "clouds" | "skyline" | "moon" | "canopy";
   /** Decorations scattered around the course, by weight. */
   decor: [DecorKind, number][];
   /** Canopy colours for trees. */
@@ -354,6 +366,83 @@ export const THEMES: Record<ThemeId, Theme> = {
       ["sunset", 4],
     ],
   },
+  // Parks only the later rare holes play in (never in the weekly rotation).
+  night: {
+    id: "night",
+    name: "Floodlit Park",
+    special: true,
+    ground: "#5f9a4e",
+    groundFar: "#4f8442",
+    felt: "#2f9e5a",
+    sand: "#e6d39c",
+    water: "#2f6fa8",
+    waterHi: "#7fb8e8",
+    hills: "#2f4f3a",
+    hillsFar: "#3a5068",
+    rock: "#8a929a",
+    decor: [
+      ["tree", 6],
+      ["bush", 3],
+      ["rock", 1],
+    ],
+    leaves: ["#3e9a43", "#2f8a3e"],
+    flag: "#22d3ee",
+    weathers: [["night", 1]],
+  },
+  canopy: {
+    id: "canopy",
+    name: "Treetops",
+    special: true,
+    horizon: "canopy",
+    // The forest floor, far below.
+    ground: "#2f5d2a",
+    groundFar: "#4f7f4a",
+    felt: "#2f9e5a",
+    sand: "#e9d6a0",
+    water: "#3f9be0",
+    waterHi: "#8fd0ff",
+    hills: "#2f6b34",
+    hillsFar: "#7fae84",
+    // The platforms' undersides: bark and branches.
+    rock: "#6b4a2f",
+    turf: { fairway: "#7cc35f", rough: "#3f8f3a" },
+    decor: [
+      ["tree", 6],
+      ["bush", 3],
+      ["flowers", 1],
+    ],
+    leaves: ["#3e9a43", "#4fae4a", "#2f8a3e"],
+    flag: "#f97316",
+    weathers: [
+      ["sunny", 4],
+      ["sunset", 2],
+      ["overcast", 1],
+    ],
+  },
+  reef: {
+    id: "reef",
+    name: "Coral Reef",
+    special: true,
+    ground: "#d8c28e",
+    groundFar: "#4f9fb0",
+    felt: "#2fa37f",
+    sand: "#f4e3b3",
+    // Trenches: deep blue.
+    water: "#0d3b66",
+    waterHi: "#3f8fc8",
+    hills: "#2a7f96",
+    hillsFar: "#5fb3c4",
+    rock: "#8a7aa0",
+    turf: { fairway: "#6cc49f", rough: "#8fb88a" },
+    decor: [
+      ["coral", 6],
+      ["rock", 3],
+      ["palm", 2],
+    ],
+    leaves: ["#2e8b57", "#3aa676", "#4fbf8a"],
+    flag: "#f472b6",
+    weathers: [["underwater", 1]],
+  },
 };
 
 export interface Weather {
@@ -437,6 +526,26 @@ export const WEATHER: Record<WeatherId, Weather> = {
     tint: "#ffffff",
     tintAlpha: 0,
     sun: true,
+    clouds: 0,
+  },
+  night: {
+    id: "night",
+    name: "Under the lights",
+    skyTop: "#040818",
+    skyBottom: "#1b2a4e",
+    tint: "#26366e",
+    tintAlpha: 0.42,
+    sun: false,
+    clouds: 1,
+  },
+  underwater: {
+    id: "underwater",
+    name: "Underwater",
+    skyTop: "#0b4f72",
+    skyBottom: "#3fa6b8",
+    tint: "#1d7f9a",
+    tintAlpha: 0.22,
+    sun: false,
     clouds: 0,
   },
 };

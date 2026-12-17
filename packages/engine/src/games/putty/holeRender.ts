@@ -16,10 +16,12 @@ import {
   groundAt,
   groundZ,
   inPatch,
+  islesOf,
   pointAlong,
   seaOn,
   shoreAt,
 } from "./hole.js";
+import { type Holiday, drawHolidayMarker, drawHolidayOverlay } from "./holiday.js";
 import { type ItemId, type ShotResult, frameAt, sticks } from "./items.js";
 import {
   type Item,
@@ -97,6 +99,8 @@ export interface HoleScene {
   guide: { from: Vec2; angle: number; length: number } | null;
   /** Spots played from so far. */
   trail: Vec2[];
+  /** The day's holiday dressing, if any. */
+  holiday?: Holiday | null;
 }
 
 const BALL_COLORS: Record<ItemId, string> = {
@@ -438,12 +442,15 @@ export function drawHole(
         if (!c) return;
         const r = Math.max(2, (P.view.focal / c[2]) * 0.12);
         groundShadow(ctx, P, x, y, 0.1, 0, z);
-        drawCroquetBall(ctx, c[0], c[1], r, theme.flag);
+        const foot = st.holiday && P.project([x, y, z]);
+        if (st.holiday && foot) drawHolidayMarker(ctx, st.holiday, foot[0], foot[1], r * 1.6);
+        else drawCroquetBall(ctx, c[0], c[1], r, theme.flag);
       },
     };
     items.push(above(marker, x, y));
   }
-  items.push(above(flagItem(ctx, P, h, theme, st.now), h.pin.x, h.pin.y));
+  const flagTheme = st.holiday ? { ...theme, flag: st.holiday.flag } : theme;
+  items.push(above(flagItem(ctx, P, h, flagTheme, st.now), h.pin.x, h.pin.y));
   if (st.obj) items.push(above(objItem(ctx, P, h, st.obj), st.obj.x, st.obj.y));
   items.sort((a, b) => b.depth - a.depth);
   for (const it of items) it.draw();
@@ -505,6 +512,34 @@ export function drawHole(
       st.obj ? (P.project([st.obj.x, st.obj.y, st.obj.z])?.slice(0, 2) as [number, number]) : null,
     );
   drawWeatherOverlay(ctx, P, lookOf(h), st.now);
+  if (h.weather === "night") nightLights(ctx, P, h, st);
+  if (st.holiday) drawHolidayOverlay(ctx, P, st.holiday, st.now, h.weather === "snow");
+}
+
+/**
+ * Night golf: the pin, the cup and the ball glow, drawn over the dark so
+ * they can be followed (the ball's glow brightest while it flies).
+ */
+function nightLights(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, st: HoleScene) {
+  const glow = (x: number, y: number, z: number, size: number, color: string, a: number) => {
+    const c = P.project([x, y, z]);
+    if (!c) return;
+    const r = Math.max(6, (P.view.focal * size) / c[2]);
+    const g = ctx.createRadialGradient(c[0], c[1], 0, c[0], c[1], r);
+    g.addColorStop(0, color.replace("A", String(a)));
+    g.addColorStop(1, color.replace("A", "0"));
+    ctx.fillStyle = g;
+    ctx.fillRect(c[0] - r, c[1] - r, r * 2, r * 2);
+  };
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const pz = groundZ(h, h.pin.x, h.pin.y);
+  const pulse = 0.75 + 0.25 * Math.sin(st.now * 2.4);
+  glow(h.pin.x, h.pin.y, pz + 2.2, 1.6, "rgba(34,211,238,A)", 0.55 * pulse);
+  glow(h.pin.x, h.pin.y, pz + 0.05, 0.9, "rgba(190,255,255,A)", 0.5);
+  const o = st.obj;
+  if (o) glow(o.x, o.y, o.z + 0.05, 0.55, "rgba(180,255,140,A)", 0.85);
+  ctx.restore();
 }
 
 /** The hole's look for the backdrop: its park, its weather, and which way the sea lies. */
@@ -1066,7 +1101,12 @@ export function drawPlan(
   }
   if (h.decks) {
     // Islands or roofs over the drop: the sky's blue, or the street.
-    ctx.fillStyle = h.feature === "skyIslands" ? "#bfe3fb" : shade(theme.ground, -0.15);
+    ctx.fillStyle =
+      h.feature === "skyIslands"
+        ? "#bfe3fb"
+        : h.feature === "treetops"
+          ? theme.ground
+          : shade(theme.ground, -0.15);
     ctx.fillRect(0, 0, w, hh);
     const decks = new Path2D();
     for (const d of h.decks) {
@@ -1088,7 +1128,7 @@ export function drawPlan(
       ring.forEach((p, i) => (i ? decks.lineTo(X(p), Y(p)) : decks.moveTo(X(p), Y(p))));
       decks.closePath();
     }
-    ctx.fillStyle = h.feature === "skyIslands" ? shade(theme.rock, 0.1) : shade(theme.rock, -0.2);
+    ctx.fillStyle = islesOf(h) ? shade(theme.rock, 0.1) : shade(theme.rock, -0.2);
     ctx.save();
     ctx.translate(0, 2);
     ctx.fill(decks);

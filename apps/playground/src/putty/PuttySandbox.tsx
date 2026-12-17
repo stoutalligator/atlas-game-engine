@@ -100,7 +100,8 @@ export function PuttySandbox() {
           {jumps.map(([f, d]) => (
             <option key={f} value={d}>
               {FEATURES[f].name}
-              {FEATURES[f].rare ? " (rare)" : ""} · {formatDateLabel(d)}
+              {FEATURES[f].rare ? " (rare)" : FEATURES[f].signature ? " (signature)" : ""} ·{" "}
+              {formatDateLabel(d)}
             </option>
           ))}
         </select>

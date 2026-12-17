@@ -34,6 +34,7 @@ import {
   tossHeight,
 } from "./controls.js";
 import {
+  FEATURES,
   type GolfHole,
   LIQUIDS,
   type Vec2,
@@ -46,6 +47,7 @@ import {
   pointAlong,
 } from "./hole.js";
 import { type ItemPose, drawHole, drawPlan, tracerOf } from "./holeRender.js";
+import { holidayFor } from "./holiday.js";
 import {
   CROQUET_GREEN,
   DECEL,
@@ -223,6 +225,8 @@ export interface PuttyPlayProps {
   intro?: boolean;
   /** Shown over the flyover, e.g. "Putty #12". */
   title?: string;
+  /** The day played ("YYYY-MM-DD"), for its holiday dressing. */
+  date?: string;
 }
 
 /** The flyover takes a little longer over a long hole. */
@@ -270,7 +274,16 @@ const PLAY_RATE = 1.35;
 /** How long after a swing a click anywhere on the page is ignored. */
 const QUIET_MS = 500;
 
-export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title }: PuttyPlayProps) {
+export function PuttyPlay({
+  hole,
+  save,
+  onSave,
+  onFinished,
+  intro = true,
+  title,
+  date,
+}: PuttyPlayProps) {
+  const holiday = useMemo(() => holidayFor(date), [date]);
   const fresh = save.strokes === 0 && !save.done;
   const [phase, setPhase] = useState<Phase>(() =>
     save.done ? "done" : intro && fresh ? "intro" : "aim",
@@ -1192,6 +1205,7 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         aim: aimRing(),
         guide: guide(),
         trail: S.log.map((l) => l.from),
+        holiday,
       });
       drawFx(ctx, P, nowS);
       drawControl(ctx, w, h, nowS);
@@ -1613,7 +1627,11 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
         {phase === "intro" && (
           <>
             <div className="pt-title-card">
-              {title && <span className="pt-title-kicker">{title}</span>}
+              {(title || holiday) && (
+                <span className="pt-title-kicker">
+                  {[title, holiday?.greeting].filter(Boolean).join(" · ")}
+                </span>
+              )}
               <b>{featureName(hole)}</b>
               <span className="pt-title-par">
                 Par {hole.par} · {Math.round(hole.length)} m
@@ -1623,6 +1641,11 @@ export function PuttyPlay({ hole, save, onSave, onFinished, intro = true, title 
                 {hole.wind.speed > 0 ? ` · wind ${mph(hole.wind.speed)} mph` : ""}
               </span>
               {holeRule(hole) && <span className="pt-title-rule">{holeRule(hole)}</span>}
+              {FEATURES[hole.feature].inspiredBy && (
+                <span className="pt-title-rule">
+                  Signature hole · inspired by {FEATURES[hole.feature].inspiredBy}
+                </span>
+              )}
             </div>
             <div className="pt-hint pt-hint-skip">Tap to skip the flyover</div>
           </>
