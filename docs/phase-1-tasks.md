@@ -125,7 +125,8 @@ Destructive. You run it. Backup immediately before production.
 ## Risks to watch while doing this
 
 - Stage 4.3 deletes a lot of Atlas code. Do it in small PRs so each one is reviewable.
-- Stage 2.6 moves the tables Atlas's leaderboard reads. Stage 4 must land in the same
-  promotion window, or Atlas's leaderboard breaks on develop.
+- Stage 2.6 moves the tables Atlas's leaderboard reads, so the leaderboard on develop is
+  broken until Stage 4 lands. Accepted: all work goes to the develop DB first and is
+  promoted to staging and production only when ready, so production is never in that state.
 - A clean `prisma generate` is not enough proof for 0.5. Run `db push --dry-run` equivalent
   checks (`prisma migrate diff`) against develop.
