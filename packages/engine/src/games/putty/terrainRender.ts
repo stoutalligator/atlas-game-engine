@@ -42,6 +42,12 @@ interface Mesh {
   rgb: [number, number, number][];
   /** Colours that are open water: they haze towards the sky, not the land. */
   wet: Set<number>;
+  /**
+   * A wall's outward normal, x y z per quad (zeros for ground, which is seen
+   * from above): a wall facing away from the camera isn't drawn, so the
+   * underside of a deck's rim never shows through its grass.
+   */
+  n: Float32Array;
 }
 
 const ROW = 5.5;
@@ -304,7 +310,8 @@ function buildMesh(h: GolfHole): Mesh {
       n++;
     }
   }
-  return { v, q, color, rgb, wet };
+  // All ground, seen from above: no walls to turn away.
+  return { v, q, color, rgb, wet, n: new Float32Array(color.length * 3) };
 }
 
 function meshFor(h: GolfHole): Mesh {
@@ -323,6 +330,7 @@ function meshBuilder() {
   const V: number[] = [];
   const Q: number[] = [];
   const COL: number[] = [];
+  const N: number[] = [];
   const rgb: [number, number, number][] = [];
   const index = new Map<string, number>();
   const vert = (x: number, y: number, z: number) => {
@@ -384,11 +392,14 @@ function meshBuilder() {
     }
     Q.push(...ids);
     COL.push(ci);
+    if (out) N.push(nx, ny, nz);
+    else N.push(0, 0, 0);
   };
   const done = (): Mesh => ({
     v: Float64Array.from(V),
     q: Uint32Array.from(Q),
     color: Uint16Array.from(COL),
+    n: Float32Array.from(N),
     rgb,
     wet: new Set(),
   });
@@ -606,6 +617,16 @@ export function terrainItems(ctx: CanvasRenderingContext2D, P: Projector, h: Gol
     const d = M.q[k * 4 + 3];
     const far = Math.max(cz[a], cz[b], cz[c], cz[d]);
     if (far < NEAR || far > 1400) continue;
+    const nx = M.n[k * 3];
+    const ny = M.n[k * 3 + 1];
+    const nz = M.n[k * 3 + 2];
+    if (nx || ny || nz) {
+      // A wall turned away from the camera: hidden behind what's in front of it.
+      const ex = P.cam.x - (M.v[a * 3] + M.v[c * 3]) / 2;
+      const ey = P.cam.y - (M.v[a * 3 + 1] + M.v[c * 3 + 1]) / 2;
+      const ez = P.cam.z - (M.v[a * 3 + 2] + M.v[c * 3 + 2]) / 2;
+      if (nx * ex + ny * ey + nz * ez < 0) continue;
+    }
     const near = Math.min(cz[a], cz[b], cz[c], cz[d]);
     const step = Math.min(HAZE_STEPS, Math.max(0, Math.round(((far - 80) / 560) * HAZE_STEPS)));
     const color = fill(M.color[k], step);
