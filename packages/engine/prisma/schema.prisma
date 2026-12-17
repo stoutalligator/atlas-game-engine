@@ -427,3 +427,104 @@ model SeafarerVoyage {
   @@index([packId])
   @@schema("games")
 }
+
+/// Plays, saves, settings and the Games Premium pass. `userId` columns point at the study site's User table;
+/// the foreign keys are SQL-only (see the migration), because Prisma cannot model a relation across schemas.
+
+/// Which daily games ATLAS hosts, and their order. Rows are keyed by the
+/// engine's game id; games without a row fall back to the catalog defaults.
+model DailyGameSetting {
+  gameId    String   @id
+  enabled   Boolean  @default(true)
+  sortOrder Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@schema("games")
+}
+
+/// One row per player per daily puzzle: created when they open it, completed
+/// when the server has verified their finish. Feeds the leaderboards.
+model DailyGamePlay {
+  id          String    @id @default(cuid())
+  userId      String
+  gameId      String
+  /// "all" for games shared across exams; the exam slug for Assumption Drift.
+  scope       String
+  /// The puzzle's date (YYYY-MM-DD), in the player's local calendar.
+  puzzleDate  String
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+  solved      Boolean   @default(false)
+  durationSec Int?
+  moves       Int?
+  hints       Int?
+  correct     Int?
+  total       Int?
+  /// Black Swan: points (out of 700) and mean rarity position, the tie-break.
+  score       Int?
+  rarity      Float?
+
+  @@unique([userId, gameId, scope, puzzleDate])
+  @@index([gameId, scope, puzzleDate])
+  @@schema("games")
+}
+
+/// A daily game's saved state, as the game engine stores it (one day's progress, or the
+/// player's history for a game), so a puzzle started or finished on one device opens the
+/// same way on another — the website or the iOS app. Keys are the engine's storage keys
+/// ("atlas-games:v2:<game>:<YYYY-MM-DD>" or "atlas-games:v2:<game>:history"); see
+/// src/lib/dailyGameSaves.ts.
+model DailyGameSave {
+  userId    String
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, key])
+  @@schema("games")
+}
+
+/// Games Premium: replay or catch up on this week's daily puzzles. One row per
+/// player who bought (or was given) the pass. Any active paid exam or course
+/// pass also counts as Games Premium (src/lib/gamesPass.ts, hasGamesPremium).
+model GamesPass {
+  userId    String    @id
+  /// When the pass ends; null = open-ended (admin grant).
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@schema("games")
+}
+
+enum PurchaseStatus {
+  PENDING
+  PAID
+  REFUNDED
+  DISPUTED
+
+  @@schema("games")
+}
+
+/// A Games Premium checkout (Stripe, one-time payment), like Purchase but not tied to an exam.
+model GamesPassPurchase {
+  id                    String         @id @default(cuid())
+  userId                String?
+  email                 String
+  status                PurchaseStatus @default(PENDING)
+  amountCents           Int
+  currency              String         @default("usd")
+  passMonths            Int
+  stripeCheckoutSession String         @unique
+  stripePaymentIntent   String?        @unique
+  receiptUrl            String?
+  /// When the pass this purchase extended now ends.
+  accessExpiresAt       DateTime?
+  paidAt                DateTime?
+  refundedAt            DateTime?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  @@index([userId])
+  @@schema("games")
+}
