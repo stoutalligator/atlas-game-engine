@@ -1,5 +1,5 @@
 // Putty's daily hole: a par 3, 4 or 5 at real golf scale (about 140 m to
-// 555 m), played with a bag of nine items. Tee at the origin, the hole running
+// 555 m), played with a bag of items. Tee at the origin, the hole running
 // up +y: a mown fairway along a centre line (straight, or a dogleg), rough
 // either side out to the out-of-bounds line, trees, sand and water, and a
 // pitched green whose slopes roll a croquet ball or a soccer ball. Each hole
@@ -11,6 +11,7 @@
 // (everything flies twice as far) or a glacier with an icy fairway.
 
 import { type Rng, mulberry32 } from "../../core/rng.js";
+import type { ItemId } from "./items.js";
 import {
   type DayLook,
   type DecorKind,
@@ -388,6 +389,10 @@ export interface GolfHole {
   oases?: Patch[];
   /** Under the sea: share of the usual carry and roll a shot keeps in the water. */
   murk?: number;
+  /** The items dealt for this hole (from `BAG_EPOCH`; before it, the classic nine). */
+  bag?: ItemId[];
+  /** Which tuning of the items it's played with: 2 with a dealt bag (see `specOf`). */
+  kit?: number;
 }
 
 export type Lie = "tee" | "fairway" | "fringe" | "green" | "rough" | "sand" | "water" | "oob";

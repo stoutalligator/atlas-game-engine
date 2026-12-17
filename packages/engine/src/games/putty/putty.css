@@ -219,6 +219,17 @@
   font-weight: 800;
   color: #fde68a;
 }
+/* The picked item's weakness, under how to play it. */
+.pt-hint-con {
+  display: block;
+  margin-top: 3px;
+  font-weight: 600;
+  color: #fecaca;
+}
+.pt-hint-con b {
+  font-weight: 800;
+  color: #fca5a5;
+}
 .pt-hint-low {
   bottom: auto;
   top: 50px;

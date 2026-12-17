@@ -15,10 +15,11 @@ import {
   pointAlong,
 } from "./hole.js";
 import {
-  ITEMS,
   type ItemId,
   type ShotResult,
   type Swing,
+  bagOf,
+  groundOnly,
   reach,
   simulate,
   swing,
@@ -82,11 +83,17 @@ export function bestShot(h: GolfHole, from: Vec2, bag: ItemId[], dt = 1 / 60): P
     if (r > 0 && item !== "softball")
       powers.push(Math.min(1, d / r), Math.min(1, (d / r) * 0.97), Math.min(1, (d / r) ** 2));
     const lofts = item === "soccer" ? [0, 1] : item === "softball" ? [0.5, 0.75, 0.95] : [0.5];
-    const curves = item === "frisbee" || item === "soccer" ? [0, -0.7, 0.7] : [0];
+    const curves =
+      item === "boomerang"
+        ? [0, -0.5, 0.5, -1, 1]
+        : item === "frisbee" || item === "soccer"
+          ? [0, -0.7, 0.7]
+          : [0];
     for (const [ti, base] of targets.entries()) {
       for (const off of ti === 0 ? [-0.03, 0, 0.03] : [-0.06, 0, 0.06]) {
         for (const power of powers) {
           if (item === "croquet" && d > 40) continue;
+          if (groundOnly(item) && r < d * 0.25) continue;
           for (const loft of lofts) {
             for (const curve of curves) {
               const sw = swing(base + off, power, { loft, curve, bendsBack: curve !== 0 });
@@ -124,6 +131,11 @@ export const WOBBLE: Record<ItemId, { aim: number; power: number; curve: number 
   javelin: { aim: 0.035, power: 0.08, curve: 0 },
   cornhole: { aim: 0.04, power: 0.1, curve: 0 },
   croquet: { aim: 0.025, power: 0.1, curve: 0 },
+  bowling: { aim: 0.02, power: 0.1, curve: 0 },
+  lacrosse: { aim: 0.04, power: 0.08, curve: 0 },
+  boomerang: { aim: 0.05, power: 0.1, curve: 0.2 },
+  puck: { aim: 0.035, power: 0.1, curve: 0 },
+  plane: { aim: 0.06, power: 0.1, curve: 0.1 },
 };
 
 /** Gaussian-ish noise. */
@@ -132,7 +144,7 @@ const gauss = (rng: Rng) => (rng() + rng() + rng() + rng() - 2) * 0.866;
 /** Play the hole. With noise, each chosen swing is a little off, like a person's. */
 export function playHole(h: GolfHole, noise = 0, seed = 1): BotRound {
   const rng = mulberry32(seed);
-  let bag = [...ITEMS];
+  let bag = [...bagOf(h)];
   let at = { ...h.tee };
   let strokes = 0;
   const items: ItemId[] = [];

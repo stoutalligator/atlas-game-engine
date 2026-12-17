@@ -41,11 +41,16 @@ import { type Mat3, apply } from "./spin3d.js";
 import {
   drawArrow,
   drawBag,
+  drawBoomerang,
+  drawBowlingBall,
   drawCroquetBall,
   drawDisc,
   drawFootball,
   drawGolfBall,
   drawJavelin,
+  drawLacrosseBall,
+  drawPlane,
+  drawPuck,
   drawSoccerBall,
   drawSoftball,
 } from "./sprites.js";
@@ -113,6 +118,11 @@ const BALL_COLORS: Record<ItemId, string> = {
   javelin: "#cbd5e1",
   cornhole: "#dc2626",
   croquet: "#2563eb",
+  bowling: "#1e293b",
+  lacrosse: "#f97316",
+  boomerang: "#d39a5c",
+  puck: "#111111",
+  plane: "#ffffff",
 };
 const SIZES: Record<ItemId, number> = {
   driver: 0.021,
@@ -124,6 +134,11 @@ const SIZES: Record<ItemId, number> = {
   javelin: 1.3,
   cornhole: 0.08,
   croquet: 0.045,
+  bowling: 0.11,
+  lacrosse: 0.032,
+  boomerang: 0.3,
+  puck: 0.038,
+  plane: 0.2,
 };
 
 /** How far the middle of a resting item's sprite is above the ground, in sprite radii. */
@@ -137,6 +152,11 @@ const REST_LIFT: Record<ItemId, number> = {
   javelin: 0,
   cornhole: 0.4,
   croquet: 0.9,
+  bowling: 0.9,
+  lacrosse: 0.9,
+  boomerang: 0.15,
+  puck: 0.2,
+  plane: 0.3,
 };
 
 /** Half-width of a resting item's contact shadow, in sprite radii. */
@@ -150,6 +170,11 @@ const REST_SHADOW: Record<ItemId, number> = {
   javelin: 0,
   cornhole: 1,
   croquet: 0.8,
+  bowling: 0.85,
+  lacrosse: 0.8,
+  boomerang: 1.05,
+  puck: 1.05,
+  plane: 0.9,
 };
 
 const css = (c: number[]) => `rgb(${c.map(Math.round).join(",")})`;
@@ -998,6 +1023,21 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
           break;
         case "croquet":
           drawCroquetBall(ctx, c[0], c[1], r, BALL_COLORS.croquet, view);
+          break;
+        case "bowling":
+          drawBowlingBall(ctx, c[0], c[1], r, o.spin);
+          break;
+        case "lacrosse":
+          drawLacrosseBall(ctx, c[0], c[1], r);
+          break;
+        case "boomerang":
+          drawBoomerang(ctx, c[0], c[1], r * 1.1, o.spin, 0.35 + 0.2 * air);
+          break;
+        case "puck":
+          drawPuck(ctx, c[0], c[1], r * 1.1, 0.42);
+          break;
+        case "plane":
+          drawPlane(ctx, c[0], c[1], r * 1.2, rel, Math.sin(o.spin * 0.7) * 0.4 * air);
           break;
         default:
           drawGolfBall(ctx, c[0], c[1], r, view);

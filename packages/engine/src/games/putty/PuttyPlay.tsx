@@ -49,17 +49,15 @@ import {
 import { type ItemPose, drawHole, drawPlan, tracerOf } from "./holeRender.js";
 import { holidayFor } from "./holiday.js";
 import {
-  CROQUET_GREEN,
-  DECEL,
   type EventKind,
-  ITEMS,
   type ItemId,
   type Outcome,
   SPECS,
   type ShotResult,
+  bagOf,
   carryFor,
-  decelOn,
   frameAt,
+  groundOnly,
   reach,
   simulate,
   sticks,
@@ -67,7 +65,7 @@ import {
 } from "./items.js";
 import { type Camera, type Projector, makeProjector } from "./render.js";
 import { IDENTITY, type Mat3, rollOn, spinInAir } from "./spin3d.js";
-import { drawJavelin, drawSoccerBall, drawSoftball } from "./sprites.js";
+import { drawJavelin, drawPuck, drawSoccerBall, drawSoftball } from "./sprites.js";
 import { THEMES, WEATHER } from "./themes.js";
 
 /** Storage that never throws (private mode, sandboxed frames). */
@@ -133,7 +131,7 @@ export interface RoundSave {
 export const freshRound = (h: GolfHole): RoundSave => ({
   strokes: 0,
   spot: { ...h.tee },
-  bag: [...ITEMS],
+  bag: [...bagOf(h)],
   log: [],
   done: false,
   holed: false,
@@ -163,6 +161,11 @@ const HINTS: Record<ItemId, string> = {
   javelin: "Hold to run up · slide to aim · let go before the line",
   cornhole: "Swipe up to toss the bag",
   croquet: "Hold to swing the mallet back · let go to strike · slide to fine-aim",
+  bowling: "Swipe up to bowl it · it runs far down slopes",
+  lacrosse: "Pull back to aim and power · let go when the needle is centred",
+  boomerang: "Swipe up to throw · curve the swipe to bend it hard",
+  puck: "Hold to wind up the stick · let go to slap it · slide to fine-aim",
+  plane: "Swipe up to launch it · it rides the wind",
 };
 
 /** Names short enough for nine buttons across a phone. */
@@ -176,6 +179,11 @@ const SHORT: Record<ItemId, string> = {
   javelin: "Javelin",
   cornhole: "Bag",
   croquet: "Mallet",
+  bowling: "Bowling",
+  lacrosse: "Lacrosse",
+  boomerang: "Boomerang",
+  puck: "Puck",
+  plane: "Plane",
 };
 
 const LAUNCH_SFX: Record<ItemId, Sfx> = {
@@ -188,6 +196,11 @@ const LAUNCH_SFX: Record<ItemId, Sfx> = {
   javelin: "whoosh",
   cornhole: "whoosh",
   croquet: "tap",
+  bowling: "tap",
+  lacrosse: "whoosh",
+  boomerang: "whoosh",
+  puck: "strike",
+  plane: "whoosh",
 };
 const EVENT_SFX: Partial<Record<EventKind, Sfx>> = {
   canopy: "leaves",
@@ -299,6 +312,11 @@ const AIR_SPIN: Record<ItemId, number> = {
   javelin: 0,
   cornhole: 3.2,
   croquet: 0,
+  bowling: 0,
+  lacrosse: 8,
+  boomerang: 26,
+  puck: 4,
+  plane: 0,
 };
 const ROLL_SPIN: Record<ItemId, number> = {
   driver: 14,
@@ -310,9 +328,21 @@ const ROLL_SPIN: Record<ItemId, number> = {
   javelin: 0,
   cornhole: 0,
   croquet: 10,
+  bowling: 4,
+  lacrosse: 12,
+  boomerang: 0,
+  puck: 2,
+  plane: 0,
 };
 /** Balls whose markings turn in 3D: forward over the turf, backspin in the air. */
-const ROLLS_3D: ReadonlySet<ItemId> = new Set(["softball", "soccer", "croquet", "driver"]);
+const ROLLS_3D: ReadonlySet<ItemId> = new Set([
+  "softball",
+  "soccer",
+  "croquet",
+  "driver",
+  "bowling",
+  "lacrosse",
+]);
 /** Presses above this fraction of the view's height turn the aim instead of playing. */
 const PAN_ZONE = 0.34;
 const PLAY_RATE = 1.35;
@@ -639,7 +669,8 @@ export function PuttyPlay({
     let off = 0;
     let strong = false;
     const now = performance.now() / 1000;
-    if ((it === "football" || it === "bow") && c.stage === "drag") {
+    const ctl = SPECS[it].control;
+    if ((ctl === "throw" || ctl === "bow") && c.stage === "drag") {
       const p = pullAim(c.x - c.x0, c.y - c.y0, h);
       if (!p) return null;
       power = p.power;
@@ -651,7 +682,7 @@ export function PuttyPlay({
       power = runPower(u);
       off = javelinSwing(Math.max(u, 0.07), c.x - c.x0, size.current.w)?.aimOff ?? 0;
       strong = u >= RUN.full && u <= 1;
-    } else if (it === "croquet") return null;
+    } else if (groundOnly(it)) return null;
     const a = L.yawTarget + L.yawNudge + off;
     // Near the pin: where a full gesture finishes (it's played to stop there).
     const near = approachFor(hole, S.spot, it, a, lie);
@@ -671,25 +702,32 @@ export function PuttyPlay({
     };
   };
 
-  /** Croquet's line along the ground, as long as the putt would roll on the flat. */
+  /**
+   * A line along the ground for things that only roll or slide (croquet, the
+   * bowling ball, the puck), as long as the shot would run on the flat: for a
+   * swung one, as far as the swing so far; for the puck, its full slide.
+   */
   const guide = () => {
-    if (itemRef.current !== "croquet" || phaseRef.current !== "aim") return null;
+    const it = itemRef.current;
+    if (!it || !groundOnly(it) || phaseRef.current !== "aim") return null;
     const L = live.current;
     const S = saveRef.current;
     const c = L.ctl;
     const lie = lieAt(hole, S.spot.x, S.spot.y);
-    const back = c.stage === "drag" ? malletBack(performance.now() / 1000 - c.t0) : 0;
-    const p = c.stage === "drag" ? croquetSwing(back, c.x - c.x0, size.current.w) : null;
-    const roll = (CROQUET_GREEN * DECEL.green) / decelOn(hole, lie);
+    const swung = SPECS[it].control === "pendulum";
+    const back = swung && c.stage === "drag" ? malletBack(performance.now() / 1000 - c.t0) : 0;
+    const p = swung && c.stage === "drag" ? croquetSwing(back, c.x - c.x0, size.current.w) : null;
+    const roll = reach(it, lie, hole);
     const angle = L.yawTarget + L.yawNudge + (p?.aimOff ?? 0);
     // Near the pin it shows where the putt will stop: at the hole for a full swing.
-    const near = approachFor(hole, S.spot, "croquet", angle, lie);
+    const near = approachFor(hole, S.spot, it, angle, lie);
+    const share = p ? malletPower(back) : swung ? 0.25 : 1;
     return {
       from: S.spot,
       angle,
       length: near
         ? Math.max(0.3, targetFor(near, p ? malletPower(back) : 1))
-        : Math.max(1.5, roll * (p ? malletPower(back) : 0.25)),
+        : Math.max(1.5, roll * share),
     };
   };
 
@@ -759,6 +797,44 @@ export function PuttyPlay({
       ctx.textAlign = "center";
       ctx.fillStyle = "#fff";
       ctx.fillText(left > 0 ? "Steady" : "Wobbling", cx, cy - 14);
+    } else if (spec.control === "pendulum" && spec.id === "puck") {
+      // A hockey stick drawn back for a slapshot: the higher, the harder.
+      const back = c.stage === "drag" ? malletBack(now - c.t0) : 0;
+      const px = w - 60;
+      const py = h - 190;
+      const a = back * 1.6;
+      const L = 120;
+      const hx = px - Math.sin(a) * L;
+      const hy = py + Math.cos(a) * L;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#c08a45";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(hx, hy);
+      // The blade, turned out at the bottom of the shaft.
+      ctx.lineTo(hx - Math.cos(a) * 34, hy - Math.sin(a) * 34);
+      ctx.stroke();
+      ctx.strokeStyle = "#111827";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px - Math.sin(a) * 24, py + Math.cos(a) * 24);
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(hx - Math.cos(a) * 8, hy - Math.sin(a) * 8);
+      ctx.lineTo(hx - Math.cos(a) * 30, hy - Math.sin(a) * 30);
+      ctx.stroke();
+      drawPuck(ctx, px - 40, py + L + 14, 13, 0.42);
+      if (c.stage === "drag") {
+        ctx.font = "800 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#fff";
+        ctx.fillText(`${Math.round(malletPower(back) * 100)}%`, px, py - 12);
+      }
     } else if (spec.control === "pendulum") {
       const back = c.stage === "drag" ? malletBack(now - c.t0) : 0;
       const px = w - 70;
@@ -1489,7 +1565,7 @@ export function PuttyPlay({
         break;
       case "swipe":
         res = bagSwing(c.pts, h);
-        miss = "Swipe up to toss";
+        miss = item === "bowling" ? "Swipe up to bowl" : "Swipe up to toss";
         break;
       case "kick":
         res = kickSwing(c.pts, kickBall(), h);
@@ -1505,7 +1581,7 @@ export function PuttyPlay({
         break;
       case "pendulum":
         res = croquetSwing(malletBack(now - c.t0), dx, w);
-        miss = "Hold longer to swing back";
+        miss = item === "puck" ? "Hold longer to wind up" : "Hold longer to swing back";
         break;
       case "run": {
         const u = runUp(now - c.t0);
@@ -1729,7 +1805,7 @@ export function PuttyPlay({
           <div className="pt-hint">
             {save.log.length
               ? "Pick your next item · drag the view to aim"
-              : "Nine items, one shot each · pick one from the bag"}
+              : `${bagOf(hole).length} items today, one shot each · pick one from the bag`}
           </div>
         )}
         {aiming && item && !engaged && (
@@ -1744,6 +1820,9 @@ export function PuttyPlay({
             }
           >
             {HINTS[item]}
+            <span className="pt-hint-con">
+              <b>Watch out:</b> {SPECS[item].con}
+            </span>
             {approach && (
               <span className="pt-hint-note">Near the pin: a full swing finishes at the hole</span>
             )}
@@ -1783,7 +1862,7 @@ export function PuttyPlay({
         )}
       </div>
       <div className="pt-bag" aria-label="Bag">
-        {ITEMS.map((id) => {
+        {bagOf(hole).map((id) => {
           const left = save.bag.includes(id);
           const spec = SPECS[id];
           const order = save.log.findIndex((l) => l.item === id);
@@ -1799,7 +1878,7 @@ export function PuttyPlay({
               onClick={() => pick(id)}
               aria-pressed={item === id}
               aria-label={`${spec.name}${left ? "" : `, used for shot ${order + 1}`}`}
-              title={`${spec.name}: ${spec.blurb}`}
+              title={`${spec.name}: ${spec.blurb}. ${spec.con}`}
             >
               <span className="pt-item-emoji">
                 <ItemIcon item={id} size={30} />

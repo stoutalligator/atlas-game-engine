@@ -31,10 +31,33 @@ export type ItemId =
   | "bow"
   | "javelin"
   | "cornhole"
-  | "croquet";
+  | "croquet"
+  | "bowling"
+  | "lacrosse"
+  | "boomerang"
+  | "puck"
+  | "plane";
 
-/** The bag, longest first. */
+/** Every item there is, longest first (a day deals some of them: see `bagOf`). */
 export const ITEMS: readonly ItemId[] = [
+  "driver",
+  "frisbee",
+  "lacrosse",
+  "bow",
+  "javelin",
+  "puck",
+  "boomerang",
+  "plane",
+  "softball",
+  "bowling",
+  "football",
+  "soccer",
+  "cornhole",
+  "croquet",
+];
+
+/** The nine items every hole had before bags were dealt. */
+export const CLASSIC_BAG: readonly ItemId[] = [
   "driver",
   "frisbee",
   "bow",
@@ -46,8 +69,15 @@ export const ITEMS: readonly ItemId[] = [
   "croquet",
 ];
 
+/** The items a hole is played with: its dealt bag, or the classic nine. */
+export const bagOf = (h: Pick<GolfHole, "bag">): readonly ItemId[] => h.bag ?? CLASSIC_BAG;
+
 /** Things that stick in the ground where they land (and in trees). */
 export const sticks = (item: ItemId) => item === "bow" || item === "javelin";
+
+/** Things that only ever roll or slide along the ground, never fly. */
+export const groundOnly = (item: ItemId) =>
+  item === "croquet" || item === "bowling" || item === "puck";
 
 export type Control =
   | "golf"
@@ -82,8 +112,10 @@ export interface ItemSpec {
   radius: number;
   /** Carry kept from each lie (missing: all of it). */
   lie: Partial<Record<Lie, number>>;
-  /** One line for the bag. */
+  /** What it's good at, for the bag. */
   blurb: string;
+  /** Its weakness, shown when it's picked. */
+  con: string;
 }
 
 export const SPECS: Record<ItemId, ItemSpec> = {
@@ -101,7 +133,8 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     bend: 0.14,
     radius: 0.03,
     lie: { rough: 0.65, sand: 0.4, fringe: 0.9, green: 0.9 },
-    blurb: "Longest. Hooks or slices off a crooked swing",
+    blurb: "Longest of all",
+    con: "Hooks or slices off a crooked swing · weak from rough and sand",
   },
   softball: {
     id: "softball",
@@ -117,7 +150,8 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     bend: 0.12,
     radius: 0.05,
     lie: {},
-    blurb: "Toss and hit. Good from any lie",
+    blurb: "Good from any lie · loft it high or low",
+    con: "Mid range · the hit needs timing",
   },
   frisbee: {
     id: "frisbee",
@@ -133,7 +167,8 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     bend: 0.22,
     radius: 0.12,
     lie: {},
-    blurb: "Long, and bends round trees. Wind takes it",
+    blurb: "Long, and bends round trees",
+    con: "The wind takes it · weak from rough and sand",
   },
   football: {
     id: "football",
@@ -149,7 +184,8 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     bend: 0,
     radius: 0.12,
     lie: {},
-    blurb: "Throw a tight spiral or it bounces wild",
+    blurb: "Accurate · a tight spiral runs on true",
+    con: "A wobbly spiral bounces off wild",
   },
   soccer: {
     id: "soccer",
@@ -165,7 +201,8 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     bend: 0.2,
     radius: 0.11,
     lie: {},
-    blurb: "Bends. Rolls far on the fairway",
+    blurb: "Bends, and rolls far on the fairway",
+    con: "Short in the air",
   },
   bow: {
     id: "bow",
@@ -181,7 +218,8 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     bend: 0,
     radius: 0.02,
     lie: {},
-    blurb: "Long and flat. Sticks where it lands",
+    blurb: "Long and flat · sticks where it lands",
+    con: "No roll to finish · drifts in a strong wind",
   },
   javelin: {
     id: "javelin",
@@ -197,7 +235,8 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     bend: 0,
     radius: 0.03,
     lie: { rough: 0.8, sand: 0.55 },
-    blurb: "Arcs high over trees. Sticks where it lands",
+    blurb: "Arcs high over trees · sticks where it lands",
+    con: "The run-up needs timing · weaker from rough and sand",
   },
   cornhole: {
     id: "cornhole",
@@ -213,7 +252,8 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     bend: 0,
     radius: 0.08,
     lie: {},
-    blurb: "Short, lands dead",
+    blurb: "Lands dead where it falls",
+    con: "Very short",
   },
   croquet: {
     id: "croquet",
@@ -230,8 +270,155 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     radius: 0.045,
     lie: {},
     blurb: "The putter: rolls true, reads slopes",
+    con: "Only rolls: short off the green",
+  },
+  bowling: {
+    id: "bowling",
+    name: "Bowling ball",
+    emoji: "🎳",
+    control: "swipe",
+    carry: 0,
+    apex: 0,
+    time: 0,
+    roll: 0,
+    bounce: 0,
+    wind: 0,
+    bend: 0,
+    radius: 0.11,
+    lie: {},
+    blurb: "Runs a long way downhill · ploughs through rough · no wind",
+    con: "Short on the flat, shorter uphill · sand and water stop it",
+  },
+  lacrosse: {
+    id: "lacrosse",
+    name: "Lacrosse ball",
+    emoji: "🥍",
+    control: "throw",
+    carry: 118,
+    apex: 14,
+    time: 3.7,
+    roll: 8,
+    bounce: 0.6,
+    wind: 0.15,
+    bend: 0,
+    radius: 0.032,
+    lie: { rough: 0.85, sand: 0.6 },
+    blurb: "Long and low · the wind barely moves it",
+    con: "Bounces and runs on: hard to stop",
+  },
+  boomerang: {
+    id: "boomerang",
+    name: "Boomerang",
+    emoji: "🪃",
+    control: "disc",
+    carry: 100,
+    apex: 9,
+    time: 4.4,
+    roll: 0.8,
+    bounce: 0.1,
+    wind: 0.6,
+    bend: 0.6,
+    radius: 0.25,
+    lie: {},
+    blurb: "Curves hard round corners",
+    con: "Short · the wind takes it",
+  },
+  puck: {
+    id: "puck",
+    name: "Hockey puck",
+    emoji: "🏒",
+    control: "pendulum",
+    carry: 0,
+    apex: 0,
+    time: 0,
+    roll: 0,
+    bounce: 0,
+    wind: 0,
+    bend: 0,
+    radius: 0.04,
+    lie: {},
+    blurb: "Slides far along the fairway, under branches",
+    con: "Only slides on short grass: rough and sand stop it dead (so not off the tee)",
+  },
+  plane: {
+    id: "plane",
+    name: "Paper airplane",
+    emoji: "✈️",
+    control: "swipe",
+    carry: 85,
+    apex: 7,
+    time: 5.4,
+    roll: 0.6,
+    bounce: 0.05,
+    wind: 0.3,
+    bend: 0.1,
+    radius: 0.15,
+    lie: {},
+    blurb: "Rides the wind: very long with it at your back",
+    con: "Very short into the wind · wobbles",
   },
 };
+
+/**
+ * The items as played on a hole with a dealt bag (from `BAG_EPOCH`): the
+ * driver and frisbee suffer far more from a bad lie, the bow drifts in the
+ * wind, the softball carries a little further, a good spiral runs on. Holes
+ * before that play the items exactly as they always did.
+ */
+const KIT2: Partial<Record<ItemId, Partial<ItemSpec>>> = {
+  driver: { lie: { rough: 0.45, sand: 0.25, fringe: 0.9, green: 0.9 } },
+  frisbee: { lie: { rough: 0.6, sand: 0.45 } },
+  bow: { wind: 0.3 },
+  softball: { carry: 100 },
+  football: { roll: 6.5 },
+};
+
+/** An item's numbers on a hole. */
+export function specOf(item: ItemId, h?: Pick<GolfHole, "kit">): ItemSpec {
+  const tuned = h?.kit === 2 ? KIT2[item] : undefined;
+  return tuned ? { ...SPECS[item], ...tuned } : SPECS[item];
+}
+
+/**
+ * Along the ground: how hard a rolling or sliding thing is slowed on each lie
+ * (a share of a ball's), how much slopes turn it, and how fast it starts.
+ */
+const GROUND: Partial<
+  Record<ItemId, { grip: Partial<Record<Lie, number>>; slope: number; speed: number }>
+> = {
+  // A heavy ball rolling true: ploughs through the rough, and nothing rides a
+  // slope like it (a long way down one, not far up one); ~70 m on the flat.
+  bowling: {
+    grip: { rough: 0.4, fairway: 0.85 },
+    slope: 2.6,
+    speed: Math.sqrt(2 * 1.5 * 0.85 * 70),
+  },
+  // Slides on the short grass (~110 m on fairway); stopped dead by rough and sand.
+  puck: {
+    grip: { fairway: 0.67, tee: 0.67, fringe: 0.8, rough: 2, sand: 2 },
+    slope: 0.5,
+    speed: Math.sqrt(2 * 1.0 * 110),
+  },
+};
+
+/** How fast an item rolling or sliding on a lie slows down on this hole. */
+export function rollDecel(
+  h: Pick<GolfHole, "gravity" | "ice" | "murk"> | undefined,
+  lie: Lie,
+  item: ItemId,
+): number {
+  return decelOn(h, lie) * (GROUND[item]?.grip[lie] ?? 1);
+}
+
+/**
+ * A paper airplane's carry with the wind behind it (far more) or against it
+ * (far less): about 2.4× with a strong wind at its back, 0.4× into one.
+ */
+function windCarry(h: Partial<Pick<GolfHole, "wind">> | undefined, aim: number): number {
+  if (!h?.wind) return 1;
+  const along = h.wind.speed * Math.cos(h.wind.angle - aim);
+  return Math.exp(0.11 * along);
+}
 
 /** How fast each lie slows something rolling on it, m/s². */
 export const DECEL: Record<Lie, number> = {
@@ -273,7 +460,7 @@ const ICY: ReadonlySet<Lie> = new Set(["fairway", "tee"]);
 
 /** How fast something rolling on a lie slows down on this hole (gravity and ice change it). */
 export function decelOn(
-  h: Pick<GolfHole, "gravity" | "ice" | "murk"> | undefined,
+  h: Partial<Pick<GolfHole, "gravity" | "ice" | "murk">> | undefined,
   lie: Lie,
 ): number {
   const g = h?.gravity ?? 1;
@@ -285,7 +472,7 @@ export function decelOn(
  * How much further everything flies on this hole than on Earth: twice as far
  * on the Moon; under the sea a little shorter, and quicker to come down (never slow).
  */
-export const flightScale = (h: Pick<GolfHole, "gravity" | "murk"> | undefined) =>
+export const flightScale = (h: Partial<Pick<GolfHole, "gravity" | "murk">> | undefined) =>
   (h?.murk ?? 1) / (h?.gravity ?? 1);
 
 /** Croquet: full power rolls this far on the green (10 m on fairway, 3 m in the rough). */
@@ -382,12 +569,13 @@ export interface ShotResult {
 export function carryFor(
   item: ItemId,
   lie: Lie,
-  s: Pick<Swing, "power" | "loft" | "spiral">,
-  h?: Pick<GolfHole, "gravity" | "murk">,
+  s: Pick<Swing, "power" | "loft" | "spiral"> & { aim?: number },
+  h?: Partial<Pick<GolfHole, "gravity" | "murk" | "kit" | "wind">>,
 ): number {
-  const S = SPECS[item];
+  const S = specOf(item, h);
   const p = Math.max(0, s.power);
   let c = S.carry * p * (S.lie[lie] ?? 1) * flightScale(h);
+  if (item === "plane" && s.aim !== undefined) c *= windCarry(h, s.aim);
   if (item === "softball") c *= 1 - 2.6 * (s.loft - 0.5) ** 2;
   if (item === "soccer") c = lerp(6 * p, c, s.loft);
   if (item === "football") c *= 0.72 + 0.28 * s.spiral;
@@ -401,12 +589,11 @@ export function carryFor(
 export function reach(
   item: ItemId,
   lie: Lie = "fairway",
-  h?: Pick<GolfHole, "gravity" | "ice" | "murk">,
+  h?: Partial<Pick<GolfHole, "gravity" | "ice" | "murk" | "kit">>,
 ): number {
   const run = decelOn(h, "fairway");
-  if (item === "croquet")
-    return (CROQUET_SPEED ** 2 / (2 * decelOn(h, lie === "green" ? "green" : lie))) | 0;
-  const S = SPECS[item];
+  if (groundOnly(item)) return (rollSpeedOf(item) ** 2 / (2 * rollDecel(h, lie, item))) | 0;
+  const S = specOf(item, h);
   const roll = (S.roll * (LANDING[lie] ?? 1)) ** 2 / (2 * run);
   const air = flightScale(h);
   if (item === "soccer") return Math.round(6 * air + 13.6 ** 2 / (2 * run));
@@ -414,6 +601,10 @@ export function reach(
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** A ground item's speed at full power. */
+const rollSpeedOf = (item: ItemId) =>
+  item === "croquet" ? CROQUET_SPEED : (GROUND[item]?.speed ?? CROQUET_SPEED);
 
 export interface SimOptions {
   /** Keep frames for playback (60 a second). */
@@ -467,7 +658,7 @@ export function simulate(
 ): ShotResult {
   const dt = opts.dt ?? 1 / 240;
   const record = opts.record ?? true;
-  const S = SPECS[item];
+  const S = specOf(item, h);
   const startLie = lieAt(h, from.x, from.y);
   const frames: Frame[] = [];
   const events: ShotEvent[] = [];
@@ -512,7 +703,7 @@ export function simulate(
 
   // ── air ──
   let rollSpeed = 0;
-  if (item !== "croquet") {
+  if (!groundOnly(item)) {
     const carry = carryFor(item, startLie, { ...sw, power }, h);
     const loftH =
       item === "softball"
@@ -537,6 +728,8 @@ export function simulate(
     const latA = (2 * bendM) / (T * T);
     let aim = sw.aim;
     if (sw.bendsBack && carry > 1) aim += Math.atan2(bendM, carry) * 1.0;
+    // A paper airplane never flies quite where it's pointed.
+    if (item === "plane") aim += (luck() - 0.5) * 0.12;
     heading = aim;
     const fx = Math.cos(aim);
     const fy = Math.sin(aim);
@@ -555,7 +748,10 @@ export function simulate(
       item === "football" ||
       item === "frisbee" ||
       item === "javelin" ||
-      item === "bow"
+      item === "bow" ||
+      item === "lacrosse" ||
+      item === "boomerang" ||
+      item === "plane"
         ? 1.1
         : 0.03;
     // An arrow keeps its flight time (and so its carry) from up there: it
@@ -730,7 +926,7 @@ export function simulate(
       rollSpeed *= 0.85;
     }
   } else {
-    rollSpeed = CROQUET_SPEED * Math.sqrt(Math.max(0, power));
+    rollSpeed = rollSpeedOf(item) * Math.sqrt(Math.max(0, power));
     heading = sw.aim;
     ev("launch", rollSpeed);
     push(true);
@@ -750,12 +946,13 @@ export function simulate(
     const [gz, gx, gy] = groundAt(h, p.x, p.y);
     const lie = lieAt(h, p.x, p.y);
     const sp = Math.hypot(v.x, v.y);
-    const slope = Math.hypot(gx, gy) * ROLL_G * G;
+    const pull = ROLL_G * G * (GROUND[item]?.slope ?? 1);
+    const slope = Math.hypot(gx, gy) * pull;
     // A ball still rocking to and fro in a hollow (or running on and on over
     // ice) after a long while is slowed more and more, so it settles before
     // the time runs out instead of stopping dead mid-roll.
     const late = Math.max(0, steps * rollDt - SETTLE_AFTER);
-    const dec = decelOn(h, lie) + late * late * 0.12;
+    const dec = rollDecel(h, lie, item) + late * late * 0.12;
     if (sp < 0.04 && slope < dec) break;
     crawl = sp < 0.35 ? crawl + rollDt : 0;
     if (crawl > 1.5) break;
@@ -772,8 +969,8 @@ export function simulate(
         spinA *= 1 - 0.6 * rollDt;
       }
     }
-    v.x -= gx * ROLL_G * G * rollDt;
-    v.y -= gy * ROLL_G * G * rollDt;
+    v.x -= gx * pull * rollDt;
+    v.y -= gy * pull * rollDt;
     p.x += v.x * rollDt;
     p.y += v.y * rollDt;
     p.z = gz;

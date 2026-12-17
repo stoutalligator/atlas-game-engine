@@ -10,11 +10,11 @@
 
 import { hashString, mulberry32 } from "../../core/rng.js";
 import { type GolfHole, type Lie, type Vec2, lieAt } from "./hole.js";
-import { type ItemId, MAX_POWER, type Swing, reach, simulate } from "./items.js";
+import { type ItemId, MAX_POWER, SPECS, type Swing, reach, simulate } from "./items.js";
 
-/** Items played with the assist near the pin. */
+/** Items played with the assist near the pin (not those aimed by a sight or a run-up). */
 export const assisted = (item: ItemId) =>
-  item !== "football" && item !== "bow" && item !== "javelin";
+  SPECS[item].control !== "throw" && SPECS[item].control !== "bow" && SPECS[item].control !== "run";
 
 /** The assist works up to this far from the pin, metres. */
 export const ASSIST_RANGE = 120;
