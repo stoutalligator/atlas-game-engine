@@ -1,0 +1,67 @@
+name: Word Web queue
+
+# Keeps Word Web's puzzle queue (packages/engine/content/wordweb/queue.json) filled six weeks ahead.
+# Every Monday it plans any missing days on develop, checks the content, and commits the queue if it
+# changed. Already-queued days are never changed. The queue ships with the package, so it reaches staging
+# and main with the next release (develop -> staging -> main).
+
+on:
+  schedule:
+    - cron: "0 10 * * 1" # Mondays 10:00 UTC
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "How many days ahead to fill (default 42)"
+        required: false
+        default: "42"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wordweb-queue
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    name: Fill the Word Web queue
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Plan missing days
+        env:
+          DAYS: ${{ inputs.days || '42' }}
+        run: pnpm --filter "@stoutalligator/engine" -s wordweb:plan -- --days="$DAYS" | tee plan.txt
+
+      - name: Check every Word Web file
+        run: pnpm --filter "@stoutalligator/engine" -s wordweb:check
+
+      - name: Commit the queue to develop
+        run: |
+          q=packages/engine/content/wordweb/queue.json
+          if git diff --quiet -- "$q"; then
+            echo "::notice::The queue already covers the next ${DAYS:-42} days; nothing to commit."
+            exit 0
+          fi
+          through=$(grep -oE 'through [0-9]{4}-[0-9]{2}-[0-9]{2}' plan.txt | tail -1 | cut -d' ' -f2)
+          added=$(grep -oE '^[0-9]+ day\(s\) added' plan.txt | tail -1 | cut -d' ' -f1)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$q"
+          git commit -m "Word Web: queue through ${through} (${added} day(s) added)" \
+            -m "Planned by the Word Web queue workflow."
+          git push origin develop

@@ -5,3 +5,4 @@ dist-putty
 .DS_Store
 packages/engine/src/db/generated
 packages/engine/scripts/outlier/.cache/
+packages/engine/content-releases/
