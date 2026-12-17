@@ -41,11 +41,11 @@ import { type Mat3, apply } from "./spin3d.js";
 import {
   drawArrow,
   drawBag,
+  drawBaseball,
   drawBoomerang,
-  drawBowlingBall,
   drawCroquetBall,
   drawDisc,
-  drawFootball,
+  drawFootball3d,
   drawGolfBall,
   drawJavelin,
   drawLacrosseBall,
@@ -53,6 +53,7 @@ import {
   drawPuck,
   drawSoccerBall,
   drawSoftball,
+  drawTennisBall,
 } from "./sprites.js";
 import { SUN, groundColors, terrainItems } from "./terrainRender.js";
 import { THEMES, type Theme } from "./themes.js";
@@ -72,6 +73,8 @@ export interface ItemPose {
   orient?: Mat3;
   /** An arrow stuck in the ground. */
   stuck: boolean;
+  /** Picked and waiting at our feet: drawn close up, at `HELD_SCALE`. */
+  held?: boolean;
   /** Recent path through the air, oldest first: drawn as a fading streak. */
   tracer?: V3[];
 }
@@ -108,74 +111,59 @@ export interface HoleScene {
   holiday?: Holiday | null;
 }
 
-const BALL_COLORS: Record<ItemId, string> = {
-  driver: "#ffffff",
-  softball: "#e6f24a",
-  frisbee: "#f97316",
-  football: "#8b4a26",
-  soccer: "#ffffff",
-  bow: "#d4a24c",
-  javelin: "#cbd5e1",
-  cornhole: "#dc2626",
-  croquet: "#2563eb",
-  bowling: "#1e293b",
-  lacrosse: "#f97316",
-  boomerang: "#d39a5c",
-  puck: "#111111",
-  plane: "#ffffff",
-};
-const SIZES: Record<ItemId, number> = {
-  driver: 0.021,
-  softball: 0.048,
-  frisbee: 0.13,
-  football: 0.14,
-  soccer: 0.11,
-  bow: 0.4,
-  javelin: 1.3,
-  cornhole: 0.08,
-  croquet: 0.045,
-  bowling: 0.11,
-  lacrosse: 0.032,
-  boomerang: 0.3,
-  puck: 0.038,
-  plane: 0.2,
+/**
+ * How each item looks in the world: its colour (for its dot on the map and
+ * its tracer), its true size (radius, or half its length, in metres), how
+ * far the middle of its sprite sits above the ground at rest and how wide
+ * its contact shadow is (both in sprite radii).
+ */
+const LOOK: Record<ItemId, { color: string; size: number; lift: number; shadow: number }> = {
+  driver: { color: "#ffffff", size: 0.021, lift: 0.9, shadow: 0.8 },
+  softball: { color: "#e6f24a", size: 0.048, lift: 0.9, shadow: 0.8 },
+  baseball: { color: "#f8f6ef", size: 0.037, lift: 0.9, shadow: 0.8 },
+  tennis: { color: "#dcf03a", size: 0.034, lift: 0.9, shadow: 0.8 },
+  frisbee: { color: "#f97316", size: 0.137, lift: 0.22, shadow: 1.05 },
+  football: { color: "#8b4a26", size: 0.14, lift: 0.6, shadow: 0.95 },
+  soccer: { color: "#ffffff", size: 0.11, lift: 0.9, shadow: 0.8 },
+  bow: { color: "#d4a24c", size: 0.4, lift: 0, shadow: 0 },
+  javelin: { color: "#cbd5e1", size: 1.3, lift: 0, shadow: 0 },
+  cornhole: { color: "#dc2626", size: 0.076, lift: 0.4, shadow: 1 },
+  croquet: { color: "#2563eb", size: 0.046, lift: 0.9, shadow: 0.8 },
+  lacrosse: { color: "#f97316", size: 0.032, lift: 0.9, shadow: 0.8 },
+  boomerang: { color: "#d39a5c", size: 0.2, lift: 0.15, shadow: 1.05 },
+  puck: { color: "#111111", size: 0.038, lift: 0.2, shadow: 1.05 },
+  plane: { color: "#ffffff", size: 0.12, lift: 0.3, shadow: 0.9 },
 };
 
-/** How far the middle of a resting item's sprite is above the ground, in sprite radii. */
-const REST_LIFT: Record<ItemId, number> = {
-  driver: 0.9,
-  softball: 0.9,
-  frisbee: 0.22,
-  football: 0.55,
-  soccer: 0.9,
-  bow: 0,
-  javelin: 0,
-  cornhole: 0.4,
-  croquet: 0.9,
-  bowling: 0.9,
-  lacrosse: 0.9,
-  boomerang: 0.15,
-  puck: 0.2,
-  plane: 0.3,
-};
+/**
+ * Pixels per metre for an item seen close up as it's played (the ball in
+ * your hand, the one at your feet): one scale for all, so each looks its
+ * true size against the others. Real sizes (radius, or half the length):
+ * golf ball 2.1 cm, tennis 3.35, baseball 3.7, softball 4.85 (a 12″
+ * fastpitch ball), soccer ball 11, puck 3.8 (3″ across),
+ * frisbee 13.7 (a 27 cm disc), football 14 (28 cm long), cornhole bag 7.6
+ * (6″ square), croquet ball 4.6.
+ */
+export const HELD_SCALE = 280;
 
-/** Half-width of a resting item's contact shadow, in sprite radii. */
-const REST_SHADOW: Record<ItemId, number> = {
-  driver: 0.8,
-  softball: 0.8,
-  frisbee: 1.05,
-  football: 0.95,
-  soccer: 0.8,
-  bow: 0,
-  javelin: 0,
-  cornhole: 1,
-  croquet: 0.8,
-  bowling: 0.85,
-  lacrosse: 0.8,
-  boomerang: 1.05,
-  puck: 1.05,
-  plane: 0.9,
-};
+/** An item's radius close up, in pixels. */
+export const heldRadius = (item: ItemId) => HELD_SCALE * LOOK[item].size;
+
+/**
+ * Everything but the golf ball (kept just big enough to follow) and the
+ * arrow and javelin (drawn as shafts): their smallest drawn size follows
+ * their true size, so they stay in proportion however far away they are.
+ */
+const TRUE_SIZE: ReadonlySet<ItemId> = new Set(
+  (Object.keys(LOOK) as ItemId[]).filter((i) => i !== "driver" && i !== "bow" && i !== "javelin"),
+);
+
+/**
+ * An item's smallest drawn size against a 3 cm ball's (a little under a
+ * tennis ball, a little over a golf ball): a soccer ball about 2.8×, a
+ * frisbee about 3×, a boomerang about 4.5×.
+ */
+const trueScale = (size: number) => Math.min(5, Math.max(0.8, (size / 0.03) ** 0.8));
 
 const css = (c: number[]) => `rgb(${c.map(Math.round).join(",")})`;
 const fairColor = (t: Theme) => css(groundColors(t).fairway);
@@ -538,7 +526,8 @@ export function drawHole(
     );
   drawWeatherOverlay(ctx, P, lookOf(h), st.now);
   if (h.weather === "night") nightLights(ctx, P, h, st);
-  if (st.holiday) drawHolidayOverlay(ctx, P, st.holiday, st.now, h.weather === "snow");
+  if (st.holiday)
+    drawHolidayOverlay(ctx, P, st.holiday, st.now, h.weather === "snow" || h.weather === "rain");
 }
 
 /**
@@ -886,7 +875,7 @@ function flagItem(
 /** The item itself: a ball, disc, football, arrow or bag, with its shadow and tracer. */
 function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: ItemPose): Item {
   const gz = groundZ(h, o.x, o.y);
-  const size = SIZES[o.item];
+  const size = LOOK[o.item].size;
   return {
     depth: depthOf(P, o.x, o.y, o.z) - 0.05,
     draw: () => {
@@ -899,8 +888,13 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
       const air = Math.min(1, Math.max(0, (height - 0.05) / 0.6));
       // In the air it's drawn a little larger than life, as on TV, so it
       // can be followed; it eases back to true size as it lands.
-      const minR = o.item === "driver" ? 3.3 + 1.2 * air : 3.5 + 3 * air;
-      const r = Math.max(minR, px * size * (1 + 0.6 * air));
+      // Balls keep their sizes true to each other even at that size: a
+      // soccer ball well over three times a tennis ball's.
+      const minR =
+        o.item === "driver"
+          ? 3.3 + 1.2 * air
+          : (3.5 + 3 * air) * (TRUE_SIZE.has(o.item) ? trueScale(size) : 1);
+      const r = Math.max(minR, px * size * (1 + 0.6 * air), o.held ? HELD_SCALE * size : 0);
       if (!sticks(o.item)) {
         // On the ground the sprite sits on the turf with a tight contact
         // shadow under it (drawn a little larger than life it would otherwise
@@ -909,12 +903,12 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
         const g = P.project([o.x, o.y, gz]);
         if (g) {
           const cx = g[0] + (c[0] - g[0]) * air;
-          c[1] = g[1] - r * REST_LIFT[o.item] + (c[1] - (g[1] - r * REST_LIFT[o.item])) * air;
+          c[1] = g[1] - r * LOOK[o.item].lift + (c[1] - (g[1] - r * LOOK[o.item].lift)) * air;
           c[0] = cx;
           if (air < 1) {
             ctx.fillStyle = `rgba(0,0,0,${(0.24 * (1 - air)).toFixed(3)})`;
             ctx.beginPath();
-            ctx.ellipse(g[0], g[1], r * REST_SHADOW[o.item], r * 0.3, 0, 0, Math.PI * 2);
+            ctx.ellipse(g[0], g[1], r * LOOK[o.item].shadow, r * 0.3, 0, 0, Math.PI * 2);
             ctx.fill();
           }
         }
@@ -942,9 +936,9 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
         case "bow": {
           // A shaft along the direction of travel (or stuck at an angle in the ground).
           const pitch = o.stuck ? 0.9 : o.pitch;
-          const dx = Math.cos(o.h) * Math.cos(pitch) * 0.7;
-          const dy = Math.sin(o.h) * Math.cos(pitch) * 0.7;
-          const dz = Math.sin(pitch) * 0.7;
+          const dx = Math.cos(o.h) * Math.cos(pitch) * 0.8;
+          const dy = Math.sin(o.h) * Math.cos(pitch) * 0.8;
+          const dz = Math.sin(pitch) * 0.8;
           const tail = P.project([o.x - dx, o.y - dy, o.z - dz + (o.stuck ? 0.55 : 0)]);
           const head = P.project([o.x, o.y, o.z + (o.stuck ? 0.02 : 0)]);
           if (!tail || !head) break;
@@ -952,12 +946,12 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
           let ty = tail[1];
           // Keep it visible far away (and when it flies straight away from us).
           const L = Math.hypot(tx - head[0], ty - head[1]);
-          if (L < 16) {
+          if (L < 26) {
             if (L < 1) {
-              tx = head[0] - 2;
-              ty = head[1] + 14;
+              tx = head[0] - 3;
+              ty = head[1] + 24;
             } else {
-              const k = 16 / L;
+              const k = 26 / L;
               tx = head[0] + (tx - head[0]) * k;
               ty = head[1] + (ty - head[1]) * k;
             }
@@ -997,17 +991,26 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
           break;
         }
         case "football": {
-          const along = Math.abs(Math.sin(rel));
-          // In the air it points along its flight; at rest it lies on its side.
-          const tilt = -o.pitch * 0.7 * Math.sign(Math.cos(rel) || 1) * air + 0.15 * (1 - air);
-          drawFootball(
+          // Nose along its flight in the air (a spiral turns round that);
+          // lying on its side once it's down.
+          // Down on the grass it lies across the line, laces up, turning
+          // nose-first as it takes off.
+          const pitch = o.pitch * air;
+          const yaw = o.h + (Math.PI / 2) * (1 - air);
+          const d: V3 = [
+            Math.cos(yaw) * Math.cos(pitch),
+            Math.sin(yaw) * Math.cos(pitch),
+            Math.sin(pitch),
+          ];
+          const cam = (w: V3) => P.toCam([P.cam.x + w[0], P.cam.y + w[1], P.cam.z + w[2]]);
+          drawFootball3d(
             ctx,
             c[0],
             c[1],
             r,
-            along + (Math.max(0.6, along) - along) * (1 - air),
-            tilt,
-            o.spin,
+            cam(d),
+            cam([0, 0, 1]),
+            o.spin * air - 0.35 * (1 - air),
           );
           break;
         }
@@ -1022,10 +1025,13 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
           drawSoftball(ctx, c[0], c[1], r, o.spin, view);
           break;
         case "croquet":
-          drawCroquetBall(ctx, c[0], c[1], r, BALL_COLORS.croquet, view);
+          drawCroquetBall(ctx, c[0], c[1], r, LOOK.croquet.color, view);
           break;
-        case "bowling":
-          drawBowlingBall(ctx, c[0], c[1], r, o.spin);
+        case "baseball":
+          drawBaseball(ctx, c[0], c[1], r, o.spin, view);
+          break;
+        case "tennis":
+          drawTennisBall(ctx, c[0], c[1], r, o.spin, view);
           break;
         case "lacrosse":
           drawLacrosseBall(ctx, c[0], c[1], r);
@@ -1034,7 +1040,8 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
           drawBoomerang(ctx, c[0], c[1], r * 1.1, o.spin, 0.35 + 0.2 * air);
           break;
         case "puck":
-          drawPuck(ctx, c[0], c[1], r * 1.1, 0.42);
+          // A slap shot tips and wobbles in the air; on the ice (grass) it lies flat.
+          drawPuck(ctx, c[0], c[1], r * 1.1, 0.42 + 0.4 * air * Math.abs(Math.sin(o.spin * 2)));
           break;
         case "plane":
           drawPlane(ctx, c[0], c[1], r * 1.2, rel, Math.sin(o.spin * 0.7) * 0.4 * air);

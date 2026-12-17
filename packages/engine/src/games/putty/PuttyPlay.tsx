@@ -46,12 +46,13 @@ import {
   lieName,
   pointAlong,
 } from "./hole.js";
-import { type ItemPose, drawHole, drawPlan, tracerOf } from "./holeRender.js";
+import { type ItemPose, drawHole, drawPlan, heldRadius, tracerOf } from "./holeRender.js";
 import { holidayFor } from "./holiday.js";
 import {
   type EventKind,
   type ItemId,
   type Outcome,
+  SLAP_FROM,
   SPECS,
   type ShotResult,
   bagOf,
@@ -65,7 +66,100 @@ import {
 } from "./items.js";
 import { type Camera, type Projector, makeProjector } from "./render.js";
 import { IDENTITY, type Mat3, rollOn, spinInAir } from "./spin3d.js";
-import { drawJavelin, drawPuck, drawSoccerBall, drawSoftball } from "./sprites.js";
+import {
+  drawArrow,
+  drawBaseball,
+  drawClub,
+  drawHockeyStick,
+  drawJavelin,
+  drawMallet,
+  drawSoccerBall,
+  drawSoftball,
+  drawTennisBall,
+} from "./sprites.js";
+
+/** The tossed ball's radius on screen, in pixels (also the size of the target to hit). */
+/**
+ * The bow held flat at our feet, seen from behind: its limbs curving away
+ * toward the target, the string across and an arrow nocked on it pointing
+ * down the shot. `pull` (0 … 1) draws the string back toward us.
+ */
+function drawHeldBow(ctx: CanvasRenderingContext2D, x: number, y: number, pull: number, W: number) {
+  const gy = y - 26;
+  const tipY = gy + 22;
+  const nock = tipY + pull * 58;
+  ctx.save();
+  ctx.lineCap = "round";
+  // The string, drawn back to the nock.
+  ctx.strokeStyle = "rgba(241,245,249,0.95)";
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(x - W / 2, tipY);
+  ctx.lineTo(x, nock);
+  ctx.lineTo(x + W / 2, tipY);
+  ctx.stroke();
+  // The limbs: a recurve, bending more as it's drawn.
+  const bend = 18 + pull * 8;
+  for (const s of [-1, 1]) {
+    ctx.strokeStyle = "#4a2a12";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(x, gy);
+    ctx.bezierCurveTo(
+      x + s * W * 0.22,
+      gy - bend,
+      x + s * W * 0.42,
+      gy - bend * 0.4,
+      x + (s * W) / 2,
+      tipY,
+    );
+    ctx.stroke();
+    ctx.strokeStyle = "#8b5a2b";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+  // The grip.
+  ctx.fillStyle = "#111827";
+  ctx.beginPath();
+  ctx.roundRect(x - 7, gy - 5, 14, 10, 3);
+  ctx.fill();
+  ctx.restore();
+  // The arrow, nocked: about 80 cm long, its point well past the bow.
+  drawArrow(ctx, x, nock, x, nock - 150, 2.4);
+}
+
+/**
+ * A driver addressing the ball at (x, y) (its middle, radius r), seen from
+ * behind: the head just behind the ball, the shaft up to the hands. `back`
+ * (0 … 1) swings it back and up.
+ */
+function drawAddressedDriver(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  back: number,
+) {
+  const hx = x - 64;
+  const hy = y - 170;
+  const L = Math.hypot(64 - r - 14, 170);
+  const a0 = Math.atan2(170, 64 - r - 14);
+  // Taken back, the head comes away from the ball toward us: down the screen,
+  // nearer (larger) and a little in toward the golfer's side.
+  const cx = hx + Math.cos(a0) * L - back * 34;
+  const cy = hy + Math.sin(a0) * L + back * 80;
+  const near = 1 + back * 0.35;
+  drawClub(ctx, hx, hy, cx - 4, cy + 2, 17 * near, 9 * near, -0.12);
+}
+
+/** The ball in your hand, true to size against everything else seen close up. */
+const tossR = (item: ItemId) => heldRadius(item);
+/**
+ * How far from its middle a tap still meets the tossed ball, in pixels: as
+ * before balls were drawn true to size, so each is as easy to hit as it was
+ * (the baseball still the hardest, being smallest).
+ */
+const tossReach = (item: ItemId) => (item === "baseball" ? 18 : item === "tennis" ? 16.5 : 24);
 import { THEMES, WEATHER } from "./themes.js";
 
 /** Storage that never throws (private mode, sandboxed frames). */
@@ -151,57 +245,131 @@ export function scoreName(strokes: number, par: number, holed: boolean): string 
   return `+${d}`;
 }
 
-const HINTS: Record<ItemId, string> = {
-  driver: "Pull back, then drag up through the ball · faster hits it further · keep it straight",
-  softball: "Tap to toss · tap again to hit it as it drops · hit low on the ball to loft it",
-  frisbee: "Swipe up to throw · curve the swipe to bend it",
-  football: "Pull back to aim and power · let go when the needle is centred",
-  soccer: "Swipe up through the ball · curve it to bend · strike low to loft",
-  bow: "Pull back to draw · let go before your aim wanders",
-  javelin: "Hold to run up · slide to aim · let go before the line",
-  cornhole: "Swipe up to toss the bag",
-  croquet: "Hold to swing the mallet back · let go to strike · slide to fine-aim",
-  bowling: "Swipe up to bowl it · it runs far down slopes",
-  lacrosse: "Pull back to aim and power · let go when the needle is centred",
-  boomerang: "Swipe up to throw · curve the swipe to bend it hard",
-  puck: "Hold to wind up the stick · let go to slap it · slide to fine-aim",
-  plane: "Swipe up to launch it · it rides the wind",
+/**
+ * How each item plays on screen: its name on the bag button (short enough
+ * for nine across a phone), the hint while it's picked, the sound it's
+ * played with, how fast it turns in the air (radians a second) and rolling
+ * (radians a metre), and whether a ball's markings turn in 3D (forward over
+ * the turf, backspin in the air).
+ */
+const PLAY: Record<
+  ItemId,
+  { short: string; hint: string; sfx: Sfx; air: number; roll: number; rolls3d?: true }
+> = {
+  driver: {
+    short: "Driver",
+    hint: "Pull back, then swipe up",
+    sfx: "strike",
+    air: 9,
+    roll: 14,
+    rolls3d: true,
+  },
+  softball: {
+    short: "Softball",
+    hint: "Tap to toss, tap again to hit",
+    sfx: "strike",
+    air: 5,
+    roll: 8,
+    rolls3d: true,
+  },
+  baseball: {
+    short: "Baseball",
+    hint: "Tap to toss, tap again to hit",
+    sfx: "strike",
+    air: 6,
+    roll: 9,
+    rolls3d: true,
+  },
+  tennis: {
+    short: "Tennis",
+    hint: "Tap to toss, tap to serve",
+    sfx: "strike",
+    air: 8,
+    roll: 10,
+    rolls3d: true,
+  },
+  frisbee: {
+    short: "Frisbee",
+    hint: "Swipe up · curve it to bend",
+    sfx: "whoosh",
+    air: 22,
+    roll: 0,
+  },
+  football: {
+    short: "Football",
+    hint: "Pull back · let go on the centre",
+    sfx: "whoosh",
+    air: 16,
+    roll: 1.2,
+  },
+  soccer: {
+    short: "Soccer",
+    hint: "Swipe up through it · curve to bend",
+    sfx: "kick",
+    air: 3,
+    roll: 6,
+    rolls3d: true,
+  },
+  bow: {
+    short: "Bow",
+    hint: "Pull back · let go before it wobbles",
+    sfx: "twang",
+    air: 0,
+    roll: 0,
+  },
+  javelin: {
+    short: "Javelin",
+    hint: "Hold to run · let go before the line",
+    sfx: "whoosh",
+    air: 0,
+    roll: 0,
+  },
+  cornhole: {
+    short: "Bag",
+    hint: "Swipe up to toss",
+    sfx: "whoosh",
+    air: 3.2,
+    roll: 0,
+  },
+  croquet: {
+    short: "Mallet",
+    hint: "Hold to swing back · let go to strike",
+    sfx: "tap",
+    air: 0,
+    roll: 10,
+    rolls3d: true,
+  },
+  lacrosse: {
+    short: "Lacrosse",
+    hint: "Pull back · let go on the centre",
+    sfx: "whoosh",
+    air: 8,
+    roll: 12,
+    rolls3d: true,
+  },
+  boomerang: {
+    short: "Boomerang",
+    hint: "Swipe up · it curves round",
+    sfx: "whoosh",
+    air: 26,
+    roll: 0,
+  },
+  puck: {
+    short: "Puck",
+    hint: "Hold to wind up · over half: slap shot",
+    sfx: "strike",
+    air: 4,
+    roll: 2,
+  },
+  plane: {
+    short: "Plane",
+    hint: "Swipe up · it rides the wind",
+    sfx: "whoosh",
+    air: 0,
+    roll: 0,
+  },
 };
 
-/** Names short enough for nine buttons across a phone. */
-const SHORT: Record<ItemId, string> = {
-  driver: "Driver",
-  softball: "Softball",
-  frisbee: "Frisbee",
-  football: "Football",
-  soccer: "Soccer",
-  bow: "Bow",
-  javelin: "Javelin",
-  cornhole: "Bag",
-  croquet: "Mallet",
-  bowling: "Bowling",
-  lacrosse: "Lacrosse",
-  boomerang: "Boomerang",
-  puck: "Puck",
-  plane: "Plane",
-};
-
-const LAUNCH_SFX: Record<ItemId, Sfx> = {
-  driver: "strike",
-  softball: "strike",
-  frisbee: "whoosh",
-  football: "whoosh",
-  soccer: "kick",
-  bow: "twang",
-  javelin: "whoosh",
-  cornhole: "whoosh",
-  croquet: "tap",
-  bowling: "tap",
-  lacrosse: "whoosh",
-  boomerang: "whoosh",
-  puck: "strike",
-  plane: "whoosh",
-};
 const EVENT_SFX: Partial<Record<EventKind, Sfx>> = {
   canopy: "leaves",
   trunk: "post",
@@ -301,48 +469,6 @@ function glide(u: number): number {
   if (u > 1 - b) return 1 - (v * (1 - u) ** 2) / (2 * b);
   return v * (u - a / 2);
 }
-/** How fast each item turns in the air (radians a second) and rolling (radians a metre). */
-const AIR_SPIN: Record<ItemId, number> = {
-  driver: 9,
-  softball: 5,
-  frisbee: 22,
-  football: 16,
-  soccer: 3,
-  bow: 0,
-  javelin: 0,
-  cornhole: 3.2,
-  croquet: 0,
-  bowling: 0,
-  lacrosse: 8,
-  boomerang: 26,
-  puck: 4,
-  plane: 0,
-};
-const ROLL_SPIN: Record<ItemId, number> = {
-  driver: 14,
-  softball: 8,
-  frisbee: 0,
-  football: 1.2,
-  soccer: 6,
-  bow: 0,
-  javelin: 0,
-  cornhole: 0,
-  croquet: 10,
-  bowling: 4,
-  lacrosse: 12,
-  boomerang: 0,
-  puck: 2,
-  plane: 0,
-};
-/** Balls whose markings turn in 3D: forward over the turf, backspin in the air. */
-const ROLLS_3D: ReadonlySet<ItemId> = new Set([
-  "softball",
-  "soccer",
-  "croquet",
-  "driver",
-  "bowling",
-  "lacrosse",
-]);
 /** Presses above this fraction of the view's height turn the aim instead of playing. */
 const PAN_ZONE = 0.34;
 const PLAY_RATE = 1.35;
@@ -418,6 +544,8 @@ export function PuttyPlay({
     yawTarget: toPin(save.spot),
     yawNudge: 0,
     camPlaced: false,
+    /** Where the shot is played from, on screen (the ground there), this frame. */
+    spotPx: null as null | { x: number; y: number },
     introOn: false,
     lastT: 0,
     shot: null as null | {
@@ -633,7 +761,7 @@ export function PuttyPlay({
     // Near the pin the gesture's strength means "how far towards the hole".
     const sw = assistedSwing(hole, S.spot, used, gesture);
     const res = simulate(hole, S.spot, used, sw);
-    audio.play(LAUNCH_SFX[used], Math.min(1, p.power));
+    audio.play(PLAY[used].sfx, Math.min(1, p.power));
     buzz(12);
     L.ctl = idleCtl();
     setEngaged(false);
@@ -704,7 +832,7 @@ export function PuttyPlay({
 
   /**
    * A line along the ground for things that only roll or slide (croquet, the
-   * bowling ball, the puck), as long as the shot would run on the flat: for a
+   * puck), as long as the shot would run on the flat: for a
    * swung one, as far as the swing so far; for the puck, its full slide.
    */
   const guide = () => {
@@ -738,11 +866,32 @@ export function PuttyPlay({
     const c = live.current.ctl;
     ctx.save();
     const spec = SPECS[it];
+    // The item waiting at our feet on screen (its ground point), for the
+    // bow, stick, mallet and club to be drawn round it.
+    const spot = live.current.spotPx ?? { x: w / 2, y: h - 120 };
+    if (it === "bow") {
+      const p = c.stage === "drag" ? pullAim(c.x - c.x0, c.y - c.y0, h) : null;
+      drawHeldBow(ctx, spot.x, spot.y, p?.power ?? 0, Math.min(180, w * 0.46));
+    } else if (it === "driver") {
+      // Pulled back down the screen, the club comes back with it.
+      const p0 = c.pts[0];
+      const back =
+        c.stage === "drag" && p0 ? Math.max(0, Math.min(1, (c.y - p0.y) / (h * 0.3))) : 0;
+      drawAddressedDriver(
+        ctx,
+        spot.x,
+        spot.y - heldRadius("driver") * 2.2,
+        heldRadius("driver"),
+        back,
+      );
+    }
     if (spec.control === "toss") {
       const bx = w * 0.5;
       const top = h * 0.3;
       const hand = h - 60;
-      const r = 24;
+      const r = tossR(it);
+      const ball =
+        it === "baseball" ? drawBaseball : it === "tennis" ? drawTennisBall : drawSoftball;
       if (c.stage === "up") {
         const s = now - c.t0;
         const by = hand - (hand - top) * tossHeight(s);
@@ -755,18 +904,20 @@ export function PuttyPlay({
         ctx.lineTo(bx + 70, ideal);
         ctx.stroke();
         ctx.setLineDash([]);
-        drawSoftball(ctx, bx, by, r, s * 5);
+        ball(ctx, bx, by, r, s * 5);
       } else {
-        drawSoftball(ctx, bx, hand, r, 0.4);
+        ball(ctx, bx, hand, r, 0.4);
       }
     } else if (spec.control === "kick") {
       const b = kickBall();
-      // Its shadow on the grass, then the ball.
+      const r = heldRadius("soccer");
+      // Its shadow on the grass, then the ball, sitting where it always sat.
+      const y = b.y + b.r - r;
       ctx.fillStyle = "rgba(0,0,0,0.22)";
       ctx.beginPath();
-      ctx.ellipse(b.x + 4, b.y + b.r * 0.92, b.r * 0.95, b.r * 0.22, 0, 0, Math.PI * 2);
+      ctx.ellipse(b.x + 4, y + r * 0.92, r * 0.95, r * 0.22, 0, 0, Math.PI * 2);
       ctx.fill();
-      drawSoccerBall(ctx, b.x, b.y, b.r, 0.3);
+      drawSoccerBall(ctx, b.x, y, r, 0.3);
     } else if (spec.control === "throw" && c.stage === "drag") {
       const n = spiralNeedle(now - c.t0);
       const cx = w / 2;
@@ -779,9 +930,11 @@ export function PuttyPlay({
       ctx.fillRect(cx - 14, cy - 8, 28, 16);
       ctx.fillStyle = "#fff";
       ctx.fillRect(cx + n * 96 - 2, cy - 12, 4, 24);
-      ctx.font = "700 11px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("Spiral", cx, cy - 20);
+      if (spec.id === "football") {
+        ctx.font = "700 11px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Spiral", cx, cy - 20);
+      }
     } else if (spec.control === "bow" && c.stage === "drag" && c.heldFrom) {
       const held = now - c.heldFrom;
       const cx = w / 2;
@@ -800,79 +953,44 @@ export function PuttyPlay({
     } else if (spec.control === "pendulum" && spec.id === "puck") {
       // A hockey stick drawn back for a slapshot: the higher, the harder.
       const back = c.stage === "drag" ? malletBack(now - c.t0) : 0;
-      const px = w - 60;
-      const py = h - 190;
-      const a = back * 1.6;
       const L = 120;
-      const hx = px - Math.sin(a) * L;
-      const hy = py + Math.cos(a) * L;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = "#c08a45";
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(hx, hy);
-      // The blade, turned out at the bottom of the shaft.
-      ctx.lineTo(hx - Math.cos(a) * 34, hy - Math.sin(a) * 34);
-      ctx.stroke();
-      ctx.strokeStyle = "#111827";
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(px - Math.sin(a) * 24, py + Math.cos(a) * 24);
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(255,255,255,0.9)";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(hx - Math.cos(a) * 8, hy - Math.sin(a) * 8);
-      ctx.lineTo(hx - Math.cos(a) * 30, hy - Math.sin(a) * 30);
-      ctx.stroke();
-      drawPuck(ctx, px - 40, py + L + 14, 13, 0.42);
+      // Leaning at rest with its blade flat behind the puck at our feet. Wound
+      // up, it comes back toward us (down the screen, nearer so larger) and
+      // lifts a little, away from the line the puck will take.
+      const pr = heldRadius("puck");
+      const px0 = spot.x + Math.sin(0.45) * L + 46 - (13 - pr);
+      const py0 = spot.y - pr * 0.2 - Math.cos(0.45) * L - 10;
+      const near = 1 + back * 0.35;
+      const px = px0 + back * 18;
+      const py = py0 + back * 80;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(near, near);
+      drawHockeyStick(ctx, 0, 0, 0.45 + back * 0.3, L, 8);
+      ctx.restore();
       if (c.stage === "drag") {
+        const pw = malletPower(back);
         ctx.font = "800 13px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.fillStyle = "#fff";
-        ctx.fillText(`${Math.round(malletPower(back) * 100)}%`, px, py - 12);
+        ctx.fillText(`${Math.round(pw * 100)}%`, px, py - 12);
+        if (pw > SLAP_FROM) {
+          ctx.font = "900 15px system-ui, sans-serif";
+          ctx.fillStyle = "#fde047";
+          ctx.fillText("Slap shot!", px - 20, py - 30);
+        }
       }
     } else if (spec.control === "pendulum") {
       const back = c.stage === "drag" ? malletBack(now - c.t0) : 0;
-      const px = w - 70;
-      const py = h - 170;
-      const a = back * 1.25;
-      const L = 110;
-      const hx = px - Math.sin(a) * L;
-      const hy = py + Math.cos(a) * L;
-      // Handle: a wooden shaft with a dark grip at the top.
-      ctx.lineCap = "round";
-      ctx.strokeStyle = "#a16a3a";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(hx, hy);
-      ctx.stroke();
-      ctx.strokeStyle = "#1f2937";
-      ctx.lineWidth = 7;
-      ctx.beginPath();
-      ctx.moveTo(px, py);
-      ctx.lineTo(px - Math.sin(a) * 26, py + Math.cos(a) * 26);
-      ctx.stroke();
-      // Head: a barrel of wood with brass bands, side-on.
-      ctx.save();
-      ctx.translate(hx, hy);
-      ctx.rotate(a);
-      const g = ctx.createLinearGradient(0, -11, 0, 11);
-      g.addColorStop(0, "#d4a06a");
-      g.addColorStop(0.5, "#a8692f");
-      g.addColorStop(1, "#6b3f17");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.roundRect(-24, -11, 48, 22, 5);
-      ctx.fill();
-      ctx.fillStyle = "#d9b44a";
-      ctx.fillRect(-21, -11, 4, 22);
-      ctx.fillRect(17, -11, 4, 22);
-      ctx.restore();
+      // Hanging with its head just behind the ball at our feet. Drawn back it
+      // swings toward us: its head comes down the screen and nearer (larger),
+      // away from the ball and the line it will take.
+      const br = heldRadius("croquet");
+      const L = 120;
+      const px = spot.x + br + 27;
+      const py = spot.y - br * 0.9 - L;
+      const near = 1 + back * 0.3;
+      drawMallet(ctx, px, py, px, py + L + back * 80, 48 * near, 22 * near, 0);
       if (c.stage === "drag") {
         ctx.font = "800 13px system-ui, sans-serif";
         ctx.textAlign = "center";
@@ -1034,6 +1152,7 @@ export function PuttyPlay({
 
   const kickBall = () => {
     const { w, h } = size.current;
+    // Kicked within 36 px of its middle (its reach, as before); drawn true to size.
     return { x: w / 2, y: h - 80, r: 36 };
   };
 
@@ -1137,11 +1256,11 @@ export function PuttyPlay({
           const air = f.z - groundZ(hole, f.x, f.y) > 0.15;
           const moved = Math.hypot(f.x - sh.last.x, f.y - sh.last.y);
           const dEl = Math.max(0, Math.min(el, res.duration) - sh.last.el);
-          sh.spin += air ? dEl * AIR_SPIN[sh.item] : moved * ROLL_SPIN[sh.item];
-          if (ROLLS_3D.has(sh.item))
+          sh.spin += air ? dEl * PLAY[sh.item].air : moved * PLAY[sh.item].roll;
+          if (PLAY[sh.item].rolls3d)
             sh.orient = air
-              ? spinInAir(sh.orient, f.x - sh.last.x, f.y - sh.last.y, dEl * AIR_SPIN[sh.item])
-              : rollOn(sh.orient, hole, sh.last.x, sh.last.y, f.x, f.y, ROLL_SPIN[sh.item]);
+              ? spinInAir(sh.orient, f.x - sh.last.x, f.y - sh.last.y, dEl * PLAY[sh.item].air)
+              : rollOn(sh.orient, hole, sh.last.x, sh.last.y, f.x, f.y, PLAY[sh.item].roll);
           if (!air) sh.rolled += dEl;
         }
         sh.last = { el: Math.min(el, res.duration), x: f.x, y: f.y };
@@ -1163,7 +1282,15 @@ export function PuttyPlay({
           L.shot = null;
           settle(res, used);
         }
-      } else if (it && it !== "soccer" && it !== "softball" && it !== "javelin") {
+      } else if (
+        it &&
+        it !== "soccer" &&
+        it !== "softball" &&
+        it !== "baseball" &&
+        it !== "tennis" &&
+        it !== "javelin" &&
+        it !== "bow"
+      ) {
         pose = {
           item: it,
           x: S.spot.x,
@@ -1173,6 +1300,7 @@ export function PuttyPlay({
           pitch: 0,
           spin: 0,
           stuck: false,
+          held: !sticks(it),
         };
       } else if (!S.done && S.log.length && !it) {
         // Nothing picked yet: the last item lies where it stopped, marking the spot.
@@ -1353,6 +1481,11 @@ export function PuttyPlay({
         trail: S.log.map((l) => l.from),
         holiday,
       });
+      {
+        const gz = groundZ(hole, S.spot.x, S.spot.y);
+        const g = P.project([S.spot.x, S.spot.y, gz]);
+        L.spotPx = g ? { x: g[0], y: g[1] } : null;
+      }
       drawFx(ctx, P, nowS);
       if (windRef.current) {
         const turn = `rotate(${Math.round(180 - ((hole.wind.angle - cam.yaw) * 180) / Math.PI)}deg)`;
@@ -1499,11 +1632,16 @@ export function PuttyPlay({
         const top = h * 0.3;
         const hand = h - 60;
         const by = hand - (hand - top) * tossHeight(s);
-        const res = softballSwing(s - TOSS.ideal * TOSS.time, (p.y - by) / 24);
+        // A baseball is smaller: a smaller target, and less time to time it.
+        const res = softballSwing(
+          s - TOSS.ideal * TOSS.time,
+          (p.y - by) / tossReach(item),
+          item === "baseball" ? 0.65 : item === "tennis" ? 0.9 : 1,
+        );
         if (!res) {
           L.ctl = idleCtl();
           setEngaged(false);
-          setBanner("Swing and a miss · toss again");
+          setBanner("Missed! Toss again");
           window.setTimeout(() => setBanner(null), 1100);
           return;
         }
@@ -1557,7 +1695,7 @@ export function PuttyPlay({
     switch (SPECS[item].control) {
       case "golf":
         res = golfSwing(c.pts, h);
-        miss = "Pull back, then drag up through the ball";
+        miss = "Pull back, then swipe up";
         break;
       case "disc":
         res = discSwing(c.pts, h);
@@ -1565,7 +1703,7 @@ export function PuttyPlay({
         break;
       case "swipe":
         res = bagSwing(c.pts, h);
-        miss = item === "bowling" ? "Swipe up to bowl" : "Swipe up to toss";
+        miss = "Swipe up to toss";
         break;
       case "kick":
         res = kickSwing(c.pts, kickBall(), h);
@@ -1573,6 +1711,8 @@ export function PuttyPlay({
         break;
       case "throw":
         res = throwSwing(dx, dy, spiralNeedle(now - c.t0), h);
+        // A lacrosse ball let go off the needle's centre goes wide that way.
+        if (res && item === "lacrosse") res.aimOff -= spiralNeedle(now - c.t0) * 0.09;
         miss = "Pull back, then let go";
         break;
       case "bow":
@@ -1581,12 +1721,12 @@ export function PuttyPlay({
         break;
       case "pendulum":
         res = croquetSwing(malletBack(now - c.t0), dx, w);
-        miss = item === "puck" ? "Hold longer to wind up" : "Hold longer to swing back";
+        miss = "Hold a little longer";
         break;
       case "run": {
         const u = runUp(now - c.t0);
         res = javelinSwing(u, dx, w);
-        miss = "Hold to run up, then let go";
+        miss = "Hold to run, then let go";
         if (res && u > 1) foul();
         break;
       }
@@ -1804,11 +1944,11 @@ export function PuttyPlay({
         {aiming && !item && (
           <div className="pt-hint">
             {save.log.length
-              ? "Pick your next item · drag the view to aim"
-              : `${bagOf(hole).length} items today, one shot each · pick one from the bag`}
+              ? "Pick your next item"
+              : `${bagOf(hole).length} items, one shot each: pick one`}
           </div>
         )}
-        {aiming && item && !engaged && (
+        {aiming && item && !engaged && !banner && (
           <div
             className="pt-hint pt-hint-low"
             key={item}
@@ -1819,13 +1959,11 @@ export function PuttyPlay({
                 : undefined
             }
           >
-            {HINTS[item]}
+            {PLAY[item].hint}
             <span className="pt-hint-con">
               <b>Watch out:</b> {SPECS[item].con}
             </span>
-            {approach && (
-              <span className="pt-hint-note">Near the pin: a full swing finishes at the hole</span>
-            )}
+            {approach && <span className="pt-hint-note">A full swing stops at the pin</span>}
           </div>
         )}
         {banner && <div className="pt-banner">{banner}</div>}
@@ -1883,7 +2021,7 @@ export function PuttyPlay({
               <span className="pt-item-emoji">
                 <ItemIcon item={id} size={30} />
               </span>
-              <span className="pt-item-name">{SHORT[id]}</span>
+              <span className="pt-item-name">{PLAY[id].short}</span>
               {order >= 0 && (
                 <span className={`pt-item-order${lost ? " lost" : ""}`} aria-hidden="true">
                   {order + 1}

@@ -78,11 +78,19 @@ export function bestShot(h: GolfHole, from: Vec2, bag: ItemId[], dt = 1 / 60): P
     const rest = bag.filter((_, k) => k !== bag.indexOf(item));
     const r = reach(item, lie, h);
     // A softball is always hit hard: its distance comes from the launch.
-    const powers = item === "softball" ? [0.92, 1] : [0.35, 0.55, 0.75, 0.9, 1];
+    const batted = item === "softball" || item === "baseball" || item === "tennis";
+    const powers = batted ? [0.92, 1] : [0.35, 0.55, 0.75, 0.9, 1];
     // A power that should finish at the pin.
-    if (r > 0 && item !== "softball")
+    if (r > 0 && !batted)
       powers.push(Math.min(1, d / r), Math.min(1, (d / r) * 0.97), Math.min(1, (d / r) ** 2));
-    const lofts = item === "soccer" ? [0, 1] : item === "softball" ? [0.5, 0.75, 0.95] : [0.5];
+    const lofts =
+      item === "soccer"
+        ? [0, 1]
+        : item === "tennis"
+          ? [0.1, 0.5, 0.9]
+          : batted
+            ? [0.5, 0.75, 0.95]
+            : [0.5];
     const curves =
       item === "boomerang"
         ? [0, -0.5, 0.5, -1, 1]
@@ -124,6 +132,8 @@ export interface BotRound {
 export const WOBBLE: Record<ItemId, { aim: number; power: number; curve: number }> = {
   driver: { aim: 0.035, power: 0.06, curve: 0.25 },
   softball: { aim: 0.04, power: 0.05, curve: 0.2 },
+  baseball: { aim: 0.06, power: 0.06, curve: 0.3 },
+  tennis: { aim: 0.05, power: 0.05, curve: 0.25 },
   frisbee: { aim: 0.04, power: 0.08, curve: 0.15 },
   football: { aim: 0.05, power: 0.08, curve: 0 },
   soccer: { aim: 0.04, power: 0.1, curve: 0.15 },
@@ -131,8 +141,7 @@ export const WOBBLE: Record<ItemId, { aim: number; power: number; curve: number 
   javelin: { aim: 0.035, power: 0.08, curve: 0 },
   cornhole: { aim: 0.04, power: 0.1, curve: 0 },
   croquet: { aim: 0.025, power: 0.1, curve: 0 },
-  bowling: { aim: 0.02, power: 0.1, curve: 0 },
-  lacrosse: { aim: 0.04, power: 0.08, curve: 0 },
+  lacrosse: { aim: 0.05, power: 0.08, curve: 0 },
   boomerang: { aim: 0.05, power: 0.1, curve: 0.2 },
   puck: { aim: 0.035, power: 0.1, curve: 0 },
   plane: { aim: 0.06, power: 0.1, curve: 0.1 },

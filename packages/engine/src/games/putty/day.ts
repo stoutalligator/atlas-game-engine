@@ -242,14 +242,18 @@ export function holeFor(date: string, variant = 0): GolfHole {
 
 // ── the dealt bag ─────────────────────────────────────────────────────────
 
-/** The first day a bag is dealt (earlier days keep the classic nine). */
-export const BAG_EPOCH = RARE_V2_EPOCH;
+/**
+ * The first day a bag is dealt (earlier days keep the classic nine, so rounds
+ * already played on them still check out). The hole's ground is the same
+ * either way; only what's in the bag differs.
+ */
+export const BAG_EPOCH = "2026-12-18";
 /** Items dealt for a hole. */
 export const BAG_SIZE = 9;
 /** Items that get a long way off the tee: every bag has one (a par 5, two). */
 const LONG: readonly ItemId[] = ["driver", "frisbee", "lacrosse", "bow"];
 /** Items that finish at the cup: every bag has one. */
-const FINISH: readonly ItemId[] = ["croquet", "bowling", "cornhole"];
+const FINISH: readonly ItemId[] = ["croquet", "cornhole"];
 
 /**
  * The bag for a date's hole: the same for everyone, some days without the

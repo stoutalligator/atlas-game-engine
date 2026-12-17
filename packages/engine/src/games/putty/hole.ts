@@ -620,27 +620,6 @@ export function pastShore(h: Pick<GolfHole, "sea">, s: number, d: number): numbe
   return side * d - shoreAt(h, s, side);
 }
 
-/** Lies looked up on a fine grid, for drawing (play always uses `lieAt`). */
-const LIE_STEP = 0.5;
-const LIES: Lie[] = ["tee", "fairway", "rough", "sand", "green", "fringe", "water", "oob"];
-const lieGrids = new WeakMap<GolfHole, Map<number, number>>();
-export function lieNear(h: GolfHole, x: number, y: number): Lie {
-  let m = lieGrids.get(h);
-  if (!m) {
-    m = new Map();
-    lieGrids.set(h, m);
-  }
-  const i = Math.round(x / LIE_STEP);
-  const j = Math.round(y / LIE_STEP);
-  const key = i * 65536 + j;
-  let v = m.get(key);
-  if (v === undefined) {
-    v = LIES.indexOf(lieAt(h, i * LIE_STEP, j * LIE_STEP));
-    m.set(key, v);
-  }
-  return LIES[v];
-}
-
 // ── the green's surface ───────────────────────────────────────────────────
 
 /** How far out the green's slopes blend away to flat ground, metres. */

@@ -1,7 +1,7 @@
 // Hand-drawn sprites for the items, shared by the 3D view and the control
 // overlays: a panelled soccer ball, a laced pigskin, a stitched softball, a
-// dimpled golf ball, a disc, a bean bag, a croquet ball, a fletched arrow, a
-// bowling ball, a lacrosse ball, a boomerang, a puck and a paper airplane.
+// dimpled golf ball, a disc, a bean bag, a croquet ball, a fletched arrow,
+// a lacrosse ball, a boomerang, a puck and a paper airplane.
 // Each is drawn centred on (x, y) with radius r in screen pixels.
 
 import { mix } from "./render.js";
@@ -145,31 +145,60 @@ function soccerShade(ctx: Ctx, x: number, y: number, r: number) {
 }
 
 /**
- * An American football: a pointed pigskin with a white lace and stitches.
- * `along` is how side-on it is (0 nose toward us, 1 broadside); `tilt` turns
- * its long axis on screen; `roll` turns it about that axis (the spiral).
+ * A football's outline, side-on, round (0, 0): full through the middle and
+ * easing to blunt, rounded tips, as a real one (17 cm across, 28 long).
  */
-export function drawFootball(
+function footballPath(ctx: Ctx, half: number, fat: number) {
+  ctx.beginPath();
+  ctx.moveTo(-half, 0);
+  ctx.bezierCurveTo(-half * 0.93, -fat * 0.62, -half * 0.52, -fat, 0, -fat);
+  ctx.bezierCurveTo(half * 0.52, -fat, half * 0.93, -fat * 0.62, half, 0);
+  ctx.bezierCurveTo(half * 0.93, fat * 0.62, half * 0.52, fat, 0, fat);
+  ctx.bezierCurveTo(-half * 0.52, fat, -half * 0.93, fat * 0.62, -half, 0);
+  ctx.closePath();
+}
+
+/**
+ * A football in 3D: `axis` is its long axis and `up` the world's up, both in
+ * camera space (right, up, forward). Seen from behind a throw it points away,
+ * nose-on, and the laces circle round the nose as it spirals (`roll`); side-on
+ * it's the familiar lemon with the laces rolling over the top.
+ */
+export function drawFootball3d(
   ctx: Ctx,
   x: number,
   y: number,
   r: number,
-  along = 1,
-  tilt = 0,
+  axis: P3,
+  up: P3,
   roll = 0,
 ) {
-  const half = r * (0.72 + 0.62 * along);
-  const fat = r * 0.66;
+  const a = norm3(axis);
+  // How much of its length shows: 0 nose-on, 1 side-on.
+  const k = Math.hypot(a[0], a[1]);
+  // `r` is half its length: 14 cm, against 8.5 across the middle.
+  const fat = r * 0.6;
+  const half = fat + (r - fat) * k;
+  const ang = k > 1e-3 ? Math.atan2(-a[1], a[0]) : 0;
+  // Round the long axis: e1 towards the world's up (the top of a ball lying
+  // on its side), e2 across; the lace sits at `roll` between them.
+  const dot = up[0] * a[0] + up[1] * a[1] + up[2] * a[2];
+  let e1 = norm3([up[0] - a[0] * dot, up[1] - a[1] * dot, up[2] - a[2] * dot]);
+  if (!Number.isFinite(e1[0])) e1 = [1, 0, 0];
+  const e2: P3 = [
+    a[1] * e1[2] - a[2] * e1[1],
+    a[2] * e1[0] - a[0] * e1[2],
+    a[0] * e1[1] - a[1] * e1[0],
+  ];
+  const at = (q: P3): [number, number] => [x + q[0] * r, y - q[1] * r];
+  ctx.save();
+  // The body: a lemon along the axis on screen, a disc nose-on.
   ctx.save();
   ctx.translate(x, y);
-  ctx.rotate(tilt);
-  // The lemon: two arcs meeting in points at the tips.
-  ctx.beginPath();
-  ctx.moveTo(-half, 0);
-  ctx.bezierCurveTo(-half * 0.55, -fat * 1.32, half * 0.55, -fat * 1.32, half, 0);
-  ctx.bezierCurveTo(half * 0.55, fat * 1.32, -half * 0.55, fat * 1.32, -half, 0);
-  ctx.closePath();
-  const g = ctx.createRadialGradient(-half * 0.2, -fat * 0.45, fat * 0.1, 0, 0, half);
+  ctx.rotate(ang);
+  footballPath(ctx, half, fat);
+  ctx.restore();
+  const g = ctx.createRadialGradient(x - fat * 0.3, y - fat * 0.45, fat * 0.1, x, y, half);
   g.addColorStop(0, "#b8693a");
   g.addColorStop(0.5, "#874220");
   g.addColorStop(1, "#4a2210");
@@ -181,57 +210,68 @@ export function drawFootball(
   }
   ctx.save();
   ctx.clip();
-  // Grain: faint pebbling is too fine to draw, so a soft sheen along the top.
-  const sheen = ctx.createLinearGradient(0, -fat, 0, fat * 0.2);
-  sheen.addColorStop(0, "rgba(255,220,190,0.28)");
-  sheen.addColorStop(1, "rgba(255,220,190,0)");
-  ctx.fillStyle = sheen;
-  ctx.fillRect(-half, -fat, half * 2, fat * 1.2);
-  // White stripes near each tip, wrapping round with the spiral.
-  if (along > 0.35 && r >= 6) {
+  // The white stripes: rings round the ball near each tip, the near one in front.
+  if (r >= 6) {
     ctx.strokeStyle = "rgba(255,255,255,0.85)";
     ctx.lineWidth = Math.max(1, r * 0.09);
     for (const sx of [-1, 1]) {
+      // A ring's centre along the axis; a nose-on ring behind the ball is hidden.
+      const along = sx * 0.6 * (half / r);
+      if (a[2] * sx > 0.5) continue;
+      const cx = x + Math.cos(ang) * along * r;
+      const cy = y + Math.sin(ang) * along * r;
       ctx.beginPath();
-      ctx.ellipse(sx * half * 0.6, 0, r * 0.1, fat * 0.95, 0, 0, TAU);
+      // Where the stripe runs the ball is a little narrower than its middle.
+      const ring = fat * 0.84;
+      ctx.ellipse(cx, cy, Math.max(r * 0.08, ring * Math.abs(a[2])), ring, ang, 0, TAU);
       ctx.stroke();
     }
   }
   ctx.restore();
-  // The lace rides round the ball as it spirals; hidden on the far side.
-  const c = Math.cos(roll);
-  if (c > -0.15) {
-    const ly = -fat * 0.62 * c;
-    const span = half * (0.3 + 0.12 * along);
-    ctx.globalAlpha = Math.min(1, (c + 0.15) * 2.5);
+  // The laces: a strip along the ball at `roll` round its axis, on the near side.
+  const n: P3 = [
+    e1[0] * Math.cos(roll) + e2[0] * Math.sin(roll),
+    e1[1] * Math.cos(roll) + e2[1] * Math.sin(roll),
+    e1[2] * Math.cos(roll) + e2[2] * Math.sin(roll),
+  ];
+  if (n[2] < 0.2) {
+    ctx.globalAlpha = Math.min(1, (0.2 - n[2]) * 2.5);
+    const R = 0.58;
+    const span = 0.36;
+    const c: P3 = [n[0] * R, n[1] * R, n[2] * R];
+    const end = (s: number): P3 => [
+      c[0] + a[0] * span * s,
+      c[1] + a[1] * span * s,
+      c[2] + a[2] * span * s,
+    ];
+    const [x0, y0] = at(end(-1));
+    const [x1, y1] = at(end(1));
     ctx.strokeStyle = "#f8f4ec";
     ctx.lineCap = "round";
     ctx.lineWidth = Math.max(1, r * 0.1);
     ctx.beginPath();
-    ctx.moveTo(-span, ly);
-    ctx.lineTo(span, ly);
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
     ctx.stroke();
     if (r >= 5) {
+      // Cross-stitches: short bars round the ball, across the lace.
+      const w: P3 = [
+        a[1] * n[2] - a[2] * n[1],
+        a[2] * n[0] - a[0] * n[2],
+        a[0] * n[1] - a[1] * n[0],
+      ];
       ctx.lineWidth = Math.max(0.8, r * 0.075);
-      const n = 6;
-      for (let k = 0; k < n; k++) {
-        const sx = -span + ((k + 0.5) / n) * span * 2;
+      for (let i = 0; i < 6; i++) {
+        const m = end(-1 + ((i + 0.5) / 6) * 2);
+        const [sx, sy] = at([m[0] - w[0] * 0.11, m[1] - w[1] * 0.11, 0]);
+        const [ex, ey] = at([m[0] + w[0] * 0.11, m[1] + w[1] * 0.11, 0]);
         ctx.beginPath();
-        ctx.moveTo(sx, ly - fat * 0.17);
-        ctx.lineTo(sx, ly + fat * 0.17);
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(ex, ey);
         ctx.stroke();
       }
     }
     ctx.globalAlpha = 1;
-  }
-  // Seam running tip to tip.
-  if (r >= 6) {
-    ctx.strokeStyle = "rgba(40,16,6,0.55)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(-half * 0.96, 0);
-    ctx.quadraticCurveTo(0, -fat * 1.25 * Math.cos(roll + 0.8), half * 0.96, 0);
-    ctx.stroke();
   }
   ctx.restore();
 }
@@ -246,14 +286,62 @@ export function drawSoftball(
   /** Body → camera space (right, up, forward), for seams that turn with the ball in 3D. */
   view?: (q: [number, number, number]) => [number, number, number],
 ) {
+  stitchedBall(ctx, x, y, r, spin, view, "#f4fb8a", "#a9b21c");
+}
+
+/** A fuzzy yellow-green tennis ball with its white seam. */
+export function drawTennisBall(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  spin = 0,
+  view?: (q: [number, number, number]) => [number, number, number],
+) {
+  stitchedBall(ctx, x, y, r, spin, view, "#eefc5a", "#a4bb14", "rgba(255,255,255,0.92)");
+  // The felt: a soft fuzz round the rim.
+  if (r >= 5) {
+    ctx.save();
+    ctx.strokeStyle = "rgba(240,255,150,0.35)";
+    ctx.lineWidth = Math.max(1, r * 0.08);
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.98, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/** A white baseball with its red stitching. */
+export function drawBaseball(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  spin = 0,
+  view?: (q: [number, number, number]) => [number, number, number],
+) {
+  stitchedBall(ctx, x, y, r, spin, view, "#ffffff", "#bdb6a3");
+}
+
+function stitchedBall(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  r: number,
+  spin: number,
+  view: ((q: [number, number, number]) => [number, number, number]) | undefined,
+  light: string,
+  dark: string,
+  seam?: string,
+) {
   ctx.save();
-  sphere(ctx, x, y, r, "#f4fb8a", "#a9b21c");
+  sphere(ctx, x, y, r, light, dark);
   if (r >= 4) {
     ctx.beginPath();
     ctx.arc(x, y, r, 0, TAU);
     ctx.clip();
-    if (view) seams3d(ctx, x, y, r, view);
-    else seamsFlat(ctx, x, y, r, spin);
+    if (view) seams3d(ctx, x, y, r, view, seam);
+    else seamsFlat(ctx, x, y, r, spin, seam);
   }
   ctx.restore();
   ctx.save();
@@ -262,10 +350,10 @@ export function drawSoftball(
 }
 
 /** The seam as drawn face-on (sprites in the bag, or with no 3D turn): turning in the picture plane. */
-function seamsFlat(ctx: Ctx, x: number, y: number, r: number, spin: number) {
+function seamsFlat(ctx: Ctx, x: number, y: number, r: number, spin: number, seam = "#d62828") {
   ctx.translate(x, y);
   ctx.rotate(spin);
-  ctx.strokeStyle = "#d62828";
+  ctx.strokeStyle = seam;
   ctx.lineWidth = Math.max(1, r * 0.07);
   for (const s of [-1, 1]) {
     ctx.beginPath();
@@ -300,11 +388,12 @@ function seams3d(
   y: number,
   r: number,
   view: (q: [number, number, number]) => [number, number, number],
+  seam = "#d62828",
 ) {
   const pts = Array.from({ length: SEAM_N + 1 }, (_, k) => view(seamAt((k / SEAM_N) * TAU)));
   const sx = (c: [number, number, number]) => x + c[0] * r;
   const sy = (c: [number, number, number]) => y - c[1] * r;
-  ctx.strokeStyle = "#d62828";
+  ctx.strokeStyle = seam;
   ctx.lineCap = "round";
   ctx.lineWidth = Math.max(1, r * 0.07);
   ctx.beginPath();
@@ -682,34 +771,7 @@ export function drawJavelin(ctx: Ctx, tx: number, ty: number, hx: number, hy: nu
 
 /** A driver: a dark, rounded club head on a steel shaft. */
 function drawDriverIcon(ctx: Ctx, s: number) {
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "#e2e8f0";
-  ctx.lineWidth = s * 0.07;
-  ctx.beginPath();
-  ctx.moveTo(s * 0.78, s * 0.1);
-  ctx.lineTo(s * 0.42, s * 0.7);
-  ctx.stroke();
-  ctx.strokeStyle = "#111827";
-  ctx.lineWidth = s * 0.09;
-  ctx.beginPath();
-  ctx.moveTo(s * 0.78, s * 0.1);
-  ctx.lineTo(s * 0.7, s * 0.24);
-  ctx.stroke();
-  const g = ctx.createLinearGradient(0, s * 0.62, 0, s * 0.9);
-  g.addColorStop(0, "#f1f5f9");
-  g.addColorStop(0.55, "#94a3b8");
-  g.addColorStop(1, "#334155");
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.ellipse(s * 0.33, s * 0.76, s * 0.22, s * 0.12, -0.25, 0, TAU);
-  ctx.fill();
-  ctx.strokeStyle = "#facc15";
-  ctx.lineWidth = s * 0.035;
-  ctx.beginPath();
-  ctx.ellipse(s * 0.33, s * 0.76, s * 0.22, s * 0.12, -0.25, 0.3, 1.5);
-  ctx.stroke();
-  ctx.restore();
+  drawClub(ctx, s * 0.78, s * 0.1, s * 0.33, s * 0.76, s * 0.22, s * 0.12, -0.25);
   drawGolfBall(ctx, s * 0.72, s * 0.8, s * 0.1);
 }
 
@@ -735,58 +797,105 @@ function drawBowIcon(ctx: Ctx, s: number) {
 
 /** A croquet mallet, head down, and its ball. */
 function drawMalletIcon(ctx: Ctx, s: number) {
-  ctx.save();
-  ctx.lineCap = "round";
-  ctx.strokeStyle = "#d6a36d";
-  ctx.lineWidth = s * 0.09;
-  ctx.beginPath();
-  ctx.moveTo(s * 0.62, s * 0.08);
-  ctx.lineTo(s * 0.42, s * 0.62);
-  ctx.stroke();
-  ctx.translate(s * 0.4, s * 0.68);
-  ctx.rotate(0.36);
-  const g = ctx.createLinearGradient(0, -s * 0.1, 0, s * 0.1);
-  g.addColorStop(0, "#d4a06a");
-  g.addColorStop(1, "#6b3f17");
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.roundRect(-s * 0.26, -s * 0.1, s * 0.52, s * 0.2, s * 0.05);
-  ctx.fill();
-  ctx.fillStyle = "#d9b44a";
-  ctx.fillRect(-s * 0.22, -s * 0.1, s * 0.04, s * 0.2);
-  ctx.fillRect(s * 0.18, -s * 0.1, s * 0.04, s * 0.2);
-  ctx.restore();
+  drawMallet(ctx, s * 0.62, s * 0.08, s * 0.4, s * 0.68, s * 0.52, s * 0.2, 0.36, false);
   drawCroquetBall(ctx, s * 0.8, s * 0.82, s * 0.11, "#2563eb");
 }
 
 /**
- * A bowling ball: deep glossy blue-black with its three finger holes, which
- * go round with it as it rolls (`spin`, radians turned).
+ * A driver from the hands (gx, gy) to the middle of its head (hx, hy): a
+ * steel shaft, the grip, and a big rounded head `rx` by `ry` turned `tilt`,
+ * a yellow line along its face.
  */
-export function drawBowlingBall(ctx: Ctx, x: number, y: number, r: number, spin = 0) {
+export function drawClub(
+  ctx: Ctx,
+  gx: number,
+  gy: number,
+  hx: number,
+  hy: number,
+  rx: number,
+  ry: number,
+  tilt: number,
+) {
+  const L = Math.hypot(hx - gx, hy - gy) || 1;
+  const ux = (hx - gx) / L;
+  const uy = (hy - gy) / L;
   ctx.save();
-  sphere(ctx, x, y, r, "#3b4a8c", "#0b1024");
-  if (r >= 4) {
-    // The holes ride round on a circle across the face, foreshortened near the rim.
-    const a = spin % TAU;
-    const along = Math.cos(a);
-    if (along > -0.2) {
-      const cx = x + Math.sin(a) * r * 0.45;
-      const cy = y - r * 0.15;
-      const k = Math.max(0.25, along);
-      ctx.fillStyle = "#05060d";
-      for (const [dx, dy, hr] of [
-        [-0.2, -0.18, 0.12],
-        [0.2, -0.18, 0.12],
-        [0, 0.2, 0.14],
-      ] as const) {
-        ctx.beginPath();
-        ctx.ellipse(cx + dx * r * k, cy + dy * r, hr * r * k, hr * r, 0, 0, TAU);
-        ctx.fill();
-      }
-    }
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = Math.max(1.5, rx * 0.2);
+  ctx.beginPath();
+  ctx.moveTo(gx, gy);
+  ctx.lineTo(hx, hy);
+  ctx.stroke();
+  ctx.strokeStyle = "#111827";
+  ctx.lineWidth = Math.max(3, rx * 0.36);
+  ctx.beginPath();
+  ctx.moveTo(gx, gy);
+  ctx.lineTo(gx + ux * L * 0.22, gy + uy * L * 0.22);
+  ctx.stroke();
+  const g = ctx.createLinearGradient(hx, hy - ry, hx, hy + ry);
+  g.addColorStop(0, "#94a3b8");
+  g.addColorStop(0.45, "#334155");
+  g.addColorStop(1, "#0f172a");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(hx, hy, rx, ry, tilt, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = "#facc15";
+  ctx.lineWidth = Math.max(1.2, rx * 0.12);
+  ctx.beginPath();
+  ctx.ellipse(hx, hy, rx, ry, tilt, -0.6, 0.9);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/**
+ * A croquet mallet from its grip (gx, gy) to the middle of its head
+ * (hx, hy): a wooden shaft (dark-gripped at the top if `grip`) and a barrel
+ * head `len` long and `thick` deep, brass-banded, turned `angle`.
+ */
+export function drawMallet(
+  ctx: Ctx,
+  gx: number,
+  gy: number,
+  hx: number,
+  hy: number,
+  len: number,
+  thick: number,
+  angle: number,
+  grip = true,
+) {
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.strokeStyle = "#a16a3a";
+  ctx.lineWidth = thick * 0.3;
+  ctx.beginPath();
+  ctx.moveTo(gx, gy);
+  ctx.lineTo(hx, hy);
+  ctx.stroke();
+  if (grip) {
+    const L = Math.hypot(hx - gx, hy - gy) || 1;
+    ctx.strokeStyle = "#1f2937";
+    ctx.lineWidth = thick * 0.34;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy);
+    ctx.lineTo(gx + ((hx - gx) / L) * 26, gy + ((hy - gy) / L) * 26);
+    ctx.stroke();
   }
-  glint(ctx, x, y, r, 0.7);
+  ctx.translate(hx, hy);
+  ctx.rotate(angle);
+  const g = ctx.createLinearGradient(0, -thick / 2, 0, thick / 2);
+  g.addColorStop(0, "#d4a06a");
+  g.addColorStop(0.5, "#a8692f");
+  g.addColorStop(1, "#6b3f17");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.roundRect(-len / 2, -thick / 2, len, thick, thick * 0.23);
+  ctx.fill();
+  ctx.fillStyle = "#d9b44a";
+  const band = len * 0.08;
+  ctx.fillRect(-len / 2 + band * 0.75, -thick / 2, band, thick);
+  ctx.fillRect(len / 2 - band * 1.75, -thick / 2, band, thick);
   ctx.restore();
 }
 
@@ -998,20 +1107,84 @@ function drawLacrosseIcon(ctx: Ctx, s: number) {
   drawLacrosseBall(ctx, s * 0.68, s * 0.32, s * 0.085);
 }
 
-/** A hockey stick and its puck. */
-function drawPuckIcon(ctx: Ctx, s: number) {
+/**
+ * A hockey stick from its butt end at (x, y), the shaft running `len` along
+ * `angle` (0 straight down, positive leaning its foot to the left). The blade
+ * leaves the heel at the stick's lie angle, flat and wider than the shaft,
+ * curving up a little to a rounded toe, wrapped in black tape.
+ */
+export function drawHockeyStick(
+  ctx: Ctx,
+  x: number,
+  y: number,
+  angle: number,
+  len: number,
+  w: number,
+) {
   ctx.save();
-  ctx.strokeStyle = "#a16207";
-  ctx.lineWidth = s * 0.08;
+  ctx.translate(x, y);
+  ctx.rotate(angle);
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
+  // Shaft: light wood, a little wider towards the blade.
+  ctx.fillStyle = "#d8a95f";
   ctx.beginPath();
-  ctx.moveTo(s * 0.72, s * 0.08);
-  ctx.lineTo(s * 0.38, s * 0.78);
-  ctx.lineTo(s * 0.12, s * 0.8);
-  ctx.stroke();
+  ctx.moveTo(-w * 0.45, 0);
+  ctx.lineTo(w * 0.45, 0);
+  ctx.lineTo(w * 0.55, len);
+  ctx.lineTo(-w * 0.55, len);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "rgba(120,72,24,0.35)";
+  ctx.fillRect(w * 0.1, 0, w * 0.35, len);
+  // Grip tape at the top, with a knob.
+  ctx.fillStyle = "#1f2937";
+  ctx.beginPath();
+  ctx.roundRect(-w * 0.55, -w * 0.4, w * 1.1, len * 0.18 + w * 0.4, w * 0.4);
+  ctx.fill();
+  // Blade: out from the heel at the stick's lie angle (about 115° to the
+  // shaft), so it lies flat when the stick leans.
+  ctx.save();
+  ctx.translate(0, len);
+  // Lying flat when the shaft leans at 0.45 rad, its toe pointing ahead.
+  ctx.rotate(-0.45);
+  const B = len * 0.27;
+  const T = w * 2.1;
+  const blade = () => {
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, -w * 0.6);
+    ctx.lineTo(-B * 0.85, -w * 0.15);
+    ctx.quadraticCurveTo(-B * 1.08, -w * 0.05, -B, T * 0.55);
+    ctx.quadraticCurveTo(-B * 0.5, T * 0.95, w * 0.5, T * 0.7);
+    ctx.closePath();
+  };
+  blade();
+  ctx.fillStyle = "#d8a95f";
+  ctx.fill();
+  // Black tape round most of the blade, its wraps showing.
+  ctx.save();
+  blade();
+  ctx.clip();
+  ctx.fillStyle = "#111318";
+  ctx.fillRect(-B * 1.2, -T, B * 1.05, T * 3);
+  ctx.strokeStyle = "rgba(255,255,255,0.18)";
+  ctx.lineWidth = Math.max(0.8, w * 0.12);
+  for (let k = 1; k < 7; k++) {
+    const sx = -B * 1.1 + k * B * 0.14;
+    ctx.beginPath();
+    ctx.moveTo(sx, -T);
+    ctx.lineTo(sx + T * 0.5, T * 2);
+    ctx.stroke();
+  }
   ctx.restore();
-  drawPuck(ctx, s * 0.68, s * 0.74, s * 0.18, 0.45);
+  ctx.restore();
+  ctx.restore();
+}
+
+/** A hockey stick and its puck. */
+function drawPuckIcon(ctx: Ctx, s: number) {
+  drawHockeyStick(ctx, s * 0.82, s * 0.06, 0.5, s * 0.68, s * 0.07);
+  drawPuck(ctx, s * 0.62, s * 0.8, s * 0.14, 0.45);
 }
 
 /** The bag's picture of an item, drawn in an s × s square. */
@@ -1021,13 +1194,14 @@ export function drawItemIcon(ctx: Ctx, item: string, s: number) {
       drawDriverIcon(ctx, s);
       break;
     case "softball":
-      drawSoftball(ctx, s / 2, s / 2, s * 0.36, 0.5);
+      drawSoftball(ctx, s / 2, s / 2, s * 0.32, 0.5);
       break;
     case "frisbee":
       drawDisc(ctx, s / 2, s / 2, s * 0.42, -0.2, 0.42);
       break;
     case "football":
-      drawFootball(ctx, s / 2, s / 2, s * 0.3, 1, -0.6, 0);
+      // Side-on, nose up to the right, laces toward us.
+      drawFootball3d(ctx, s / 2, s / 2, s * 0.36, [0.83, 0.56, 0], [-0.4, 0.6, -1]);
       break;
     case "soccer":
       drawSoccerBall(ctx, s / 2, s / 2, s * 0.38, 0.3);
@@ -1044,8 +1218,11 @@ export function drawItemIcon(ctx: Ctx, item: string, s: number) {
     case "croquet":
       drawMalletIcon(ctx, s);
       break;
-    case "bowling":
-      drawBowlingBall(ctx, s / 2, s / 2, s * 0.38, 0.3);
+    case "baseball":
+      drawBaseball(ctx, s / 2, s / 2, s * 0.27, 0.5);
+      break;
+    case "tennis":
+      drawTennisBall(ctx, s / 2, s / 2, s * 0.26, 0.9);
       break;
     case "lacrosse":
       drawLacrosseIcon(ctx, s);

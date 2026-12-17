@@ -354,7 +354,7 @@ describe("Putty items", () => {
 
   it("an arrow and a javelin stick where they land", () => {
     const h = field();
-    expect(ITEMS).toHaveLength(14);
+    expect(ITEMS).toHaveLength(15);
     expect(CLASSIC_BAG).toHaveLength(9);
     expect(ITEMS.filter(sticks)).toEqual(["bow", "javelin"]);
     for (const it of ["bow", "javelin"] as ItemId[]) {

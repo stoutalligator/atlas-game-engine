@@ -7,7 +7,7 @@
 
 import { maxStrokes } from "./bot.js";
 import { type GolfHole, HOLE_RADIUS, type Vec2 } from "./hole.js";
-import { type ItemId, type Outcome, bagOf, reach } from "./items.js";
+import { type ItemId, type Outcome, bagOf, planeTailwind, reach } from "./items.js";
 
 export interface PuttyProof {
   /** Which of the date's holes was played. */
@@ -35,7 +35,8 @@ const near = (a: Vec2, b: Vec2, d: number) => Math.hypot(a.x - b.x, a.y - b.y) <
  * slopes and a curve add distance (full-power shots from tees measure up to
  * about 1.65 × reach).
  */
-const furthest = (item: ItemId, h: GolfHole) => reach(item, "fairway", h) * 1.8 + 20;
+const furthest = (item: ItemId, h: GolfHole) =>
+  reach(item, "fairway", h) * 1.8 * (item === "plane" ? planeTailwind(h) : 1) + 20;
 
 /** Checks a round's log against the hole. Null if it couldn't have happened. */
 export function verifyPuttyRound(hole: GolfHole, proof: unknown): PuttyVerified | null {
