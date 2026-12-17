@@ -23,9 +23,10 @@ function print(record: WordWebRecord, source: string) {
   console.log(`\n${p.id}  (${source})`);
   console.log(`${p.category} · ${p.difficulty} · score ${p.difficultyScore} · ${p.rows}×${p.cols}`);
   const grid = Array.from({ length: p.rows }, () => Array<string>(p.cols).fill("·"));
-  for (const a of p.answers) cellsOf(a).forEach(([r, c], i) => {
-    grid[r][c] = a.grid[i];
-  });
+  for (const a of p.answers)
+    cellsOf(a).forEach(([r, c], i) => {
+      grid[r][c] = a.grid[i];
+    });
   console.log(`\n${grid.map((row) => `  ${row.join(" ")}`).join("\n")}\n`);
   const meta = new Map(record.answers.map((a) => [a.id, a]));
   const walk = (parent: string | null, depth: number) => {

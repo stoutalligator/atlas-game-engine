@@ -7,7 +7,15 @@ try {
   const days = await boxPlotDaysFor(db, new Date("2026-12-18"), 1);
   console.log("daysFor", days.map((d) => `${d.date} ${d.picture.name}`).join(", "));
   const s = await boxPlotStatus(db, "2026-12-17");
-  console.log("status", JSON.stringify({ level: s.level, reserve: s.reserve, daysAhead: s.daysAhead, pending: s.pending }));
+  console.log(
+    "status",
+    JSON.stringify({
+      level: s.level,
+      reserve: s.reserve,
+      daysAhead: s.daysAhead,
+      pending: s.pending,
+    }),
+  );
 } finally {
   await db.$disconnect();
 }
