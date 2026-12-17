@@ -108,11 +108,11 @@ describe("Putty's later rare holes", () => {
       expect(d >= RARE_V2_EPOCH).toBe(true);
       if (!firsts.includes(f)) firsts.push(f);
     }
-    expect(firsts).toEqual(["nightGolf", "treetops", "underwater"]);
+    expect(firsts).toEqual(["nightGolf", "underwater"]);
   });
 
   it("are playable", () => {
-    for (const [k, feature] of (["nightGolf", "treetops", "underwater"] as const).entries()) {
+    for (const [k, feature] of (["nightGolf", "underwater"] as const).entries()) {
       const h = generateHole(900 + k, { level: 5, par: 5, feature });
       expect(checkHole(h, 3).best, feature).toBeLessThanOrEqual(h.par + 1);
     }

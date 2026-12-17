@@ -143,7 +143,7 @@ function featuresFor(date: string): HoleFeature[] {
 }
 
 /** The later rare holes, in the order they first come round. */
-const RARE_DEBUTS: readonly HoleFeature[] = ["nightGolf", "treetops", "underwater"];
+const RARE_DEBUTS: readonly HoleFeature[] = ["nightGolf", "underwater"];
 
 const rareCounts = new Map<string, number>();
 /** Weeks with a rare hole from the later rare holes' first week up to (not including) this one. */

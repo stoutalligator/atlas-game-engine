@@ -363,6 +363,8 @@ export function PuttyPlay({
   saveRef.current = save;
   const distRef = useRef<HTMLElement>(null);
   const lieRef = useRef<HTMLSpanElement>(null);
+  /** The wind arrow: turned every frame with the view, so it points the way the wind blows on screen. */
+  const windRef = useRef<SVGSVGElement>(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
 
@@ -1276,6 +1278,10 @@ export function PuttyPlay({
         holiday,
       });
       drawFx(ctx, P, nowS);
+      if (windRef.current) {
+        const turn = `rotate(${Math.round(180 - ((hole.wind.angle - cam.yaw) * 180) / Math.PI)}deg)`;
+        if (windRef.current.style.transform !== turn) windRef.current.style.transform = turn;
+      }
       drawControl(ctx, w, h, nowS);
 
       if (L.confetti.length) {
@@ -1674,10 +1680,11 @@ export function PuttyPlay({
         {hole.wind.speed > 0 && phase !== "intro" && (
           <div className="pt-wind" aria-label={`Wind ${mph(hole.wind.speed)} miles per hour`}>
             <svg
+              ref={windRef}
               viewBox="0 0 24 24"
               aria-hidden="true"
               style={{
-                transform: `rotate(${180 - ((hole.wind.angle - yawShown) * 180) / Math.PI}deg)`,
+                transform: `rotate(${Math.round(180 - ((hole.wind.angle - yawShown) * 180) / Math.PI)}deg)`,
               }}
             >
               <path
