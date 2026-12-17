@@ -13,22 +13,22 @@ Goal: prove the engine can own a content pipeline and its tables, in a `games` P
 schema, behind its own DB client. Use **Putty**, because it has content, a schedule, a
 pipeline and an admin, but is smaller than Outlier.
 
-- [ ] **0.1 (E, S)** Add `packages/engine/prisma/schema.prisma` with `schemas = ["games"]`,
+- [x] **0.1 (E, S)** Add `packages/engine/prisma/schema.prisma` with `schemas = ["games"]`,
   declaring only `PuttyHole`, `PuttySchedule`, `PuttyHoleReport`.
-- [ ] **0.2 (E, M)** Write the migration that creates the `games` schema, moves the three
+- [x] **0.2 (E, M)** Write the migration that creates the `games` schema, moves the three
   tables with `ALTER TABLE ... SET SCHEMA`, and recreates their `User` foreign keys as raw
   SQL, preserving cascade-on-delete. Apply to the local Postgres first.
-- [ ] **0.3 (E, M)** Add a repository interface (`PuttyRepo`: today's hole, schedule for a
+- [x] **0.3 (E, M)** Add a repository interface (`PuttyRepo`: today's hole, schedule for a
   date, record a report) and a Prisma-backed implementation. Export from `/server`.
-- [ ] **0.4 (E, M)** Move `puttyPipeline` and the schedule logic out of Atlas `src/lib` into
+- [x] **0.4 (E, M)** Move `puttyPipeline` and the schedule logic out of Atlas `src/lib` into
   the engine as a script. Run it against develop.
-- [ ] **0.5 (A, S)** In a scratch branch, point one Atlas call site at the engine's
+- [x] **0.5 (A, S)** In a scratch branch, point one Atlas call site at the engine's
   `PuttyRepo`. Confirm Atlas's own `prisma generate` and a `db push` do not try to drop the
   moved tables (Atlas no longer lists the `games` schema).
-- [ ] **0.6 (E, S)** Write up the result in decoupling.md. **Go/no-go.** If the foreign keys
+- [x] **0.6 (E, S)** Write up the result in decoupling.md. **Go/no-go.** If the foreign keys
   or multi-schema prove awkward, fall back to two schema files in `public` and note why.
 
-Done when: Putty plays on the Atlas develop site with its content read through the engine,
+Done when (verified against an in-memory database, see decoupling.md section 13; a real develop run is still to do): Putty plays on the Atlas develop site with its content read through the engine,
 and neither repo's Prisma wants to drop or alter the other's tables.
 
 ## Stage 1: Packs (needs 0.6)

@@ -8,14 +8,8 @@ import {
   puttyCandidates,
   puttyHoleSummary,
 } from "../schedule.js";
-import {
-  PUTTY_BUG_CATEGORIES,
-  PUTTY_REJECT_REASONS,
-  addDays,
-  firstPlannableDay,
-  holeSummary,
-  utcToday,
-} from "./rules.js";
+import { PUTTY_BUG_CATEGORIES, PUTTY_REJECT_REASONS } from "./constants.js";
+import { addDays, firstPlannableDay, holeSummary, utcToday } from "./rules.js";
 import { type PuttyFeatureFeedback, suggestionPlan } from "./suggestionPlan.js";
 
 // The Putty content pipeline, run by packages/engine/scripts/putty/*.ts against the develop database, with a `db` the caller passes in:

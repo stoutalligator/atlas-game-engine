@@ -310,8 +310,39 @@ against Neon.
 7. **Tooling.** The engine repo uses pnpm 10; the generated client is git-ignored and made by
    `prisma generate`, which `build`, `typecheck` and `test` now run first.
 
-**Not yet done:** pointing a real Atlas call site at the engine (Stage 0.5, needs the engine
-published or linked), and running the migration on the develop Neon database (yours to run).
+**Stage 0.5, Atlas on the engine (branch `scratch/engine-games-prototype` in the study site, not for merge)**
+- The three Putty models are gone from Atlas's Prisma schema, and a guarded migration
+  (`20261217000000_putty_to_games_schema`) moves the tables. Every Putty call, in the game
+  page, the admin, the schedule read, the unlimited-mode lookup and the pipeline scripts, now
+  goes through the engine's client. The behaviour is unchanged.
+- Atlas typechecks, lints clean, and its unit tests pass (98 passed, 1 skipped for lack of a
+  real database). Atlas's own `scripts/putty/pipeline.ts` ran against the `games` schema.
+- The move was tested in five orders against an in-memory database: Atlas first, engine
+  first, populated and fresh, and a conflicting populated copy (which it refuses and does not
+  overwrite). Rows survived every time.
+- Atlas wraps the engine in about 60 lines (`lib/gamesDb.ts`, `lib/putty.ts`,
+  `lib/puttyPipeline.ts`). Everything else is a rename from `prisma.putty*` to `gamesDb.putty*`.
+
+**More findings from 0.5**
+8. **Client-safe constants.** The bug categories are used by a browser component, so they
+   are exported from `/catalog` (pure) and not from `/db` (server only, needs `pg`). The same
+   split will apply to every game's review vocabulary.
+9. **The installed engine was stale.** Atlas's `node_modules` held 3.12.0 while `package.json`
+   wanted ^3.17.0. Run `npm ci` before trusting a typecheck.
+10. **Content promotion needs real work.** `scripts/content-promote.ts` compares tables with
+    unqualified names, `::regclass` and a `public.` prefix strip. Moved tables print as
+    `games."PuttyHole"` and are not found. Options: make the script schema-aware (a
+    `schema.table` list), or set `search_path = public, games` on its connections. The latter
+    is not possible through Neon's pooler, so it would need the direct URL. Not changed here
+    and not testable without Neon. Promotion for game tables may be better owned by the engine.
+11. **Neon pooler.** Prisma migrate and any `options=-c search_path` setting need Neon's
+    *direct* (non-pooler) host. The runtime client does not.
+12. **Where Putty is still in Atlas:** the email template text, the `putty-pipeline.yml`
+    workflow, the admin pages and the in-game bug-report action. These keep working but are
+    still Atlas code, and go away in Stage 4.5.
+
+**Not run:** a full `next build` of Atlas (static generation needs a real database), and
+anything against Neon. Running the two migrations on develop is yours to do.
 
 ## 12. Next steps
 
