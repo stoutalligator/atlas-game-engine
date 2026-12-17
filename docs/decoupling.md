@@ -264,6 +264,55 @@ None blocking. Two decisions below were settled in conversation; one detail need
   claims, the password hashing and the providers. A test in the engine repo decodes a token
   made with Atlas's config. A note in both repos lists these shared requirements.
 
+## 13. Prototype results (Putty, Stage 0)
+
+Branch `feature/games-schema-prototype`. Go for the `games` schema and the engine-owned
+client, with the findings below. Tested against an in-memory Postgres (PGlite), never
+against Neon.
+
+**What works**
+- The engine has its own Prisma schema (`packages/engine/prisma`) with `schemas = ["games"]`.
+  Prisma 6.19 generates a client with **no query-engine binary** (`engineType = "client"` plus
+  the `pg` driver adapter), so it bundles into the package and runs on Vercel.
+- A new entry point, `@stoutalligator/engine/db`, exports `createGamesDb` and the Putty
+  pipeline, review rules, schedule read, status and alert logic. It builds, and all 577
+  existing tests still pass.
+- The migration **moves** the three Putty tables out of `public` (rows, indexes and
+  foreign keys travel with them), creates them if absent, and is safe to run twice. Verified
+  with an existing populated database and with a fresh one.
+- The engine's pipeline ran end to end (refresh, suggest, schedule, status, digest) against
+  the new schema, and `puttyDaysFor` reads the schedule the game needs.
+- **Atlas's own Prisma does not try to drop the moved tables.** A diff of Atlas's schema
+  (Putty models removed) against the database contains no DROP and no mention of Putty.
+
+**What the prototype found**
+1. **`_prisma_migrations` collision.** Prisma keeps its history table in the schema named by
+   the connection string (default `public`), which is the study site's. The engine must
+   migrate with a URL ending `?schema=games` so its history lives in `games`. The runtime
+   client takes a plain URL, since the models name their schema.
+2. **Migration order.** The tables already exist in `public` (the study site made them in
+   `20261215230000_putty`). The engine's migration is therefore written to move-or-create. The
+   study site needs a matching guarded move in its own history (`ALTER TABLE IF EXISTS ...
+   SET SCHEMA games`, skipped if the table already exists in `games`), never a `DROP`, so
+   whichever repo migrates first the other finds nothing to do. Do not let Atlas generate a
+   plain `DROP TABLE` migration.
+3. **Putty has no `User` foreign keys** (`reportedBy` is plain text). The `User` foreign key
+   question is still **unproven** and belongs to `DailyGamePlay` and `DailyGameSave` in
+   Stage 2.6.
+4. **The pipeline was tied to Atlas in two places.** It sent email and looked up admins
+   through the study site's mailer and `User` table. The engine now returns what an alert
+   should say, plus a dedupe key (`puttyAlert`), and the host sends it. Expect the same for
+   Box Plot, Doodle and Outlier.
+5. **Content promotion lists tables by name.** `scripts/content-promote.ts` in Atlas hardcodes
+   `"PuttyHole"` and the others and compares rows across environments. Those tables must be
+   addressed as `games."PuttyHole"` (or promotion must move to the engine repo) at cutover.
+6. **Connection pooling.** `createGamesDb` takes `max`. Serverless hosts should keep it small.
+7. **Tooling.** The engine repo uses pnpm 10; the generated client is git-ignored and made by
+   `prisma generate`, which `build`, `typecheck` and `test` now run first.
+
+**Not yet done:** pointing a real Atlas call site at the engine (Stage 0.5, needs the engine
+published or linked), and running the migration on the develop Neon database (yours to run).
+
 ## 12. Next steps
 
 1. Settle the remaining open questions in section 11.
