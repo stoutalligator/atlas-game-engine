@@ -85,9 +85,18 @@ Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle
   verified on PGlite with a row kept and no drift), and the calendar (`SEAFARER_SEASONS`,
   `seasonPack`, `liveChallenge`) in the catalog entry. Not moved: `recordSeafarerVoyage` and
   `loadSeafarerState` (play flow, task 2.7) and `seafarerTileThemes` (Atlas styling, goes in stage 4).
-- [ ] **2.6 (E, M)** Plays, saves and settings tables: move `DailyGamePlay`, `DailyGameSave`,
+- [x] **2.6 (E, M)** Plays, saves and settings tables: move `DailyGamePlay`, `DailyGameSave`,
   `DailyGameSetting` into the `games` schema, and `GamesPass` and `GamesPassPurchase` too.
-  Keep every row of the pass and purchase tables.
+  Keep every row of the pass and purchase tables. **Engine side done** on `feature/plays-tables`
+  (stacked on `feature/seafarer-content`): idempotent move migration, verified on PGlite with a
+  paid purchase, a pass and a play kept, the four `userId` foreign keys back (purchases stay
+  `SET NULL`, so a deleted account keeps its financial record), and no drift. Findings:
+  (1) `GamesPassPurchase.status` used the study site's `PurchaseStatus` enum; the migration makes
+  the games schema its own enum and converts the column in place (`USING status::text`), keeping
+  every row. (2) Atlas loses its Prisma relations to these tables (`User.dailyGamePlays` and the
+  pass includes), so admin and stats queries that join them must read both schemas explicitly in
+  stage 4. (3) The Stripe checkout and webhook for the pass still live in Atlas and write through
+  the engine client; `hasGamesPremium` also reads Atlas's exam purchases, so it stays host-side.
 - [ ] **2.8 (E, L)** Promotion for the `games` schema, in the engine repo: develop, staging,
   main. A script (modelled on Atlas's `content-promote.ts`, but schema-aware) compares the
   content tables between environments and copies reviewed rows forward. Plus the engine
