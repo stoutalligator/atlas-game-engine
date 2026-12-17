@@ -11,7 +11,6 @@
  * 4. Report. Alerts are the host's job: this prints what an alert would say; the study site's
  *    (or the games site's) own job sends the email.
  */
-import { createGamesDb } from "../../src/db/client.js";
 import { puttyAlert } from "../../src/games/putty/content/alerts.js";
 import {
   refreshPuttyHoles,
@@ -19,17 +18,9 @@ import {
   suggestPuttyHoles,
 } from "../../src/games/putty/content/pipeline.js";
 import { puttyStatus } from "../../src/games/putty/content/rules.js";
-import { pickPuttyDatabase, value } from "./env.js";
+import { notice, pickDatabase, value, warn } from "../lib/env.js";
 
-const { envName, connectionString, host } = pickPuttyDatabase();
-const db = createGamesDb({
-  connectionString,
-  max: Number(process.env.DATABASE_POOL_MAX) || undefined,
-});
-const notice = (msg: string) =>
-  console.log(process.env.GITHUB_ACTIONS ? `::notice::${msg}` : `ℹ ${msg}`);
-const warn = (msg: string) =>
-  console.log(process.env.GITHUB_ACTIONS ? `::warning::${msg}` : `⚠ ${msg}`);
+const { envName, host, db } = pickDatabase("Putty");
 
 async function main() {
   const days = value("days") ? Number(value("days")) : undefined;

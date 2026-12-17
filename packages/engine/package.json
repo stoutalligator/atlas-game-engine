@@ -37,7 +37,10 @@
     "typecheck": "prisma generate && tsc --noEmit",
     "generate": "prisma generate",
     "putty:pipeline": "tsx scripts/putty/pipeline.ts",
-    "putty:feedback": "tsx scripts/putty/feedback.ts"
+    "putty:feedback": "tsx scripts/putty/feedback.ts",
+    "box-plot:check": "tsx scripts/box-plot/check.ts",
+    "box-plot:pipeline": "tsx scripts/box-plot/pipeline.ts",
+    "box-plot:schedule": "tsx scripts/box-plot/schedule.ts"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0",

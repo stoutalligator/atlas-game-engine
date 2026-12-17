@@ -7,15 +7,10 @@
  */
 import { writeFileSync } from "node:fs";
 
-import { createGamesDb } from "../../src/db/client.js";
 import { puttyFeedbackDigest } from "../../src/games/putty/content/pipeline.js";
-import { pickPuttyDatabase, value } from "./env.js";
+import { pickDatabase, value } from "../lib/env.js";
 
-const { envName, connectionString, host } = pickPuttyDatabase();
-const db = createGamesDb({
-  connectionString,
-  max: Number(process.env.DATABASE_POOL_MAX) || undefined,
-});
+const { envName, host, db } = pickDatabase("Putty");
 
 async function main() {
   const digest = `${await puttyFeedbackDigest(db)}\n\n_From ${envName} (${host})._\n`;

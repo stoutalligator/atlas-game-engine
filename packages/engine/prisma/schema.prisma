@@ -91,3 +91,75 @@ model PuttyHoleReport {
   @@index([holeId])
   @@schema("games")
 }
+
+/// A Box Plot source: one picture (rows of palette keys, "." empty, " " void,
+/// optional panels). The engine's built-in library syncs in as "library"
+/// sources; drawn shapes come from content/box-plot/sources/*.json.
+model BoxPlotSource {
+  /// "lib-<size>-<slug>" for the library, the file's id otherwise. Also the variant id prefix.
+  id         String           @id
+  /// library | file
+  origin     String
+  name       String
+  /// The engine's ColorPicture: { name, palette, rows, panels? }
+  picture    Json
+  /// { by, note? } for drawn shapes; null for the library.
+  provenance Json?
+  /// active | removed (gone from the files: out of the bank, kept for played days)
+  status     String           @default("active")
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  variants   BoxPlotVariant[]
+
+  @@index([status])
+  @@schema("games")
+}
+
+/// A playable board made from a source: the square itself, a silhouette carved
+/// from it, or a drawn shape. Drafts wait for review; only "approved" ones are
+/// scheduled. Library squares (already the daily game) arrive approved.
+model BoxPlotVariant {
+  /// `${sourceId}~${key}`, key = square | carved | drawn.
+  id           String            @id
+  sourceId     String
+  key          String
+  /// square | silhouette | panels
+  kind         String
+  /// easy | medium | hard (from effort)
+  difficulty   String
+  effort       Int
+  /// Longest side of the board.
+  size         Int
+  /// The board as played (the engine's ColorPicture).
+  picture      Json
+  /// validateBoxPlotSource metrics: cells, passes, choppiness, corners, zeroCorners, outlineFill…
+  metrics      Json
+  /// draft | approved | rejected | retired
+  status       String            @default("draft")
+  rejectReason String?
+  reviewNote   String?
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  approvedAt   DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  source       BoxPlotSource     @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  schedule     BoxPlotSchedule[]
+
+  @@index([status, kind])
+  @@index([sourceId])
+  @@schema("games")
+}
+
+/// The daily plan: one approved Box Plot board per puzzle date. Days without a
+/// row play the engine's built-in library. Kept filled 14 days ahead by the
+/// Box Plot pipeline; today and tomorrow (UTC) are never added or changed.
+model BoxPlotSchedule {
+  puzzleDate String         @id
+  variantId  String
+  createdAt  DateTime       @default(now())
+  variant    BoxPlotVariant @relation(fields: [variantId], references: [id])
+
+  @@index([variantId])
+  @@schema("games")
+}

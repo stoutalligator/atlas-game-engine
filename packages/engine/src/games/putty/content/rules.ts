@@ -19,11 +19,8 @@ export {
 } from "./constants.js";
 export type { PuttyBugCategory, PuttyRejectReason } from "./constants.js";
 
-export const addDays = (date: string, n: number) =>
-  new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-export const utcToday = () => new Date().toISOString().slice(0, 10);
-/** The first day the pipeline may plan: today and tomorrow (UTC) may already be someone's hole. */
-export const firstPlannableDay = (today = utcToday()) => addDays(today, 2);
+export { addDays, firstPlannableDay, utcToday } from "../../../db/content.js";
+import { addDays, firstPlannableDay, utcToday } from "../../../db/content.js";
 
 /** A PuttyHole row's summary, as the engine made it. */
 export const holeSummary = (summary: unknown) => summary as PuttyHoleSummary;

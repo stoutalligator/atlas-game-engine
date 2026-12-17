@@ -93,3 +93,11 @@ export {
   isPuttyRejectReason,
 } from "./games/putty/content/constants.js";
 export type { PuttyBugCategory, PuttyRejectReason } from "./games/putty/content/constants.js";
+
+// Box Plot review vocabulary (pure constants), for hosts' browser code.
+export {
+  BOX_PLOT_LIBRARY_REVIEWER,
+  BOX_PLOT_REJECT_REASONS,
+  isBoxPlotRejectReason,
+} from "./games/box-plot/content/constants.js";
+export type { BoxPlotRejectReason } from "./games/box-plot/content/constants.js";

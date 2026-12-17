@@ -1,0 +1,44 @@
+{
+  "id": "pair-of-fish",
+  "picture": {
+    "name": "Pair of fish",
+    "palette": {
+      "O": "#f97316",
+      "K": "#0f172a",
+      "B": "#2563eb"
+    },
+    "panels": [
+      {
+        "r": 0,
+        "c": 0,
+        "h": 7,
+        "w": 7
+      },
+      {
+        "r": 4,
+        "c": 4,
+        "h": 7,
+        "w": 7,
+        "rowSide": "end",
+        "colSide": "end"
+      }
+    ],
+    "rows": [
+      ".......    ",
+      "..OOO..    ",
+      ".OOKOO.    ",
+      "OOOOOO.    ",
+      ".OOOOOO....",
+      "..OOO.O....",
+      "....O..BB..",
+      "    ..BBBB.",
+      "    .BBBB..",
+      "    ..BBBB.",
+      "    ......."
+    ]
+  },
+  "provenance": {
+    "by": "Claude (draft)",
+    "note": "First shaped boards, drawn with the shaped-board work in the engine."
+  }
+}

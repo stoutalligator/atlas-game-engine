@@ -2,6 +2,7 @@
 // HOST sends it (the study site has the email templates and the admin list, the engine does
 // not). The study site's old sendPuttyAlerts did both and so could not move as it was.
 
+import { isoWeek } from "../../../db/content.js";
 import { PUTTY_SCHEDULE_DAYS } from "../schedule.js";
 import { type PuttyStatus, puttyNeedsAttention, utcToday } from "./rules.js";
 
@@ -44,20 +45,4 @@ export function puttyAlert(
     headline: lines[0] ?? "",
     dedupeKey: `putty-alert:${opts.envLabel}:${urgent ? today : isoWeek(today)}:${state}`,
   };
-}
-
-function isoWeek(date: string): string {
-  const d = new Date(`${date}T00:00:00Z`);
-  const day = (d.getUTCDay() + 6) % 7;
-  d.setUTCDate(d.getUTCDate() - day + 3);
-  const firstThursday = new Date(Date.UTC(d.getUTCFullYear(), 0, 4));
-  const week =
-    1 +
-    Math.round(
-      ((d.getTime() - firstThursday.getTime()) / 86_400_000 -
-        3 +
-        ((firstThursday.getUTCDay() + 6) % 7)) /
-        7,
-    );
-  return `${d.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
 }

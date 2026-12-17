@@ -45,8 +45,10 @@ and neither repo's Prisma wants to drop or alter the other's tables.
 
 Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle, Outlier.
 
-- [ ] **2.1 (E, M)** Box Plot: tables, repo, pipeline, schedule. Tables: `BoxPlotSource`,
-  `BoxPlotVariant`, `BoxPlotSchedule`.
+- [x] **2.1 (E, M)** Box Plot: tables, repo, pipeline, schedule. Tables: `BoxPlotSource`,
+  `BoxPlotVariant`, `BoxPlotSchedule`. **Engine side done** on `feature/box-plot-content` (tables and
+  migration, pipeline, rules, alerts, sources and scripts). Still to do for Box Plot: Atlas swaps its
+  calls over, and the migration is run on develop at the same moment (stage 4 / the next Atlas PR).
 - [ ] **2.2 (E, M)** Doodle: `DoodleSource`, `DoodleVariant`, `DoodleSchedule`,
   `DoodleSubmission` (cleared in stage 6), plus the Doodle label and submission logic.
 - [ ] **2.3 (E, L)** Outlier: `BlackSwanBank`, `BlackSwanEntity`, `BlackSwanQuestion`,

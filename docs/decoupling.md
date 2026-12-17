@@ -368,6 +368,32 @@ and a promotion script compares and copies the `games` tables between environmen
 
 **Not run:** a full `next build` of Atlas (static generation needs a real database).
 
+## 14. Stage 2 notes (content moves)
+
+**Box Plot (engine side done).** Same shape as Putty: engine tables in `games` with an idempotent
+move-or-create migration, a content module (`rules`, `pipeline`, `alerts`, `sourceFiles`), scripts
+under `packages/engine/scripts/box-plot`, and the four hand-drawn source files moved into the engine
+repo (`packages/engine/content/box-plot/sources`), since the engine is where puzzles are authored.
+
+What the second game taught us, and the tooling that came out of it:
+- **Migrations are generated, then proven.** A small generator turns a host's original create-table
+  migration into the move-or-create form. Each migration is then proven in two ways: (1) apply the
+  host's history then the engine's, in both orders, and check the data survives; (2) apply only the
+  engine's migrations to an empty database and ask Prisma to diff that database against the engine
+  schema. It must report *"This is an empty migration"*. Both pass for Putty and Box Plot.
+- **Shared helpers** (`src/db/content.ts`): UTC day arithmetic, the first plannable day, the ISO week
+  for alert dedupe keys, and a stable JSON comparison, so each game stops re-implementing them.
+- **Content scripts share one env helper** (`scripts/lib/env.ts`): refuses production, takes
+  `DATABASE_URL`, and builds the `games` client.
+- **Alerts follow the Putty pattern**: the engine returns a summary, a level and a dedupe key; the
+  host sends the email.
+- **Content pipelines are scheduled by GitHub workflows in Atlas** (`box-plot-pipeline.yml`,
+  `putty-pipeline.yml`). They move to the engine repo with their secrets once the engine repo has its
+  own develop/staging flow (task 2.8). Until then they keep running from Atlas.
+- **Atlas must switch the same day the tables move.** Moving a game's tables on the develop database
+  breaks the deployed Atlas for that game until Atlas's swap deploys, so the migration is run only
+  when that game's Atlas PR is ready to merge.
+
 ## 12. Next steps
 
 1. Settle the remaining open questions in section 11.

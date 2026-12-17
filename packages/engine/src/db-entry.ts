@@ -40,3 +40,39 @@ export { puttyAlert } from "./games/putty/content/alerts.js";
 export type { PuttyAlert } from "./games/putty/content/alerts.js";
 export { suggestionPlan } from "./games/putty/content/suggestionPlan.js";
 export type { PuttyFeatureFeedback } from "./games/putty/content/suggestionPlan.js";
+
+// Box Plot content: sources, boards, the schedule the game reads, status, pipeline and alerts.
+export { boxPlotAlert } from "./games/box-plot/content/alerts.js";
+export type { BoxPlotAlert } from "./games/box-plot/content/alerts.js";
+export { reserveLine, thinWeekdays } from "./games/box-plot/content/alerts.js";
+export {
+  generateBoxPlotBoards,
+  scheduleBoxPlots,
+  syncBoxPlotSources,
+} from "./games/box-plot/content/pipeline.js";
+export type {
+  BoxPlotGenerateResult,
+  BoxPlotScheduleResult,
+  BoxPlotSyncResult,
+} from "./games/box-plot/content/pipeline.js";
+export {
+  BOX_PLOT_LIBRARY_REVIEWER,
+  BOX_PLOT_REJECT_REASONS,
+  boxPlotDaysFor,
+  boxPlotHistory,
+  boxPlotNeedsAttention,
+  boxPlotPool,
+  boxPlotStatus,
+  isBoxPlotRejectReason,
+} from "./games/box-plot/content/rules.js";
+export type { BoxPlotRejectReason, BoxPlotStatus } from "./games/box-plot/content/rules.js";
+export {
+  BOX_PLOT_SOURCE_DIR,
+  librarySources,
+  loadBoxPlotSourceFiles,
+} from "./games/box-plot/content/sourceFiles.js";
+export type {
+  BoxPlotSourceInput,
+  LoadedBoxPlotSources,
+} from "./games/box-plot/content/sourceFiles.js";
+export { stable as stableJson } from "./db/content.js";
