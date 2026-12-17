@@ -3,3 +3,4 @@ dist
 dist-putty
 *.local
 .DS_Store
+packages/engine/src/db/generated
