@@ -352,7 +352,7 @@ const cross3 = (a: P3, b: P3): P3 => [
 ];
 
 /** The twelve pentagons of a soccer ball: centres, and the five corners of each on the sphere. */
-const PENTAGONS: { c: P3; corners: P3[]; seams: [P3, P3][] }[] = (() => {
+export const PENTAGONS: { c: P3; corners: P3[]; seams: [P3, P3][] }[] = (() => {
   const g = (1 + Math.sqrt(5)) / 2;
   const raw: P3[] = [];
   for (const a of [-1, 1])
