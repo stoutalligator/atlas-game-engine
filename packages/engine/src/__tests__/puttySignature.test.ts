@@ -3,6 +3,8 @@ import { addDays } from "../core/daily.js";
 import { thinPath } from "../games/putty/PuttyPlay.js";
 import { checkHole } from "../games/putty/bot.js";
 import {
+  BAG_EPOCH,
+  BAG_SIZE,
   SIGNATURE_EPOCH,
   SIGNATURE_EVERY,
   SIGNATURE_ORDER,
@@ -15,9 +17,20 @@ import {
 } from "../games/putty/day.js";
 import { FEATURES, RARE_V2_EPOCH, UNDERWATER_MURK, generateHole } from "../games/putty/hole.js";
 import { holidayFor } from "../games/putty/holiday.js";
-import { ITEMS, carryFor, decelOn, flightScale, simulate, swing } from "../games/putty/items.js";
+import {
+  CLASSIC_BAG,
+  ITEMS,
+  bagOf,
+  carryFor,
+  decelOn,
+  flightScale,
+  simulate,
+  specOf,
+  swing,
+} from "../games/putty/items.js";
 import { puttyFingerprint } from "../games/putty/schedule.js";
 import { PENTAGONS } from "../games/putty/sprites.js";
+import { verifyPuttyRound } from "../games/putty/verify.js";
 import FINGERPRINTS from "./fixtures/puttyFingerprints.json";
 
 describe("Putty's holes already out", () => {
@@ -187,5 +200,111 @@ describe("the soccer ball's panels", () => {
       );
       expect(near).toBeCloseTo(1.1071, 3);
     }
+  });
+});
+
+describe("Putty's dealt bag", () => {
+  const UP = Math.PI / 2;
+  /** Flat open ground running up +y, tilted `tiltY` (negative: downhill ahead). */
+  const ground = (tiltY = 0) => {
+    const h = generateHole(1, { level: 0 });
+    Object.assign(h, {
+      trees: [],
+      water: [],
+      sand: [],
+      wind: { angle: 0, speed: 0 },
+      fairwayHalf: 300,
+      corridor: 400,
+      fairwayFrom: -50,
+      line: [
+        { x: 0, y: -100 },
+        { x: 0, y: 2000 },
+      ],
+      length: 2100,
+      pin: { x: 0, y: 2000 },
+      kit: 2,
+    });
+    h.green = { ...h.green, x: 5000, y: 5000, bumps: [], tier: null };
+    return {
+      ...h,
+      terrain: {
+        hills: [],
+        tiltX: 0,
+        tiltY,
+        bank: 0,
+        zTee: 0,
+        zGreen: 0,
+        valley: 0,
+        greenFlat: 0,
+        forms: [],
+        wall: 0,
+      },
+    };
+  };
+  const far = (h: ReturnType<typeof ground>, item: (typeof ITEMS)[number]) =>
+    simulate(h, { x: 0, y: 0 }, item, swing(UP, 1), { record: false }).stop.y;
+
+  it("is dealt from its start, the same for everyone, with something long and a finisher", () => {
+    expect(holeFor(addDays(BAG_EPOCH, -1)).bag).toBeUndefined();
+    expect(bagOf(holeFor(addDays(BAG_EPOCH, -1)))).toEqual(CLASSIC_BAG);
+    const seen = new Set<string>();
+    for (let k = 0; k < 60; k++) {
+      const date = addDays(BAG_EPOCH, k);
+      const h = holeFor(date);
+      const bag = h.bag ?? [];
+      expect(bag).toHaveLength(BAG_SIZE);
+      expect(holeFor(date).bag).toEqual(bag);
+      // Longest first, no repeats.
+      expect(bag).toEqual(ITEMS.filter((i) => bag.includes(i)));
+      const long = bag.filter((i) => ["driver", "frisbee", "lacrosse", "bow"].includes(i));
+      expect(long.length).toBeGreaterThanOrEqual(h.par >= 5 ? 2 : 1);
+      expect(bag.some((i) => ["croquet", "bowling", "cornhole"].includes(i))).toBe(true);
+      seen.add(bag.join());
+    }
+    // It really does change from day to day.
+    expect(seen.size).toBeGreaterThan(40);
+  });
+
+  it("is checked: an item that wasn't dealt can't be played", () => {
+    const h = holeFor(BAG_EPOCH);
+    const missing = ITEMS.find((i) => !bagOf(h).includes(i));
+    expect(missing).toBeDefined();
+    const log = [{ item: missing, from: h.tee, to: h.tee, outcome: "rest" }];
+    expect(verifyPuttyRound(h, { variant: 0, log, strokes: 1, holed: false })).toBeNull();
+  });
+
+  it("plays the old items as they always were before it, and retuned after", () => {
+    expect(specOf("driver")).toEqual(specOf("driver", { kit: undefined }));
+    expect(specOf("driver", { kit: 2 }).lie.rough).toBeLessThan(specOf("driver").lie.rough ?? 1);
+    expect(specOf("bow", { kit: 2 }).wind).toBeGreaterThan(specOf("bow").wind);
+  });
+
+  it("a paper airplane goes far with the wind behind it and nowhere into it", () => {
+    const h = ground();
+    const calm = far(h, "plane");
+    h.wind = { angle: UP, speed: 8 };
+    const behind = far(h, "plane");
+    h.wind = { angle: -UP, speed: 8 };
+    const into = far(h, "plane");
+    expect(behind).toBeGreaterThan(calm * 1.8);
+    expect(into).toBeLessThan(calm * 0.4);
+  });
+
+  it("a bowling ball runs a long way downhill and not far up", () => {
+    const flat = far(ground(), "bowling");
+    expect(flat).toBeGreaterThan(55);
+    expect(flat).toBeLessThan(85);
+    expect(far(ground(-0.06), "bowling")).toBeGreaterThan(flat * 1.9);
+    expect(far(ground(0.02), "bowling")).toBeLessThan(flat * 0.85);
+  });
+
+  it("a puck slides far on short grass and stops dead in the rough", () => {
+    const h = ground();
+    expect(far(h, "puck")).toBeGreaterThan(90);
+    // Off a real tee there's rough before the fairway: the puck doesn't get through it.
+    const real = holeFor(BAG_EPOCH);
+    const aim = Math.atan2(real.pin.y - real.tee.y, real.pin.x - real.tee.x);
+    const r = simulate(real, real.tee, "puck", swing(aim, 1), { record: false });
+    expect(Math.hypot(r.stop.x - real.tee.x, r.stop.y - real.tee.y)).toBeLessThan(25);
   });
 });

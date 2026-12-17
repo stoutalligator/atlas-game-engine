@@ -287,112 +287,112 @@
   "2027-01-11": {
     "variant": 0,
     "best": 2,
-    "mean": 2.5
+    "mean": 2.3
   },
   "2027-01-12": {
     "variant": 0,
     "best": 2,
-    "mean": 3.8
+    "mean": 3.5
   },
   "2027-01-13": {
     "variant": 0,
     "best": 2,
-    "mean": 3
+    "mean": 2.5
   },
   "2027-01-14": {
     "variant": 0,
     "best": 4,
-    "mean": 4.8
+    "mean": 5.2
   },
   "2027-01-15": {
-    "variant": 0,
+    "variant": 1,
     "best": 3,
-    "mean": 4.2
+    "mean": 3.5
   },
   "2027-01-16": {
-    "variant": 0,
+    "variant": 1,
     "best": 4,
-    "mean": 5
+    "mean": 4.7
   },
   "2027-01-17": {
     "variant": 0,
-    "best": 3,
-    "mean": 4.7
+    "best": 5,
+    "mean": 5
   },
   "2027-01-18": {
     "variant": 0,
     "best": 2,
-    "mean": 2.5
+    "mean": 2
   },
   "2027-01-19": {
     "variant": 0,
     "best": 2,
-    "mean": 2.2
+    "mean": 2.8
   },
   "2027-01-20": {
     "variant": 0,
-    "best": 2,
-    "mean": 3.3
+    "best": 3,
+    "mean": 3.7
   },
   "2027-01-21": {
-    "variant": 1,
+    "variant": 0,
     "best": 3,
     "mean": 3.8
   },
   "2027-01-22": {
     "variant": 0,
     "best": 3,
-    "mean": 3.7
+    "mean": 3.5
   },
   "2027-01-23": {
-    "variant": 0,
-    "best": 3,
-    "mean": 4.5
-  },
-  "2027-01-24": {
-    "variant": 2,
+    "variant": 1,
     "best": 4,
     "mean": 5
   },
-  "2027-01-25": {
+  "2027-01-24": {
     "variant": 0,
+    "best": 3,
+    "mean": 4
+  },
+  "2027-01-25": {
+    "variant": 1,
     "best": 2,
-    "mean": 2.5
+    "mean": 2
   },
   "2027-01-26": {
     "variant": 0,
-    "best": 1,
-    "mean": 2.5
+    "best": 2,
+    "mean": 1.8
   },
   "2027-01-27": {
     "variant": 0,
     "best": 3,
-    "mean": 4.3
+    "mean": 3.7
   },
   "2027-01-28": {
     "variant": 0,
     "best": 3,
-    "mean": 3.3
+    "mean": 3.8
   },
   "2027-01-29": {
-    "variant": 1,
-    "best": 4,
-    "mean": 5.3
+    "variant": 0,
+    "best": 3,
+    "mean": 4.3
   },
   "2027-01-30": {
-    "variant": 0,
+    "variant": 1,
     "best": 4,
-    "mean": 4.7
+    "mean": 5.2
   },
   "2027-01-31": {
-    "variant": 2,
+    "variant": 0,
     "best": 4,
-    "mean": 5.3
+    "mean": 5.5
   },
   "2027-02-01": {
-    "variant": 0,
-    "best": 2,
-    "mean": 2
+    "variant": 1,
+    "best": 1,
+    "mean": 3
   },
   "2027-02-02": {
     "variant": 0,
@@ -401,28 +401,28 @@
   },
   "2027-02-03": {
     "variant": 0,
-    "best": 2,
-    "mean": 3.5
-  },
-  "2027-02-04": {
-    "variant": 1,
-    "best": 4,
+    "best": 3,
     "mean": 3.7
   },
+  "2027-02-04": {
+    "variant": 0,
+    "best": 2,
+    "mean": 4.3
+  },
   "2027-02-05": {
-    "variant": 1,
+    "variant": 0,
     "best": 4,
     "mean": 5
   },
   "2027-02-06": {
-    "variant": 0,
-    "best": 3,
-    "mean": 4
-  },
-  "2027-02-07": {
     "variant": 1,
     "best": 4,
-    "mean": 4
+    "mean": 4.8
+  },
+  "2027-02-07": {
+    "variant": 0,
+    "best": 4,
+    "mean": 5.3
   },
   "2027-02-08": {
     "variant": 0,
@@ -432,67 +432,67 @@
   "2027-02-09": {
     "variant": 0,
     "best": 2,
-    "mean": 2.7
+    "mean": 3.3
   },
   "2027-02-10": {
     "variant": 0,
-    "best": 1,
-    "mean": 3.2
+    "best": 2,
+    "mean": 3
   },
   "2027-02-11": {
     "variant": 0,
     "best": 3,
-    "mean": 3.3
+    "mean": 3.2
   },
   "2027-02-12": {
     "variant": 0,
     "best": 4,
-    "mean": 4.8
+    "mean": 5.3
   },
   "2027-02-13": {
     "variant": 0,
-    "best": 5,
+    "best": 4,
     "mean": 4.8
   },
   "2027-02-14": {
     "variant": 0,
     "best": 5,
-    "mean": 5.2
+    "mean": 5.3
   },
   "2027-02-15": {
     "variant": 0,
     "best": 2,
-    "mean": 2
+    "mean": 2.5
   },
   "2027-02-16": {
     "variant": 0,
     "best": 1,
-    "mean": 2.5
+    "mean": 2.3
   },
   "2027-02-17": {
     "variant": 0,
     "best": 2,
-    "mean": 2.8
+    "mean": 3.3
   },
   "2027-02-18": {
     "variant": 0,
     "best": 4,
-    "mean": 5
+    "mean": 4.3
   },
   "2027-02-19": {
     "variant": 0,
     "best": 3,
-    "mean": 3.3
+    "mean": 4
   },
   "2027-02-20": {
     "variant": 0,
     "best": 4,
-    "mean": 5
+    "mean": 4.3
   },
   "2027-02-21": {
     "variant": 0,
-    "best": 4,
-    "mean": 4.8
+    "best": 3,
+    "mean": 4.3
   },
   "2027-02-22": {
     "variant": 0,
@@ -502,37 +502,37 @@
   "2027-02-23": {
     "variant": 0,
     "best": 1,
-    "mean": 3
+    "mean": 2.8
   },
   "2027-02-24": {
     "variant": 0,
     "best": 2,
-    "mean": 3.7
+    "mean": 3.3
   },
   "2027-02-25": {
     "variant": 0,
     "best": 3,
-    "mean": 4
+    "mean": 3.3
   },
   "2027-02-26": {
     "variant": 0,
-    "best": 3,
-    "mean": 3.5
+    "best": 4,
+    "mean": 4
   },
   "2027-02-27": {
     "variant": 0,
-    "best": 4,
-    "mean": 4.7
+    "best": 3,
+    "mean": 4.3
   },
   "2027-02-28": {
-    "variant": 0,
+    "variant": 4,
     "best": 4,
-    "mean": 5
+    "mean": 4.7
   },
   "2027-03-01": {
     "variant": 0,
     "best": 3,
-    "mean": 3
+    "mean": 3.3
   },
   "2027-03-02": {
     "variant": 0,
@@ -542,22 +542,22 @@
   "2027-03-03": {
     "variant": 0,
     "best": 3,
-    "mean": 3.7
+    "mean": 3.3
   },
   "2027-03-04": {
     "variant": 0,
-    "best": 3,
-    "mean": 2.8
+    "best": 2,
+    "mean": 3.7
   },
   "2027-03-05": {
     "variant": 0,
     "best": 3,
-    "mean": 3.8
+    "mean": 4.3
   },
   "2027-03-06": {
     "variant": 0,
     "best": 4,
-    "mean": 4.7
+    "mean": 4.8
   },
   "2027-03-07": {
     "variant": 0,
@@ -567,41 +567,41 @@
   "2027-03-08": {
     "variant": 0,
     "best": 2,
-    "mean": 2.5
+    "mean": 2.2
   },
   "2027-03-09": {
     "variant": 0,
-    "best": 3,
-    "mean": 4.3
+    "best": 2,
+    "mean": 4.5
   },
   "2027-03-10": {
     "variant": 0,
     "best": 2,
-    "mean": 3
+    "mean": 2.7
   },
   "2027-03-11": {
     "variant": 0,
-    "best": 2,
-    "mean": 3.3
+    "best": 3,
+    "mean": 3.7
   },
   "2027-03-12": {
     "variant": 0,
-    "best": 5,
-    "mean": 5
+    "best": 4,
+    "mean": 4.5
   },
   "2027-03-13": {
     "variant": 1,
+    "best": 5,
+    "mean": 5
+  },
+  "2027-03-14": {
+    "variant": 0,
     "best": 4,
     "mean": 4.3
   },
-  "2027-03-14": {
-    "variant": 1,
-    "best": 5,
-    "mean": 5.3
-  },
   "2027-03-15": {
     "variant": 0,
-    "best": 1,
+    "best": 2,
     "mean": 2.5
   },
   "2027-03-16": {
@@ -612,32 +612,32 @@
   "2027-03-17": {
     "variant": 0,
     "best": 3,
-    "mean": 2.8
+    "mean": 3.2
   },
   "2027-03-18": {
     "variant": 0,
     "best": 3,
-    "mean": 3
+    "mean": 4.2
   },
   "2027-03-19": {
-    "variant": 1,
-    "best": 5,
-    "mean": 5.3
+    "variant": 0,
+    "best": 4,
+    "mean": 4.8
   },
   "2027-03-20": {
-    "variant": 1,
-    "best": 4,
-    "mean": 4.5
+    "variant": 3,
+    "best": 5,
+    "mean": 4.8
   },
   "2027-03-21": {
     "variant": 1,
-    "best": 3,
-    "mean": 4.7
+    "best": 5,
+    "mean": 5
   },
   "2027-03-22": {
     "variant": 0,
     "best": 2,
-    "mean": 2.5
+    "mean": 3.2
   },
   "2027-03-23": {
     "variant": 0,
@@ -647,72 +647,72 @@
   "2027-03-24": {
     "variant": 0,
     "best": 1,
-    "mean": 2.3
+    "mean": 2.5
   },
   "2027-03-25": {
     "variant": 0,
     "best": 3,
-    "mean": 3.7
+    "mean": 3.3
   },
   "2027-03-26": {
     "variant": 0,
     "best": 4,
-    "mean": 4.7
+    "mean": 4.8
   },
   "2027-03-27": {
     "variant": 0,
-    "best": 5,
-    "mean": 5.2
+    "best": 4,
+    "mean": 4.8
   },
   "2027-03-28": {
     "variant": 0,
-    "best": 4,
-    "mean": 5
+    "best": 5,
+    "mean": 5.3
   },
   "2027-03-29": {
     "variant": 0,
     "best": 2,
-    "mean": 2.5
+    "mean": 1.8
   },
   "2027-03-30": {
     "variant": 0,
     "best": 2,
-    "mean": 2.3
+    "mean": 2.7
   },
   "2027-03-31": {
-    "variant": 0,
-    "best": 2,
-    "mean": 3.3
+    "variant": 1,
+    "best": 4,
+    "mean": 4.2
   },
   "2027-04-01": {
     "variant": 0,
     "best": 3,
-    "mean": 4.3
+    "mean": 3.8
   },
   "2027-04-02": {
     "variant": 0,
-    "best": 4,
-    "mean": 4.5
+    "best": 5,
+    "mean": 4.8
   },
   "2027-04-03": {
     "variant": 0,
     "best": 4,
-    "mean": 5.5
+    "mean": 5
   },
   "2027-04-04": {
-    "variant": 3,
+    "variant": 0,
     "best": 4,
-    "mean": 4.7
+    "mean": 5.5
   },
   "2027-04-05": {
     "variant": 0,
     "best": 2,
-    "mean": 2.5
+    "mean": 2
   },
   "2027-04-06": {
     "variant": 0,
     "best": 1,
-    "mean": 2.5
+    "mean": 2.7
   },
   "2027-04-07": {
     "variant": 0,
@@ -722,31 +722,31 @@
   "2027-04-08": {
     "variant": 0,
     "best": 4,
-    "mean": 4.5
-  },
-  "2027-04-09": {
-    "variant": 0,
-    "best": 4,
     "mean": 4.3
   },
-  "2027-04-10": {
-    "variant": 0,
+  "2027-04-09": {
+    "variant": 4,
     "best": 4,
-    "mean": 4.2
+    "mean": 5.2
+  },
+  "2027-04-10": {
+    "variant": 1,
+    "best": 4,
+    "mean": 4.5
   },
   "2027-04-11": {
-    "variant": 1,
+    "variant": 0,
     "best": 4,
     "mean": 4.5
   },
   "2027-04-12": {
     "variant": 0,
     "best": 2,
-    "mean": 3.7
+    "mean": 3
   },
   "2027-04-13": {
     "variant": 0,
     "best": 2,
-    "mean": 2.8
+    "mean": 3.2
   }
 }

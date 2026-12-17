@@ -3,7 +3,7 @@ import { GAME_IDS, getGameInfo } from "../catalog.js";
 import { bestShot, maxStrokes } from "../games/putty/bot.js";
 import { holeFor } from "../games/putty/day.js";
 import type { GolfHole, Vec2 } from "../games/putty/hole.js";
-import { ITEMS, type ItemId, type Outcome } from "../games/putty/items.js";
+import { type ItemId, type Outcome, bagOf } from "../games/putty/items.js";
 import {
   PUTTY_VARIANTS,
   parsePuttyHoleId,
@@ -18,7 +18,7 @@ import { minPlausibleSeconds, verifyGameResult } from "../server-entry.js";
 
 /** The bot's round as the game logs it. */
 function botRound(h: GolfHole, variant: number): PuttyProof {
-  let bag = [...ITEMS];
+  let bag = [...bagOf(h)];
   let at: Vec2 = { ...h.tee };
   let strokes = 0;
   const log: { item: ItemId; from: Vec2; to: Vec2; outcome: Outcome }[] = [];

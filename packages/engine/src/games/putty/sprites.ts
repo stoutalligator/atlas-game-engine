@@ -1,6 +1,7 @@
 // Hand-drawn sprites for the items, shared by the 3D view and the control
 // overlays: a panelled soccer ball, a laced pigskin, a stitched softball, a
-// dimpled golf ball, a disc, a bean bag, a croquet ball and a fletched arrow.
+// dimpled golf ball, a disc, a bean bag, a croquet ball, a fletched arrow, a
+// bowling ball, a lacrosse ball, a boomerang, a puck and a paper airplane.
 // Each is drawn centred on (x, y) with radius r in screen pixels.
 
 import { mix } from "./render.js";
@@ -758,6 +759,261 @@ function drawMalletIcon(ctx: Ctx, s: number) {
   drawCroquetBall(ctx, s * 0.8, s * 0.82, s * 0.11, "#2563eb");
 }
 
+/**
+ * A bowling ball: deep glossy blue-black with its three finger holes, which
+ * go round with it as it rolls (`spin`, radians turned).
+ */
+export function drawBowlingBall(ctx: Ctx, x: number, y: number, r: number, spin = 0) {
+  ctx.save();
+  sphere(ctx, x, y, r, "#3b4a8c", "#0b1024");
+  if (r >= 4) {
+    // The holes ride round on a circle across the face, foreshortened near the rim.
+    const a = spin % TAU;
+    const along = Math.cos(a);
+    if (along > -0.2) {
+      const cx = x + Math.sin(a) * r * 0.45;
+      const cy = y - r * 0.15;
+      const k = Math.max(0.25, along);
+      ctx.fillStyle = "#05060d";
+      for (const [dx, dy, hr] of [
+        [-0.2, -0.18, 0.12],
+        [0.2, -0.18, 0.12],
+        [0, 0.2, 0.14],
+      ] as const) {
+        ctx.beginPath();
+        ctx.ellipse(cx + dx * r * k, cy + dy * r, hr * r * k, hr * r, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+  }
+  glint(ctx, x, y, r, 0.7);
+  ctx.restore();
+}
+
+/** A lacrosse ball: solid rubber, bright orange with a soft sheen. */
+export function drawLacrosseBall(ctx: Ctx, x: number, y: number, r: number) {
+  ctx.save();
+  sphere(ctx, x, y, r, "#fdba74", "#c2410c");
+  glint(ctx, x, y, r, 0.35);
+  ctx.restore();
+}
+
+/** A wooden boomerang: two arms meeting at a rounded elbow, turning as it flies (`spin`). */
+export function drawBoomerang(ctx: Ctx, x: number, y: number, r: number, spin = 0, flat = 0.5) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, flat);
+  ctx.rotate(spin);
+  // The elbow sits up and to one side; one arm is a little longer, as on a real one.
+  const elbow = [-r * 0.15, -r * 0.45] as const;
+  const tips = [
+    [-r * 0.95, r * 0.4],
+    [r, r * 0.25],
+  ] as const;
+  const path = () => {
+    ctx.beginPath();
+    ctx.moveTo(tips[0][0], tips[0][1]);
+    ctx.quadraticCurveTo(elbow[0] - r * 0.15, elbow[1] - r * 0.05, elbow[0], elbow[1]);
+    ctx.quadraticCurveTo(elbow[0] + r * 0.3, elbow[1] - r * 0.05, tips[1][0], tips[1][1]);
+  };
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.lineWidth = r * 0.3;
+  ctx.strokeStyle = "#7a4a1f";
+  ctx.save();
+  ctx.translate(0, r * 0.07);
+  path();
+  ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = "#d39a5c";
+  path();
+  ctx.stroke();
+  if (r >= 6) {
+    ctx.lineWidth = r * 0.3;
+    ctx.strokeStyle = "#dc2626";
+    for (const [tx, ty] of tips) {
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.lineTo(tx + (elbow[0] - tx) * 0.12, ty + (elbow[1] - ty) * 0.12);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/** A hockey puck: a short black cylinder, seen from above at `flat`. */
+export function drawPuck(ctx: Ctx, x: number, y: number, r: number, flat = 0.4) {
+  ctx.save();
+  const t = r * 0.45;
+  ctx.fillStyle = "#050505";
+  ctx.beginPath();
+  ctx.ellipse(x, y + t, r, r * flat, 0, 0, Math.PI);
+  ctx.lineTo(x - r, y);
+  ctx.ellipse(x, y, r, r * flat, 0, Math.PI, TAU, true);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(x - r, y, r * 2, t);
+  ctx.fillStyle = "#2a2a2e";
+  ctx.beginPath();
+  ctx.ellipse(x, y, r, r * flat, 0, 0, TAU);
+  ctx.fill();
+  if (r >= 5) {
+    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(x, y, r * 0.7, r * flat * 0.7, 0, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
+ * A folded paper airplane. `rel` is its heading relative to the view (0 flying
+ * straight away from us): from behind it's a shallow V of wings over a keel,
+ * turning into a dart side-on. `bank` rolls it.
+ */
+export function drawPlane(ctx: Ctx, x: number, y: number, r: number, rel = 0, bank = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(bank);
+  const side = Math.sin(rel);
+  const away = Math.cos(rel);
+  // How side-on it is: 0 seen from behind (or ahead), 1 side-on.
+  const s = Math.abs(side);
+  if (s < 0.35) {
+    // From behind: the wings' trailing edges make a V, tips up, the keel
+    // hanging below; leaning a little as it turns.
+    ctx.rotate(side * 0.6);
+    const span = r * 1.05;
+    for (const k of [-1, 1] as const) {
+      ctx.fillStyle = k === (away >= 0 ? 1 : -1) ? "#ffffff" : "#e2e8f0";
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(k * span, -r * 0.32);
+      ctx.lineTo(k * span * 0.88, -r * 0.06);
+      ctx.lineTo(0, r * 0.14);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = "#94a3b8";
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.07, r * 0.06);
+    ctx.lineTo(r * 0.07, r * 0.06);
+    ctx.lineTo(0, r * 0.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "rgba(71,85,105,0.75)";
+    ctx.lineWidth = Math.max(0.8, r * 0.05);
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(-span, -r * 0.32);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(span, -r * 0.32);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  const dir = side >= 0 ? 1 : -1;
+  const nose = dir * r * 1.2 * s;
+  const span = r * (1 - 0.65 * s);
+  const keel: [number, number] = [-nose * 0.5, r * 0.28];
+  const tip = (k: 1 | -1): [number, number] => [k * span - nose * 0.45, -r * 0.18];
+  const wing = (k: 1 | -1, color: string) => {
+    const [tx, ty] = tip(k);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(nose, 0);
+    ctx.lineTo(tx, ty);
+    ctx.lineTo(keel[0], keel[1] * 0.25);
+    ctx.closePath();
+    ctx.fill();
+  };
+  // The far wing first (shaded), then the keel fold, then the near wing (lit).
+  const far: 1 | -1 = away >= 0 ? -1 : 1;
+  wing(far, "#cbd5e1");
+  ctx.fillStyle = "#94a3b8";
+  ctx.beginPath();
+  ctx.moveTo(nose, 0);
+  ctx.lineTo(keel[0], keel[1]);
+  ctx.lineTo(keel[0], keel[1] * 0.25);
+  ctx.closePath();
+  ctx.fill();
+  wing(far === 1 ? -1 : 1, "#ffffff");
+  ctx.strokeStyle = "rgba(71,85,105,0.7)";
+  ctx.lineWidth = Math.max(0.8, r * 0.05);
+  ctx.beginPath();
+  ctx.moveTo(nose, 0);
+  ctx.lineTo(keel[0], keel[1] * 0.25);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** A lacrosse stick: a long shaft and a netted head, wide at the top, with a ball in the pocket. */
+function drawLacrosseIcon(ctx: Ctx, s: number) {
+  ctx.save();
+  // Shaft, from the bottom left up to the head's throat.
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = s * 0.06;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(s * 0.12, s * 0.92);
+  ctx.lineTo(s * 0.5, s * 0.5);
+  ctx.stroke();
+  // The head, drawn upright then tilted along the shaft.
+  ctx.translate(s * 0.5, s * 0.5);
+  ctx.rotate(Math.PI / 4);
+  const head = () => {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-s * 0.1, -s * 0.12, -s * 0.2, -s * 0.3, -s * 0.15, -s * 0.44);
+    ctx.quadraticCurveTo(0, -s * 0.52, s * 0.15, -s * 0.44);
+    ctx.bezierCurveTo(s * 0.2, -s * 0.3, s * 0.1, -s * 0.12, 0, 0);
+    ctx.closePath();
+  };
+  // Mesh: a criss-cross of strings inside the frame.
+  ctx.save();
+  head();
+  ctx.clip();
+  ctx.fillStyle = "rgba(255,255,255,0.12)";
+  ctx.fillRect(-s * 0.3, -s * 0.6, s * 0.6, s * 0.6);
+  ctx.strokeStyle = "rgba(226,232,240,0.55)";
+  ctx.lineWidth = Math.max(1, s * 0.012);
+  for (let k = -6; k <= 6; k++) {
+    ctx.beginPath();
+    ctx.moveTo(k * s * 0.05 - s * 0.3, 0);
+    ctx.lineTo(k * s * 0.05 + s * 0.3, -s * 0.6);
+    ctx.moveTo(k * s * 0.05 + s * 0.3, 0);
+    ctx.lineTo(k * s * 0.05 - s * 0.3, -s * 0.6);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // The frame, white plastic.
+  ctx.strokeStyle = "#f8fafc";
+  ctx.lineWidth = s * 0.045;
+  ctx.lineJoin = "round";
+  head();
+  ctx.stroke();
+  ctx.restore();
+  // The ball sits low in the pocket.
+  drawLacrosseBall(ctx, s * 0.68, s * 0.32, s * 0.085);
+}
+
+/** A hockey stick and its puck. */
+function drawPuckIcon(ctx: Ctx, s: number) {
+  ctx.save();
+  ctx.strokeStyle = "#a16207";
+  ctx.lineWidth = s * 0.08;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(s * 0.72, s * 0.08);
+  ctx.lineTo(s * 0.38, s * 0.78);
+  ctx.lineTo(s * 0.12, s * 0.8);
+  ctx.stroke();
+  ctx.restore();
+  drawPuck(ctx, s * 0.68, s * 0.74, s * 0.18, 0.45);
+}
+
 /** The bag's picture of an item, drawn in an s × s square. */
 export function drawItemIcon(ctx: Ctx, item: string, s: number) {
   switch (item) {
@@ -787,6 +1043,21 @@ export function drawItemIcon(ctx: Ctx, item: string, s: number) {
       break;
     case "croquet":
       drawMalletIcon(ctx, s);
+      break;
+    case "bowling":
+      drawBowlingBall(ctx, s / 2, s / 2, s * 0.38, 0.3);
+      break;
+    case "lacrosse":
+      drawLacrosseIcon(ctx, s);
+      break;
+    case "boomerang":
+      drawBoomerang(ctx, s / 2, s * 0.5, s * 0.42, -0.2, 0.9);
+      break;
+    case "puck":
+      drawPuckIcon(ctx, s);
+      break;
+    case "plane":
+      drawPlane(ctx, s / 2, s * 0.55, s * 0.36, 0.5, -0.1);
       break;
   }
 }

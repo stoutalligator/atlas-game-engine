@@ -8,6 +8,7 @@
 import { addDays, dayIndex, weekday } from "../../core/daily.js";
 import { hashString, mulberry32 } from "../../core/rng.js";
 import { FEATURES, type GolfHole, type HoleFeature, RARE_V2_EPOCH, generateHole } from "./hole.js";
+import { ITEMS, type ItemId } from "./items.js";
 import { type DayLook, THEMES, type ThemeId, pickWeather } from "./themes.js";
 
 /** 0 = Monday … 6 = Sunday, from a JS weekday (0 = Sunday). */
@@ -226,10 +227,45 @@ export const holeSeed = (date: string, variant = 0) =>
 /** The day's hole. */
 export function holeFor(date: string, variant = 0): GolfHole {
   const plan = dayPlan(date);
-  return generateHole(holeSeed(date, variant), {
+  const hole = generateHole(holeSeed(date, variant), {
     level: plan.level,
     look: plan.look,
     par: plan.par,
     feature: plan.feature,
   });
+  if (date >= BAG_EPOCH) {
+    hole.bag = dealBag(date, variant, plan.par);
+    hole.kit = 2;
+  }
+  return hole;
+}
+
+// ── the dealt bag ─────────────────────────────────────────────────────────
+
+/** The first day a bag is dealt (earlier days keep the classic nine). */
+export const BAG_EPOCH = RARE_V2_EPOCH;
+/** Items dealt for a hole. */
+export const BAG_SIZE = 9;
+/** Items that get a long way off the tee: every bag has one (a par 5, two). */
+const LONG: readonly ItemId[] = ["driver", "frisbee", "lacrosse", "bow"];
+/** Items that finish at the cup: every bag has one. */
+const FINISH: readonly ItemId[] = ["croquet", "bowling", "cornhole"];
+
+/**
+ * The bag for a date's hole: the same for everyone, some days without the
+ * driver, some without the mallet. Nine of the fourteen items, always with something
+ * long and something to finish with, longest first.
+ */
+export function dealBag(date: string, variant: number, par: number): ItemId[] {
+  const rng = mulberry32(hashString(`bag:${date}:${variant}`));
+  const pick = (from: readonly ItemId[], n: number, into: ItemId[]) => {
+    const pool = from.filter((i) => !into.includes(i));
+    for (let k = 0; k < n && pool.length; k++)
+      into.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
+  };
+  const bag: ItemId[] = [];
+  pick(LONG, par >= 5 ? 2 : 1, bag);
+  pick(FINISH, 1, bag);
+  pick(ITEMS, BAG_SIZE - bag.length, bag);
+  return ITEMS.filter((i) => bag.includes(i));
 }
