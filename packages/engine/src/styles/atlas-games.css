@@ -82,6 +82,15 @@
   --ag-accent-ink: #0c4a6e;
 }
 
+.ag-root[data-accent="lime"] {
+  --ag-accent: #65a30d;
+  --ag-accent-strong: #4d7c0f;
+  --ag-accent-line: #a3e635;
+  --ag-accent-soft: #f7fee7;
+  --ag-accent-tint: #ecfccb;
+  --ag-accent-ink: #365314;
+}
+
 .ag-root[data-accent="orange"] {
   --ag-accent: #ea580c;
   --ag-accent-strong: #c2410c;
@@ -367,6 +376,11 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
+}
+.ag-result__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .ag-result__headline {
   color: var(--ag-ink);
@@ -711,20 +725,77 @@
   font-variant-numeric: tabular-nums;
   transition: color 160ms, background-color 160ms;
 }
+/* A clue spans the void before its line (see BoxPlot.tsx clueArea) and sits
+   against the line's first cell; "end" clues sit after its last cell. The
+   board's outline is drawn by the cells' own edges, so clues carry no border. */
 .ag-nono__clue--col {
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
   padding: 4px 0 6px;
-  border-bottom: 3px solid var(--ag-ink);
   line-height: 1.15;
+}
+.ag-nono__clue--col[data-side="end"] {
+  justify-content: flex-start;
+  padding: 6px 0 4px;
 }
 .ag-nono__clue--row {
   align-items: center;
   justify-content: flex-end;
   gap: 7px;
   padding: 0 8px 0 6px;
-  border-right: 3px solid var(--ag-ink);
+}
+.ag-nono__clue--row[data-side="end"] {
+  justify-content: flex-start;
+  padding: 0 6px 0 8px;
+}
+/* A split corner: a diagonal out of the board's corner, the row's number
+   above it and the column's below. Each is always a single number. */
+.ag-nono__split {
+  position: relative;
+  pointer-events: none;
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    var(--ag-ink) calc(50% - 1px),
+    var(--ag-ink) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
+}
+.ag-nono__split span {
+  position: absolute;
+  color: var(--ag-ink);
+  font-size: clamp(10px, calc(var(--cell) * 0.34), 13px);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transition: color 160ms;
+}
+.ag-nono__split--row {
+  top: 12%;
+  right: 12%;
+}
+.ag-nono__split--col {
+  bottom: 12%;
+  left: 12%;
+}
+.ag-nono__split span[data-hot="true"] {
+  color: var(--ag-accent-strong);
+}
+.ag-nono__split span[data-done="true"] {
+  color: #cbd5e1;
+}
+/* Linked panels: each panel's frame over the cells, overlap shaded. */
+.ag-nono__panel {
+  border: 2px solid var(--ag-accent);
+  pointer-events: none;
+  z-index: 1;
+}
+.ag-nono__panel[data-panel="0"] {
+  border-color: var(--ag-ink);
+}
+.ag-nono__cell[data-overlap][data-state="empty"] {
+  background: var(--ag-accent-soft);
 }
 .ag-nono__clue[data-hot="true"] {
   background: var(--ag-accent-soft);
@@ -750,6 +821,12 @@
 }
 .ag-nono__cell[data-edge-b="end"] {
   border-bottom: 3px solid var(--ag-ink);
+}
+.ag-nono__cell[data-edge-t="end"] {
+  border-top: 3px solid var(--ag-ink);
+}
+.ag-nono__cell[data-edge-l="end"] {
+  border-left: 3px solid var(--ag-ink);
 }
 .ag-nono__cell[data-hot="true"][data-state="empty"] {
   background: var(--ag-accent-soft);

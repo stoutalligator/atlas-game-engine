@@ -1,0 +1,1791 @@
+import {
+  type PointerEvent as RPointerEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { ItemIcon } from "./ItemIcon.js";
+import { approachFor, assistedSwing, targetFor } from "./assist.js";
+import { PuttyAudio, type Sfx, buzz } from "./audio.js";
+import { maxStrokes } from "./bot.js";
+import {
+  type Played,
+  type Pt,
+  RUN,
+  TOSS,
+  bagSwing,
+  bowSway,
+  bowSwing,
+  croquetSwing,
+  discSwing,
+  golfSwing,
+  javelinSwing,
+  kickSwing,
+  malletBack,
+  malletPower,
+  pullAim,
+  runPower,
+  runUp,
+  softballSwing,
+  spiralNeedle,
+  throwSwing,
+  tossHeight,
+} from "./controls.js";
+import {
+  FEATURES,
+  type GolfHole,
+  LIQUIDS,
+  type Vec2,
+  alongLine,
+  featureName,
+  groundZ,
+  holeRule,
+  lieAt,
+  lieName,
+  pointAlong,
+} from "./hole.js";
+import { type ItemPose, drawHole, drawPlan, tracerOf } from "./holeRender.js";
+import { holidayFor } from "./holiday.js";
+import {
+  CROQUET_GREEN,
+  DECEL,
+  type EventKind,
+  ITEMS,
+  type ItemId,
+  type Outcome,
+  SPECS,
+  type ShotResult,
+  carryFor,
+  decelOn,
+  frameAt,
+  reach,
+  simulate,
+  sticks,
+  swing,
+} from "./items.js";
+import { type Camera, type Projector, makeProjector } from "./render.js";
+import { IDENTITY, type Mat3, rollOn, spinInAir } from "./spin3d.js";
+import { drawJavelin, drawSoccerBall, drawSoftball } from "./sprites.js";
+import { THEMES, WEATHER } from "./themes.js";
+
+/** Storage that never throws (private mode, sandboxed frames). */
+export const safeStore = {
+  get(k: string): string | null {
+    try {
+      return localStorage.getItem(k);
+    } catch {
+      return null;
+    }
+  },
+  set(k: string, v: string): void {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      // Not available here: the round just isn't kept.
+    }
+  },
+};
+
+export interface ShotLog {
+  item: ItemId;
+  from: Vec2;
+  to: Vec2;
+  outcome: Outcome;
+  /** Its flight and roll, thinned for the replay: [x, y, height] in metres (rounds saved before it have none). */
+  path?: [number, number, number][];
+}
+
+/** Points kept from a shot's frames for the replay. */
+const PATH_POINTS = 18;
+
+/** A shot's path, thinned to a few points evenly spaced in time and rounded to 10 cm. */
+export function thinPath(res: Pick<ShotResult, "frames">, h: GolfHole): [number, number, number][] {
+  const f = res.frames;
+  if (!f.length) return [];
+  const r = (v: number) => Math.round(v * 10) / 10;
+  const out: [number, number, number][] = [];
+  const n = Math.min(PATH_POINTS, f.length);
+  for (let k = 0; k < n; k++) {
+    const p = f[Math.round((k * (f.length - 1)) / Math.max(1, n - 1))];
+    out.push([r(p.x), r(p.y), r(Math.max(0, p.z - groundZ(h, p.x, p.y)))]);
+  }
+  return out;
+}
+
+/** The player asked for less motion: no confetti, no animated replay. */
+export const reducedMotion = () =>
+  typeof window !== "undefined" &&
+  !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** A round in progress (or finished), as kept between visits. */
+export interface RoundSave {
+  strokes: number;
+  spot: Vec2;
+  /** Items still in the bag. */
+  bag: ItemId[];
+  log: ShotLog[];
+  done: boolean;
+  holed: boolean;
+}
+
+export const freshRound = (h: GolfHole): RoundSave => ({
+  strokes: 0,
+  spot: { ...h.tee },
+  bag: [...ITEMS],
+  log: [],
+  done: false,
+  holed: false,
+});
+
+export function scoreName(strokes: number, par: number, holed: boolean): string {
+  if (!holed) return "Picked up";
+  if (strokes === 1) return "Hole in one!";
+  const d = strokes - par;
+  if (d <= -3) return "Albatross!";
+  if (d === -2) return "Eagle!";
+  if (d === -1) return "Birdie!";
+  if (d === 0) return "Par";
+  if (d === 1) return "Bogey";
+  if (d === 2) return "Double bogey";
+  if (d === 3) return "Triple bogey";
+  return `+${d}`;
+}
+
+const HINTS: Record<ItemId, string> = {
+  driver: "Pull back, then drag up through the ball · faster hits it further · keep it straight",
+  softball: "Tap to toss · tap again to hit it as it drops · hit low on the ball to loft it",
+  frisbee: "Swipe up to throw · curve the swipe to bend it",
+  football: "Pull back to aim and power · let go when the needle is centred",
+  soccer: "Swipe up through the ball · curve it to bend · strike low to loft",
+  bow: "Pull back to draw · let go before your aim wanders",
+  javelin: "Hold to run up · slide to aim · let go before the line",
+  cornhole: "Swipe up to toss the bag",
+  croquet: "Hold to swing the mallet back · let go to strike · slide to fine-aim",
+};
+
+/** Names short enough for nine buttons across a phone. */
+const SHORT: Record<ItemId, string> = {
+  driver: "Driver",
+  softball: "Softball",
+  frisbee: "Frisbee",
+  football: "Football",
+  soccer: "Soccer",
+  bow: "Bow",
+  javelin: "Javelin",
+  cornhole: "Bag",
+  croquet: "Mallet",
+};
+
+const LAUNCH_SFX: Record<ItemId, Sfx> = {
+  driver: "strike",
+  softball: "strike",
+  frisbee: "whoosh",
+  football: "whoosh",
+  soccer: "kick",
+  bow: "twang",
+  javelin: "whoosh",
+  cornhole: "whoosh",
+  croquet: "tap",
+};
+const EVENT_SFX: Partial<Record<EventKind, Sfx>> = {
+  canopy: "leaves",
+  trunk: "post",
+  stick: "thunk",
+  land: "land",
+  bounce: "land",
+  sand: "sand",
+  splash: "splash",
+  cup: "cup",
+};
+
+type Phase = "intro" | "aim" | "play" | "done";
+
+interface Ctl {
+  stage: "idle" | "back" | "down" | "up" | "drag" | "pan";
+  t0: number;
+  t1: number;
+  power: number;
+  pts: Pt[];
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+  /** Bow: when the draw first got strong enough to start the clock. */
+  heldFrom: number;
+}
+
+const idleCtl = (): Ctl => ({
+  stage: "idle",
+  t0: 0,
+  t1: 0,
+  power: 0,
+  pts: [],
+  x0: 0,
+  y0: 0,
+  x: 0,
+  y: 0,
+  heldFrom: 0,
+});
+
+interface Confetti {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  c: string;
+  r: number;
+  a: number;
+}
+
+export interface PuttyPlayProps {
+  hole: GolfHole;
+  save: RoundSave;
+  onSave: (s: RoundSave) => void;
+  /** Called once the hole is over and its moment has played. */
+  onFinished?: () => void;
+  /** Fly over the hole first. */
+  intro?: boolean;
+  /** Shown over the flyover, e.g. "Putty #12". */
+  title?: string;
+  /** The day played ("YYYY-MM-DD"), for its holiday dressing. */
+  date?: string;
+}
+
+/** The flyover takes a little longer over a long hole. */
+/** Wind speed for people: whole miles per hour. */
+const mph = (ms: number) => Math.round(ms * 2.237);
+
+const introTime = (h: GolfHole) => Math.min(6.2, 4.2 + h.length / 280);
+/** Flyover progress: speeds up gently, glides at an even pace, eases to a stop. */
+function glide(u: number): number {
+  const a = 0.22;
+  const b = 0.3;
+  const v = 1 / (1 - a / 2 - b / 2);
+  if (u < a) return (v * u * u) / (2 * a);
+  if (u > 1 - b) return 1 - (v * (1 - u) ** 2) / (2 * b);
+  return v * (u - a / 2);
+}
+/** How fast each item turns in the air (radians a second) and rolling (radians a metre). */
+const AIR_SPIN: Record<ItemId, number> = {
+  driver: 9,
+  softball: 5,
+  frisbee: 22,
+  football: 16,
+  soccer: 3,
+  bow: 0,
+  javelin: 0,
+  cornhole: 3.2,
+  croquet: 0,
+};
+const ROLL_SPIN: Record<ItemId, number> = {
+  driver: 14,
+  softball: 8,
+  frisbee: 0,
+  football: 1.2,
+  soccer: 6,
+  bow: 0,
+  javelin: 0,
+  cornhole: 0,
+  croquet: 10,
+};
+/** Balls whose markings turn in 3D: forward over the turf, backspin in the air. */
+const ROLLS_3D: ReadonlySet<ItemId> = new Set(["softball", "soccer", "croquet", "driver"]);
+/** Presses above this fraction of the view's height turn the aim instead of playing. */
+const PAN_ZONE = 0.34;
+const PLAY_RATE = 1.35;
+/** How long after a swing a click anywhere on the page is ignored. */
+const QUIET_MS = 500;
+
+export function PuttyPlay({
+  hole,
+  save,
+  onSave,
+  onFinished,
+  intro = true,
+  title,
+  date,
+}: PuttyPlayProps) {
+  const holiday = useMemo(() => holidayFor(date), [date]);
+  const fresh = save.strokes === 0 && !save.done;
+  const [phase, setPhase] = useState<Phase>(() =>
+    save.done ? "done" : intro && fresh ? "intro" : "aim",
+  );
+  const [item, setItem] = useState<ItemId | null>(null);
+  const [banner, setBanner] = useState<string | null>(null);
+  /** The card after each shot: what went how far, and where it ended up. */
+  const [toast, setToast] = useState<{
+    id: number;
+    item: ItemId;
+    title: string;
+    line: string;
+    cheer: string | null;
+  } | null>(null);
+  const toastTimer = useRef(0);
+  const [showMap, setShowMap] = useState(false);
+  const mapOpen = useRef(false);
+  mapOpen.current = showMap;
+  const [muted, setMuted] = useState(() => safeStore.get("putty:muted") === "1");
+  const [busy, setBusy] = useState(false);
+  /** The item's control is in use (hides its hint). */
+  const [engaged, setEngaged] = useState(false);
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const mapRef = useRef<HTMLCanvasElement>(null);
+  const miniRef = useRef<HTMLCanvasElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const audio = useMemo(() => new PuttyAudio(), []);
+  const size = useRef({ w: 360, h: 640, dpr: 1 });
+
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  const distRef = useRef<HTMLElement>(null);
+  const lieRef = useRef<HTMLSpanElement>(null);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+
+  /**
+   * Default aim from a spot: the pin when the item can get there, else the
+   * middle of the fairway as far along as the item goes, so a short club
+   * isn't pointed across the corner of a dogleg into the trees.
+   */
+  const toPin = (p: Vec2, it: ItemId | null = itemRef.current) => {
+    const d = Math.hypot(hole.pin.x - p.x, hole.pin.y - p.y);
+    const range = it ? Math.max(10, reach(it, lieAt(hole, p.x, p.y), hole)) : 220;
+    if (d <= (it ? range * 1.1 : 250)) return Math.atan2(hole.pin.y - p.y, hole.pin.x - p.x);
+    const ahead = pointAlong(hole, Math.min(hole.length, alongLine(hole, p.x, p.y).s + range)).p;
+    return Math.atan2(ahead.y - p.y, ahead.x - p.x);
+  };
+  const itemRef = useRef(item);
+  itemRef.current = item;
+  const live = useRef({
+    start: performance.now() / 1000,
+    cam: { x: 0, y: -7, z: 2, yaw: Math.PI / 2, pitch: 0.06 } as Camera,
+    yawTarget: toPin(save.spot),
+    yawNudge: 0,
+    camPlaced: false,
+    introOn: false,
+    lastT: 0,
+    shot: null as null | {
+      res: ShotResult;
+      item: ItemId;
+      /** Shot time played so far, and of it how long it has been on the ground. */
+      el: number;
+      rolled: number;
+      played: number;
+      rate: number;
+      /** Turn so far, and where it was last frame (it turns as it moves, not after). */
+      spin: number;
+      /** A ball's 3D turn, for markings that roll the way it moves. */
+      orient: Mat3;
+      last: { el: number; x: number; y: number } | null;
+    },
+    /** How the last ball played was turned when it stopped, so it lies as it came to rest. */
+    restOrient: IDENTITY as Mat3,
+    pose: null as ItemPose | null,
+    ctl: idleCtl(),
+    confetti: [] as Confetti[],
+    /** Splashes and sand puffs where the item came down. */
+    fx: [] as {
+      x: number;
+      y: number;
+      z: number;
+      t0: number;
+      kind: "splash" | "sand" | "turf";
+      /** How hard it came down, 0 … 1. */
+      power: number;
+      /** Which way it was travelling. */
+      dir: number;
+    }[],
+  });
+
+  useEffect(() => {
+    audio.setMuted(muted);
+    safeStore.set("putty:muted", muted ? "1" : "0");
+  }, [muted, audio]);
+  useEffect(() => () => audio.dispose(), [audio]);
+
+  // Face the pin from each new spot.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: toPin reads the hole
+  useEffect(() => {
+    const L = live.current;
+    L.yawTarget = toPin(save.spot);
+    L.yawNudge = 0;
+  }, [save.spot, hole]);
+
+  // Picking an item re-aims for how far it goes (keeping any turn the player gave it).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: toPin reads the hole
+  useEffect(() => {
+    if (item) live.current.yawTarget = toPin(saveRef.current.spot, item);
+  }, [item]);
+
+  // Size the canvas to its box.
+  useEffect(() => {
+    const el = wrapRef.current;
+    const cv = canvasRef.current;
+    if (!el || !cv) return;
+    const fit = () => {
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      size.current = { w, h, dpr };
+      cv.width = Math.round(w * dpr);
+      cv.height = Math.round(h * dpr);
+      cv.style.width = `${w}px`;
+      cv.style.height = `${h}px`;
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  /** Confetti: a little for a birdie, lots for an eagle, gold from both sides for a hole in one. */
+  const celebrate = useCallback((tier: 1 | 2 | 3) => {
+    if (reducedMotion()) return;
+    const L = live.current;
+    const { w, h } = size.current;
+    const colors =
+      tier === 3
+        ? ["#facc15", "#fde68a", "#f59e0b", "#ffffff", "#fbbf24"]
+        : ["#f43f5e", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7", "#ffffff"];
+    const burst = (x: number, n: number, lean: number) => {
+      for (let i = 0; i < n; i++)
+        L.confetti.push({
+          x: x + (Math.random() - 0.5) * w * 0.2,
+          y: h * 0.45,
+          vx: (Math.random() - 0.5) * 520 + lean,
+          vy: -260 - Math.random() * 520,
+          c: colors[i % colors.length],
+          r: 3 + Math.random() * 4,
+          a: Math.random() * Math.PI,
+        });
+    };
+    if (tier === 3) {
+      burst(w * 0.15, 140, 260);
+      burst(w * 0.85, 140, -260);
+      window.setTimeout(() => burst(w / 2, 120, 0), 450);
+    } else burst(w / 2, tier === 2 ? 160 : 70, 0);
+  }, []);
+
+  /** After a shot has played: score it and set up the next one. */
+  const settle = useCallback(
+    (res: ShotResult, used: ItemId) => {
+      const s = saveRef.current;
+      const bag = s.bag.filter((b) => b !== used);
+      const log = [
+        ...s.log,
+        {
+          item: used,
+          from: s.spot,
+          to: res.stop,
+          outcome: res.outcome,
+          path: thinPath(res, hole),
+        },
+      ];
+      setItem(null);
+      setBusy(false);
+      if (res.outcome === "holed") {
+        const strokes = s.strokes + 1;
+        const d = strokes - hole.par;
+        setBanner(scoreName(strokes, hole.par, true));
+        if (strokes === 1 || d <= -2) {
+          audio.play("ace");
+          celebrate(strokes === 1 ? 3 : 2);
+          buzz([30, 60, 30, 60, 80]);
+        } else if (d < 0) {
+          audio.play("cheer");
+          celebrate(1);
+          buzz([20, 40, 40]);
+        } else buzz(25);
+        const next = { ...s, strokes, bag, log, spot: res.stop, done: true, holed: true };
+        onSave(next);
+        setPhase("done");
+        window.setTimeout(() => onFinished?.(), 1800);
+        return;
+      }
+      const penalty = res.outcome === "water" || res.outcome === "oob";
+      const strokes = Math.min(maxStrokes(hole.par), s.strokes + 1 + (penalty ? 1 : 0));
+      const spot = penalty ? s.spot : res.end;
+      if (strokes >= maxStrokes(hole.par) || bag.length === 0) {
+        setBanner(bag.length === 0 ? "Out of items" : "Picked up");
+        const next = {
+          ...s,
+          strokes: maxStrokes(hole.par),
+          bag,
+          log,
+          spot,
+          done: true,
+          holed: false,
+        };
+        onSave(next);
+        setPhase("done");
+        window.setTimeout(() => onFinished?.(), 1500);
+        return;
+      }
+      onSave({ ...s, strokes, bag, log, spot });
+      if (!penalty) {
+        const flown = Math.hypot(res.end.x - s.spot.x, res.end.y - s.spot.y);
+        const left = Math.hypot(hole.pin.x - res.end.x, hole.pin.y - res.end.y);
+        const lie = lieAt(hole, res.end.x, res.end.y);
+        const where =
+          lie === "green"
+            ? "On the green"
+            : lie === "fringe"
+              ? "Just off the green"
+              : lieName(hole, lie);
+        const toGo = left < 5 ? `${left.toFixed(1)} m to the pin` : `${Math.round(left)} m to go`;
+        const cheer = res.events.some((e) => e.kind === "stick")
+          ? "Stuck in a tree!"
+          : res.events.some((e) => e.kind === "trunk" || e.kind === "canopy")
+            ? "Off the tree!"
+            : left < 3
+              ? "So close!"
+              : flown > SPECS[used].carry * 1.05 && SPECS[used].carry > 50
+                ? "Huge!"
+                : lie === "sand" && !hole.oases
+                  ? "In the bunker"
+                  : null;
+        window.clearTimeout(toastTimer.current);
+        setToast({
+          id: Date.now(),
+          item: used,
+          title: `${SPECS[used].name} · ${Math.round(flown)} m`,
+          line: `${where} · ${toGo}`,
+          cheer,
+        });
+        toastTimer.current = window.setTimeout(() => setToast(null), 2600);
+      }
+      if (penalty) {
+        setBanner(res.outcome === "oob" ? "Out of bounds! +1 stroke" : LIQUIDS[hole.liquid].banner);
+        buzz(60);
+        window.setTimeout(() => setBanner(null), 1800);
+      } else setBanner(null);
+      setPhase("aim");
+    },
+    [audio, celebrate, hole, onFinished, onSave],
+  );
+
+  const shoot = (used: ItemId, p: Played) => {
+    const L = live.current;
+    const S = saveRef.current;
+    const aim = L.yawTarget + L.yawNudge + p.aimOff;
+    const gesture = swing(aim, p.power, {
+      curve: p.curve,
+      loft: p.loft,
+      spiral: p.spiral,
+      bendsBack: p.bendsBack,
+    });
+    // Near the pin the gesture's strength means "how far towards the hole".
+    const sw = assistedSwing(hole, S.spot, used, gesture);
+    const res = simulate(hole, S.spot, used, sw);
+    audio.play(LAUNCH_SFX[used], Math.min(1, p.power));
+    buzz(12);
+    L.ctl = idleCtl();
+    setEngaged(false);
+    L.shot = {
+      res,
+      item: used,
+      el: 0,
+      rolled: 0,
+      played: 0,
+      rate: used === "croquet" ? 1 : PLAY_RATE,
+      spin: 0,
+      orient: IDENTITY,
+      last: null,
+    };
+    setBanner(null);
+    setToast(null);
+    setBusy(true);
+    setPhase("play");
+  };
+
+  // ── drawing ─────────────────────────────────────────────────────────────
+
+  /** Where the selected item would come down if played now, roughly. */
+  const aimRing = (): { to: Vec2; r: number; strong: boolean } | null => {
+    const it = itemRef.current;
+    if (!it || phaseRef.current !== "aim") return null;
+    const L = live.current;
+    const S = saveRef.current;
+    const c = L.ctl;
+    const lie = lieAt(hole, S.spot.x, S.spot.y);
+    const { h } = size.current;
+    let power = 1;
+    let off = 0;
+    let strong = false;
+    const now = performance.now() / 1000;
+    if ((it === "football" || it === "bow") && c.stage === "drag") {
+      const p = pullAim(c.x - c.x0, c.y - c.y0, h);
+      if (!p) return null;
+      power = p.power;
+      off = p.aimOff;
+      if (it === "bow" && c.heldFrom) off += bowSway(now - c.heldFrom, now);
+      strong = true;
+    } else if (it === "javelin" && c.stage === "drag") {
+      const u = runUp(now - c.t0);
+      power = runPower(u);
+      off = javelinSwing(Math.max(u, 0.07), c.x - c.x0, size.current.w)?.aimOff ?? 0;
+      strong = u >= RUN.full && u <= 1;
+    } else if (it === "croquet") return null;
+    const a = L.yawTarget + L.yawNudge + off;
+    // Near the pin: where a full gesture finishes (it's played to stop there).
+    const near = approachFor(hole, S.spot, it, a, lie);
+    if (near) {
+      const d = targetFor(near, power);
+      return {
+        to: { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d },
+        r: Math.max(0.7, Math.min(2.4, d * 0.03)),
+        strong: true,
+      };
+    }
+    const d = carryFor(it, lie, { power, loft: it === "soccer" ? 1 : 0.5, spiral: 1 }, hole);
+    return {
+      to: { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d },
+      r: Math.max(1.2, d * 0.035),
+      strong,
+    };
+  };
+
+  /** Croquet's line along the ground, as long as the putt would roll on the flat. */
+  const guide = () => {
+    if (itemRef.current !== "croquet" || phaseRef.current !== "aim") return null;
+    const L = live.current;
+    const S = saveRef.current;
+    const c = L.ctl;
+    const lie = lieAt(hole, S.spot.x, S.spot.y);
+    const back = c.stage === "drag" ? malletBack(performance.now() / 1000 - c.t0) : 0;
+    const p = c.stage === "drag" ? croquetSwing(back, c.x - c.x0, size.current.w) : null;
+    const roll = (CROQUET_GREEN * DECEL.green) / decelOn(hole, lie);
+    const angle = L.yawTarget + L.yawNudge + (p?.aimOff ?? 0);
+    // Near the pin it shows where the putt will stop: at the hole for a full swing.
+    const near = approachFor(hole, S.spot, "croquet", angle, lie);
+    return {
+      from: S.spot,
+      angle,
+      length: near
+        ? Math.max(0.3, targetFor(near, p ? malletPower(back) : 1))
+        : Math.max(1.5, roll * (p ? malletPower(back) : 0.25)),
+    };
+  };
+
+  /** The selected item's own little game, drawn over the bottom of the view. */
+  const drawControl = (ctx: CanvasRenderingContext2D, w: number, h: number, now: number) => {
+    const it = itemRef.current;
+    if (!it || phaseRef.current !== "aim") return;
+    const c = live.current.ctl;
+    ctx.save();
+    const spec = SPECS[it];
+    if (spec.control === "toss") {
+      const bx = w * 0.5;
+      const top = h * 0.3;
+      const hand = h - 60;
+      const r = 24;
+      if (c.stage === "up") {
+        const s = now - c.t0;
+        const by = hand - (hand - top) * tossHeight(s);
+        // The best place to hit it.
+        const ideal = hand - (hand - top) * tossHeight(TOSS.ideal * TOSS.time);
+        ctx.strokeStyle = "rgba(255,255,255,0.5)";
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(bx - 70, ideal);
+        ctx.lineTo(bx + 70, ideal);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        drawSoftball(ctx, bx, by, r, s * 5);
+      } else {
+        drawSoftball(ctx, bx, hand, r, 0.4);
+      }
+    } else if (spec.control === "kick") {
+      const b = kickBall();
+      // Its shadow on the grass, then the ball.
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      ctx.beginPath();
+      ctx.ellipse(b.x + 4, b.y + b.r * 0.92, b.r * 0.95, b.r * 0.22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawSoccerBall(ctx, b.x, b.y, b.r, 0.3);
+    } else if (spec.control === "throw" && c.stage === "drag") {
+      const n = spiralNeedle(now - c.t0);
+      const cx = w / 2;
+      const cy = h - 40;
+      ctx.fillStyle = "rgba(15,23,42,0.55)";
+      ctx.beginPath();
+      ctx.roundRect(cx - 110, cy - 16, 220, 32, 16);
+      ctx.fill();
+      ctx.fillStyle = "rgba(34,197,94,0.85)";
+      ctx.fillRect(cx - 14, cy - 8, 28, 16);
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(cx + n * 96 - 2, cy - 12, 4, 24);
+      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Spiral", cx, cy - 20);
+    } else if (spec.control === "bow" && c.stage === "drag" && c.heldFrom) {
+      const held = now - c.heldFrom;
+      const cx = w / 2;
+      const cy = h - 40;
+      const left = Math.max(0, 1 - held / 1.1);
+      ctx.fillStyle = "rgba(15,23,42,0.55)";
+      ctx.beginPath();
+      ctx.roundRect(cx - 80, cy - 10, 160, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = left > 0 ? "#22c55e" : "#ef4444";
+      ctx.fillRect(cx - 74, cy - 5, 148 * Math.max(0.03, left), 10);
+      ctx.font = "700 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "#fff";
+      ctx.fillText(left > 0 ? "Steady" : "Wobbling", cx, cy - 14);
+    } else if (spec.control === "pendulum") {
+      const back = c.stage === "drag" ? malletBack(now - c.t0) : 0;
+      const px = w - 70;
+      const py = h - 170;
+      const a = back * 1.25;
+      const L = 110;
+      const hx = px - Math.sin(a) * L;
+      const hy = py + Math.cos(a) * L;
+      // Handle: a wooden shaft with a dark grip at the top.
+      ctx.lineCap = "round";
+      ctx.strokeStyle = "#a16a3a";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+      ctx.strokeStyle = "#1f2937";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(px - Math.sin(a) * 26, py + Math.cos(a) * 26);
+      ctx.stroke();
+      // Head: a barrel of wood with brass bands, side-on.
+      ctx.save();
+      ctx.translate(hx, hy);
+      ctx.rotate(a);
+      const g = ctx.createLinearGradient(0, -11, 0, 11);
+      g.addColorStop(0, "#d4a06a");
+      g.addColorStop(0.5, "#a8692f");
+      g.addColorStop(1, "#6b3f17");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(-24, -11, 48, 22, 5);
+      ctx.fill();
+      ctx.fillStyle = "#d9b44a";
+      ctx.fillRect(-21, -11, 4, 22);
+      ctx.fillRect(17, -11, 4, 22);
+      ctx.restore();
+      if (c.stage === "drag") {
+        ctx.font = "800 13px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#fff";
+        ctx.fillText(`${Math.round(malletPower(back) * 100)}%`, px, py - 12);
+      }
+    }
+    if (spec.control === "run") {
+      // The run-up: a track filling toward the foul line, the sweet spot just before it.
+      const u = c.stage === "drag" ? runUp(now - c.t0) : 0;
+      const cx = w / 2;
+      const cy = h - 44;
+      const W = Math.min(260, w - 60);
+      const x0 = cx - W / 2;
+      ctx.fillStyle = "rgba(15,23,42,0.6)";
+      ctx.beginPath();
+      ctx.roundRect(x0 - 10, cy - 16, W + 20, 32, 16);
+      ctx.fill();
+      const line = x0 + W / RUN.over;
+      ctx.fillStyle = "rgba(34,197,94,0.35)";
+      ctx.fillRect(
+        x0 + (W * RUN.full) / RUN.over,
+        cy - 8,
+        line - x0 - (W * RUN.full) / RUN.over,
+        16,
+      );
+      const fillW = (Math.min(u, RUN.over) / RUN.over) * W;
+      const g = ctx.createLinearGradient(x0, 0, x0 + W, 0);
+      g.addColorStop(0, "#38bdf8");
+      g.addColorStop(0.7, "#22c55e");
+      g.addColorStop(0.85, "#facc15");
+      g.addColorStop(1, "#ef4444");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(x0, cy - 5, Math.max(6, fillW), 10, 5);
+      ctx.fill();
+      // The foul line.
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(line - 1.5, cy - 13, 3, 26);
+      ctx.font = "800 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("LINE", line, cy - 20);
+      // The javelin itself, carried along the run.
+      drawJavelin(ctx, x0 + fillW - 22, cy - 1, x0 + fillW + 18, cy - 9, 2.2);
+    }
+    // Swipes leave a trail.
+    if (
+      (spec.control === "disc" ||
+        spec.control === "swipe" ||
+        spec.control === "kick" ||
+        spec.control === "golf") &&
+      c.pts.length > 1
+    ) {
+      ctx.strokeStyle = "rgba(255,255,255,0.8)";
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      c.pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+      ctx.stroke();
+    }
+    if ((spec.control === "throw" || spec.control === "bow") && c.stage === "drag") {
+      ctx.strokeStyle = "rgba(255,255,255,0.75)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(c.x0, c.y0);
+      ctx.lineTo(c.x, c.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(255,255,255,0.9)";
+      ctx.beginPath();
+      ctx.arc(c.x0, c.y0, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
+  /** Rings and droplets for a splash; a puff for sand. */
+  const drawFx = (ctx: CanvasRenderingContext2D, P: Projector, now: number) => {
+    const L = live.current;
+    L.fx = L.fx.filter((f) => now - f.t0 < 1.4);
+    const lava = hole.liquid === "lava";
+    for (const f of L.fx) {
+      const u = (now - f.t0) / 1.4;
+      ctx.save();
+      if (f.kind === "splash") {
+        for (const k of [0, 0.25]) {
+          const v = u - k;
+          if (v <= 0) continue;
+          const pts: [number, number, number][] = [];
+          for (let a = 0; a <= 24; a++) {
+            const t = (a / 24) * Math.PI * 2;
+            pts.push([f.x + Math.cos(t) * v * 3.2, f.y + Math.sin(t) * v * 3.2, f.z + 0.01]);
+          }
+          ctx.strokeStyle = `rgba(${lava ? "255,170,60" : "255,255,255"},${(0.85 * (1 - v)).toFixed(3)})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          let started = false;
+          for (const q of pts) {
+            const s = P.project(q);
+            if (!s) continue;
+            if (started) ctx.lineTo(s[0], s[1]);
+            else ctx.moveTo(s[0], s[1]);
+            started = true;
+          }
+          ctx.stroke();
+        }
+        // Droplets thrown up and falling back.
+        ctx.fillStyle = `rgba(${lava ? "255,120,40" : "235,248,255"},${(1 - u).toFixed(3)})`;
+        for (let k = 0; k < 10; k++) {
+          const a = k * 2.4;
+          const t = u * 1.4;
+          const r = 0.6 + (k % 3) * 0.35;
+          const zz = f.z + Math.max(0, (3.2 + (k % 4)) * t - 4.9 * t * t);
+          const s = P.project([f.x + Math.cos(a) * r * t * 2, f.y + Math.sin(a) * r * t * 2, zz]);
+          if (!s) continue;
+          ctx.beginPath();
+          ctx.arc(s[0], s[1], Math.max(1.2, (P.view.focal / s[2]) * 0.05), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (f.kind === "turf") {
+        // Bits of grass and earth kicked up forward, and a little dust.
+        const t = u * 1.4;
+        const n = 5 + Math.round(f.power * 7);
+        for (let k = 0; k < n; k++) {
+          const a = f.dir + (((k * 0.618) % 1) - 0.5) * 1.6;
+          const sp = (1.2 + (k % 3) * 0.7) * (0.5 + f.power);
+          const zz = f.z + Math.max(0, (1.6 + (k % 4) * 0.5) * (0.5 + f.power) * t - 4.9 * t * t);
+          const s = P.project([f.x + Math.cos(a) * sp * t, f.y + Math.sin(a) * sp * t, zz]);
+          if (!s) continue;
+          const r = Math.max(1, (P.view.focal / s[2]) * 0.035);
+          ctx.fillStyle = k % 3 === 0 ? "rgba(110,82,52,0.9)" : "rgba(64,120,48,0.9)";
+          ctx.globalAlpha = Math.max(0, 1 - u * 1.2);
+          ctx.fillRect(s[0] - r, s[1] - r * 0.6, r * 2, r * 1.2);
+        }
+        const s = P.project([f.x, f.y, f.z + 0.1 + u * 0.3]);
+        if (s) {
+          const r = Math.max(2, (P.view.focal / s[2]) * (0.12 + u * 0.45) * (0.5 + f.power));
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = `rgba(214,200,160,${(0.28 * (1 - u)).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(s[0], s[1], r, r * 0.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        const s = P.project([f.x, f.y, f.z + 0.2 + u * 0.4]);
+        if (s) {
+          const r = Math.max(4, (P.view.focal / s[2]) * (0.4 + u * 1.2));
+          ctx.fillStyle = `rgba(233,213,160,${(0.6 * (1 - u)).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(s[0], s[1], r, r * 0.55, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+  };
+
+  const kickBall = () => {
+    const { w, h } = size.current;
+    return { x: w / 2, y: h - 80, r: 36 };
+  };
+
+  // The render loop.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: refs carry the live state
+  useEffect(() => {
+    let raf = 0;
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      const cv = canvasRef.current;
+      const ctx = cv?.getContext("2d");
+      if (!cv || !ctx) return;
+      const L = live.current;
+      const { w, h, dpr } = size.current;
+      const nowS = performance.now() / 1000;
+      const S = saveRef.current;
+      const ph = phaseRef.current;
+      const it = itemRef.current;
+      const dt = Math.min(0.1, L.lastT ? nowS - L.lastT : 1 / 60);
+      L.lastT = nowS;
+      // With the map open over a still view, leave the last frame up rather
+      // than drawing the whole course again underneath it.
+      if (mapOpen.current && !L.shot && ph === "aim") return;
+      /** Smoothing toward a target at `rate` per second, whatever the frame rate. */
+      const ease = (rate: number) => 1 - Math.exp(-rate * dt);
+
+      // Mini-game timeouts.
+      const c = L.ctl;
+      if (ph === "aim" && it) {
+        if (SPECS[it].control === "toss" && c.stage === "up" && nowS - c.t0 > TOSS.time * 1.15) {
+          L.ctl = idleCtl();
+          setEngaged(false);
+          setBanner("Too late · toss again");
+          window.setTimeout(() => setBanner(null), 1100);
+        }
+        // Run too far past the line and the javelin goes anyway: a foul.
+        if (SPECS[it].control === "run" && c.stage === "drag" && runUp(nowS - c.t0) > RUN.over) {
+          const res = javelinSwing(runUp(nowS - c.t0), c.x - c.x0, w);
+          if (res) {
+            foul();
+            shoot(it, res);
+          }
+        }
+      }
+
+      let pose: ItemPose | null = null;
+      if (L.shot) {
+        const { res, rate } = L.shot;
+        // A long run along the ground plays faster the longer it goes on, so
+        // nobody waits on a ball trickling down a hill.
+        const boost = 1 + Math.min(2.5, Math.max(0, (L.shot.rolled - 2) / 1.5));
+        // Rolling up to the cup it slows down a touch, for the suspense.
+        const lastAt = L.shot.last;
+        const nearCup =
+          lastAt &&
+          L.shot.rolled > 0 &&
+          lastAt.el < res.duration &&
+          Math.hypot(lastAt.x - hole.pin.x, lastAt.y - hole.pin.y) < 2.5;
+        // (Not when the player has tapped to hurry it along.)
+        L.shot.el += dt * (nearCup && rate <= PLAY_RATE ? rate * 0.6 : rate * boost);
+        const el = L.shot.el;
+        while (L.shot.played < res.events.length && res.events[L.shot.played].t <= el) {
+          const ev = res.events[L.shot.played];
+          const sfx =
+            ev.kind === "splash" && hole.liquid !== "water"
+              ? hole.liquid === "lava"
+                ? "sizzle"
+                : "whoosh"
+              : EVENT_SFX[ev.kind];
+          if (sfx) audio.play(sfx, Math.min(1, ev.speed / 12));
+          if (ev.kind === "trunk" || ev.kind === "stick") buzz(14);
+          // A light tap as it comes down from a proper flight.
+          else if (ev.kind === "land" && ev.speed > 8) buzz(8);
+          const at = frameAt(res, ev.t);
+          const turf =
+            (ev.kind === "land" || ev.kind === "bounce") &&
+            ev.speed > 2.5 &&
+            lieAt(hole, at.x, at.y) !== "green";
+          // (A fall off an edge makes no splash.)
+          const splash = ev.kind === "splash" && LIQUIDS[hole.liquid].wet;
+          if (splash || ev.kind === "sand" || turf) {
+            L.fx.push({
+              x: at.x,
+              y: at.y,
+              z: groundZ(hole, at.x, at.y),
+              t0: nowS,
+              kind: turf ? "turf" : (ev.kind as "splash" | "sand"),
+              power: Math.min(1, ev.speed / 18),
+              dir: at.h,
+            });
+          }
+          L.shot.played++;
+        }
+        const f = frameAt(res, Math.min(el, res.duration));
+        const f0 = frameAt(res, Math.max(0, Math.min(el, res.duration) - 0.05));
+        const dist = Math.hypot(f.x - f0.x, f.y - f0.y);
+        // Turning: a steady spin in the air, rolling with the distance on the
+        // ground, and still once it stops.
+        const sh = L.shot;
+        if (sh.last) {
+          const air = f.z - groundZ(hole, f.x, f.y) > 0.15;
+          const moved = Math.hypot(f.x - sh.last.x, f.y - sh.last.y);
+          const dEl = Math.max(0, Math.min(el, res.duration) - sh.last.el);
+          sh.spin += air ? dEl * AIR_SPIN[sh.item] : moved * ROLL_SPIN[sh.item];
+          if (ROLLS_3D.has(sh.item))
+            sh.orient = air
+              ? spinInAir(sh.orient, f.x - sh.last.x, f.y - sh.last.y, dEl * AIR_SPIN[sh.item])
+              : rollOn(sh.orient, hole, sh.last.x, sh.last.y, f.x, f.y, ROLL_SPIN[sh.item]);
+          if (!air) sh.rolled += dEl;
+        }
+        sh.last = { el: Math.min(el, res.duration), x: f.x, y: f.y };
+        pose = {
+          item: L.shot.item,
+          x: f.x,
+          y: f.y,
+          z: f.z,
+          h: f.h,
+          pitch: Math.atan2(f.z - f0.z, Math.max(1e-3, dist)),
+          spin: sh.spin,
+          orient: sh.orient,
+          stuck: res.pose.stuck && el >= res.duration,
+          tracer: tracerOf(hole, res, Math.min(el, res.duration)),
+        };
+        if (el >= res.duration + 0.5) {
+          const used = L.shot.item;
+          L.restOrient = L.shot.orient;
+          L.shot = null;
+          settle(res, used);
+        }
+      } else if (it && it !== "soccer" && it !== "softball" && it !== "javelin") {
+        pose = {
+          item: it,
+          x: S.spot.x,
+          y: S.spot.y,
+          z: groundZ(hole, S.spot.x, S.spot.y) + (it === "driver" ? 0.04 : 0),
+          h: L.yawTarget + L.yawNudge,
+          pitch: 0,
+          spin: 0,
+          stuck: false,
+        };
+      } else if (!S.done && S.log.length && !it) {
+        // Nothing picked yet: the last item lies where it stopped, marking the spot.
+        const last = S.log[S.log.length - 1];
+        pose = {
+          item: last.item,
+          x: S.spot.x,
+          y: S.spot.y,
+          z: groundZ(hole, S.spot.x, S.spot.y),
+          h: L.yawTarget + L.yawNudge,
+          pitch: 0,
+          spin: 0,
+          orient: L.restOrient,
+          stuck: sticks(last.item),
+        };
+      } else if (S.done && S.log.length) {
+        const last = S.log[S.log.length - 1];
+        pose = {
+          item: last.item,
+          x: last.to.x,
+          y: last.to.y,
+          z: groundZ(hole, last.to.x, last.to.y),
+          h: 0,
+          pitch: 0,
+          spin: 0,
+          orient: L.restOrient,
+          stuck: sticks(last.item),
+        };
+      }
+      L.pose = pose;
+
+      // Distance to the pin and the lie, following the item while it's played.
+      const at = pose && L.shot ? pose : S.spot;
+      const dPin = Math.hypot(hole.pin.x - at.x, hole.pin.y - at.y);
+      const distText = `${dPin < 5 ? dPin.toFixed(1) : Math.round(dPin)} m`;
+      const lieText =
+        pose && L.shot
+          ? pose.z - groundZ(hole, pose.x, pose.y) > 0.15
+            ? "In the air"
+            : lieName(hole, lieAt(hole, pose.x, pose.y))
+          : lieName(hole, lieAt(hole, S.spot.x, S.spot.y));
+      if (distRef.current && distRef.current.textContent !== distText)
+        distRef.current.textContent = distText;
+      if (lieRef.current && lieRef.current.textContent !== lieText)
+        lieRef.current.textContent = lieText;
+
+      // Camera.
+      const cam = L.cam;
+      if (ph === "intro") {
+        // A flyover: a steady glide from behind the tee down the hole,
+        // settling behind the green looking at the flag. Height follows the
+        // lie of the land broadly, not every bump, and the view turns gently.
+        const T = introTime(hole);
+        const u = Math.min(1, Math.max(0, (nowS - L.start) / T));
+        const e = glide(u);
+        const s = Math.min(hole.length - 30, -50 + (hole.length + 5) * e);
+        const { a } = pointAlong(hole, s);
+        // The hole's line has corners at its doglegs: follow a rounded version
+        // of it (an average along it) so the camera never swings or kinks.
+        const along = (ss: number) => {
+          let x = 0;
+          let y = 0;
+          for (const k of [-28, -14, 0, 14, 28]) {
+            const q = pointAlong(hole, Math.max(-80, Math.min(hole.length, ss + k))).p;
+            x += q.x;
+            y += q.y;
+          }
+          return { x: x / 5, y: y / 5 };
+        };
+        const landAt = (ss: number) => {
+          let z = 0;
+          for (const k of [-40, -20, 0, 20, 40]) {
+            const q = pointAlong(hole, Math.max(-40, Math.min(hole.length, ss + k))).p;
+            z += groundZ(hole, q.x, q.y);
+          }
+          return z / 5;
+        };
+        const lookS = Math.min(hole.length, s + 95);
+        const ahead = along(lookS);
+        const from = along(s - 12);
+        const wantZ = landAt(s) + 26 - 6 * e;
+        const wantYaw = Math.atan2(ahead.y - cam.y, ahead.x - cam.x) || a;
+        const wantPitch = Math.atan2(
+          wantZ - landAt(lookS),
+          Math.hypot(ahead.x - cam.x, ahead.y - cam.y),
+        );
+        const first = !L.introOn;
+        L.introOn = true;
+        cam.x = first ? from.x : cam.x + (from.x - cam.x) * ease(7);
+        cam.y = first ? from.y : cam.y + (from.y - cam.y) * ease(7);
+        cam.z = first ? wantZ : cam.z + (wantZ - cam.z) * ease(3);
+        const dy = Math.atan2(Math.sin(wantYaw - cam.yaw), Math.cos(wantYaw - cam.yaw));
+        cam.yaw = first ? wantYaw : cam.yaw + dy * ease(2.5);
+        cam.pitch = first ? wantPitch : cam.pitch + (wantPitch - cam.pitch) * ease(3);
+        if (u >= 1 && nowS - L.start > T + 0.6) {
+          L.camPlaced = false;
+          setPhase("aim");
+        }
+      } else if (pose && L.shot) {
+        // Chase the item: a little behind and above it, so it sits just below the
+        // middle of the view with the ground it's heading for beyond.
+        const close = pose.item === "croquet" || pose.item === "cornhole";
+        const back = close ? 3.4 : 4.6;
+        const up = close ? 1.3 : 1.9;
+        const gz = groundZ(hole, pose.x, pose.y);
+        let dy = pose.h - cam.yaw;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        cam.yaw += dy * ease(2.2);
+        const tx = pose.x - Math.cos(cam.yaw) * back;
+        const ty = pose.y - Math.sin(cam.yaw) * back;
+        // Over a drop it stays up at the decks' level and watches the item fall away.
+        const rim = hole.decks ? Math.min(...hole.decks.map((d) => d.z)) + up + 1 : gz;
+        const tz = Math.max(groundZ(hole, tx, ty) + up, gz + up, pose.z + up * 0.6, rim);
+        const k = ease(10);
+        cam.x += (tx - cam.x) * k;
+        cam.y += (ty - cam.y) * k;
+        cam.z += (tz - cam.z) * ease(8);
+        const want =
+          Math.atan2(cam.z - pose.z, Math.max(2, Math.hypot(pose.x - cam.x, pose.y - cam.y))) -
+          0.12;
+        cam.pitch += (Math.max(-0.15, Math.min(0.36, want)) - cam.pitch) * ease(8);
+      } else {
+        // Behind the spot and above it, looking down the shot.
+        const close = it === "croquet" || it === "cornhole";
+        const pinD = Math.hypot(hole.pin.x - S.spot.x, hole.pin.y - S.spot.y);
+        const near = close || pinD < 30;
+        // High enough on a long shot to see over the first rise to where it lands.
+        const back = near ? 3.4 : 12;
+        const up = near ? 1.6 : 6.5;
+        const yaw = L.yawTarget + L.yawNudge;
+        let dy = yaw - cam.yaw;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        const k = L.camPlaced ? ease(6) : 1;
+        cam.yaw += dy * (L.camPlaced ? ease(7) : 1);
+        const gz = groundZ(hole, S.spot.x, S.spot.y);
+        // Never in the ground behind the spot when it rises (a bank, a valley
+        // side): come in closer, and failing that lift clear of it.
+        const margin = near ? 1.1 : 2;
+        let cx = S.spot.x;
+        let cy = S.spot.y;
+        let clear = gz;
+        let dist = back;
+        for (const f of [1, 0.75, 0.55, 0.4]) {
+          dist = back * f;
+          cx = S.spot.x - Math.cos(cam.yaw) * dist;
+          cy = S.spot.y - Math.sin(cam.yaw) * dist;
+          clear = Math.max(
+            groundZ(hole, cx, cy),
+            groundZ(hole, (cx + S.spot.x) / 2, (cy + S.spot.y) / 2),
+          );
+          if (clear + margin <= gz + up) break;
+        }
+        const camZ = Math.max(gz + up, clear + margin);
+        cam.x += (cx - cam.x) * k;
+        cam.y += (cy - cam.y) * k;
+        cam.z += (camZ - cam.z) * k;
+        // Look at a point down the shot: the pin if it's close, else well
+        // ahead; tipped down enough to keep the spot itself in view.
+        const ahead = Math.min(pinD, near ? 14 : 120);
+        const look = ahead + dist;
+        // At the ground there, so a hole running uphill isn't lost behind its own slope.
+        const lx = S.spot.x + Math.cos(cam.yaw) * ahead;
+        const ly = S.spot.y + Math.sin(cam.yaw) * ahead;
+        const zLook = near ? gz : Math.min(camZ - 0.5, groundZ(hole, lx, ly));
+        const want = Math.max(Math.atan2(camZ - zLook, look), Math.atan2(camZ - gz, dist) - 0.38);
+        cam.pitch += (want - cam.pitch) * k;
+        L.camPlaced = true;
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const P = makeProjector(cam, { w, h, focal: h * 1.05, cx: w / 2, cy: h * 0.44 });
+      drawHole(ctx, hole, P, {
+        now: nowS,
+        obj: pose,
+        spot: S.spot,
+        aim: aimRing(),
+        guide: guide(),
+        trail: S.log.map((l) => l.from),
+        holiday,
+      });
+      drawFx(ctx, P, nowS);
+      drawControl(ctx, w, h, nowS);
+
+      if (L.confetti.length) {
+        const dt = 1 / 60;
+        for (const cf of L.confetti) {
+          cf.vy += 900 * dt;
+          cf.vx *= 0.99;
+          cf.x += cf.vx * dt;
+          cf.y += cf.vy * dt;
+          cf.a += 0.2;
+          ctx.save();
+          ctx.translate(cf.x, cf.y);
+          ctx.rotate(cf.a);
+          ctx.fillStyle = cf.c;
+          ctx.fillRect(-cf.r, -cf.r / 2, cf.r * 2, cf.r);
+          ctx.restore();
+        }
+        L.confetti = L.confetti.filter((cf) => cf.y < h + 20);
+      }
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [hole, settle]);
+
+  // The side map (always up, like a golf game's course strip) and the full
+  // map when it is open. Each is drawn again only when something on it moved.
+  const sideMap = phase !== "intro";
+  useEffect(() => {
+    if (!sideMap && !showMap) return;
+    let raf = 0;
+    const drawn = new Map<HTMLCanvasElement, string>();
+    const paint = (cv: HTMLCanvasElement | null, compact: boolean) => {
+      const ctx = cv?.getContext("2d");
+      if (!cv || !ctx) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = cv.clientWidth;
+      const h = cv.clientHeight;
+      if (!w || !h) return;
+      const S = saveRef.current;
+      const L = live.current;
+      const a = L.yawTarget + L.yawNudge;
+      const it = itemRef.current;
+      const at = L.pose ?? S.spot;
+      const key = `${w}x${h} ${a.toFixed(3)} ${it} ${at.x.toFixed(1)},${at.y.toFixed(1)} ${S.log.length}`;
+      if (drawn.get(cv) === key) return;
+      drawn.set(cv, key);
+      if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+        cv.width = Math.round(w * dpr);
+        cv.height = Math.round(h * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const lie = lieAt(hole, S.spot.x, S.spot.y);
+      const d = it ? (approachFor(hole, S.spot, it, a, lie)?.full ?? reach(it, lie, hole)) : 0;
+      drawPlan(ctx, hole, w, h, {
+        ball: L.pose ? { x: L.pose.x, y: L.pose.y } : S.spot,
+        trail: S.log.map((l) => l.from),
+        aim:
+          it && !L.shot ? { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d } : null,
+        compact,
+      });
+    };
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      paint(miniRef.current, true);
+      paint(mapRef.current, false);
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, [sideMap, showMap, hole]);
+
+  // ── input ───────────────────────────────────────────────────────────────
+
+  // A swing often ends past the canvas (a drag up through the ball lets go
+  // over the bar above it). The pointer is captured so the swing still ends
+  // here, and for a moment after it any click, wherever it lands on the page,
+  // is dropped so the release cannot press a button or follow a link.
+  const quietUntil = useRef(0);
+  const hush = () => {
+    quietUntil.current = performance.now() + QUIET_MS;
+  };
+  useEffect(() => {
+    const swallow = (e: MouseEvent) => {
+      if (performance.now() >= quietUntil.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("click", swallow, true);
+    window.addEventListener("auxclick", swallow, true);
+    return () => {
+      window.removeEventListener("click", swallow, true);
+      window.removeEventListener("auxclick", swallow, true);
+    };
+  }, []);
+
+  const local = (e: RPointerEvent<HTMLCanvasElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() };
+  };
+
+  const onDown = (e: RPointerEvent<HTMLCanvasElement>) => {
+    audio.unlock();
+    // No text selection or focus change while dragging over the page.
+    e.preventDefault();
+    const L = live.current;
+    if (phase === "intro") {
+      L.start = performance.now() / 1000 - introTime(hole) - 1;
+      return;
+    }
+    if (phase === "play") {
+      // Hurry the shot along.
+      const s = L.shot;
+      if (s) s.rate = Math.max(s.rate, 4);
+      return;
+    }
+    if (phase !== "aim") return;
+    const p = local(e);
+    const c = L.ctl;
+    // Dragging the sky (or anywhere, before an item is picked) turns the aim.
+    if (c.stage === "idle" && (!item || p.y < size.current.h * PAN_ZONE)) {
+      L.ctl = { ...idleCtl(), stage: "pan", x0: p.x, x: p.x, power: L.yawNudge };
+      e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (!item) return;
+    setEngaged(true);
+    const now = p.t / 1000;
+    const ctl = SPECS[item].control;
+    if (ctl === "toss") {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      if (c.stage === "idle") {
+        c.stage = "up";
+        c.t0 = now;
+        audio.play("whoosh", 0.2);
+        return;
+      }
+      if (c.stage === "up") {
+        const { h } = size.current;
+        const s = now - c.t0;
+        const top = h * 0.3;
+        const hand = h - 60;
+        const by = hand - (hand - top) * tossHeight(s);
+        const res = softballSwing(s - TOSS.ideal * TOSS.time, (p.y - by) / 24);
+        if (!res) {
+          L.ctl = idleCtl();
+          setEngaged(false);
+          setBanner("Swing and a miss · toss again");
+          window.setTimeout(() => setBanner(null), 1100);
+          return;
+        }
+        hush();
+        shoot(item, res);
+      }
+      return;
+    }
+    L.ctl = { ...idleCtl(), stage: "drag", t0: now, x0: p.x, y0: p.y, x: p.x, y: p.y, pts: [p] };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onMove = (e: RPointerEvent<HTMLCanvasElement>) => {
+    const L = live.current;
+    const c = L.ctl;
+    if (c.stage === "pan") {
+      const p = local(e);
+      c.x = p.x;
+      // A full screen's width turns about 50°; the view follows the finger.
+      L.yawNudge = c.power + ((p.x - c.x0) / size.current.w) * 0.9;
+      return;
+    }
+    if (c.stage !== "drag" || !item) return;
+    const p = local(e);
+    c.x = p.x;
+    c.y = p.y;
+    c.pts.push(p);
+    if (item === "bow" && !c.heldFrom) {
+      const pa = pullAim(c.x - c.x0, c.y - c.y0, size.current.h);
+      if (pa && pa.power > 0.3) c.heldFrom = p.t / 1000;
+    }
+  };
+
+  const onUp = (e: RPointerEvent<HTMLCanvasElement>) => {
+    const L = live.current;
+    const c = L.ctl;
+    if (c.stage !== "idle") hush();
+    if (c.stage === "pan") {
+      L.ctl = idleCtl();
+      return;
+    }
+    if (c.stage !== "drag" || !item || phase !== "aim") return;
+    const p = local(e);
+    c.pts.push(p);
+    const now = p.t / 1000;
+    const { w, h } = size.current;
+    const dx = p.x - c.x0;
+    const dy = p.y - c.y0;
+    let res: Played | null = null;
+    let miss = "";
+    switch (SPECS[item].control) {
+      case "golf":
+        res = golfSwing(c.pts, h);
+        miss = "Pull back, then drag up through the ball";
+        break;
+      case "disc":
+        res = discSwing(c.pts, h);
+        miss = "Swipe up to throw";
+        break;
+      case "swipe":
+        res = bagSwing(c.pts, h);
+        miss = "Swipe up to toss";
+        break;
+      case "kick":
+        res = kickSwing(c.pts, kickBall(), h);
+        miss = "Swipe up through the ball";
+        break;
+      case "throw":
+        res = throwSwing(dx, dy, spiralNeedle(now - c.t0), h);
+        miss = "Pull back, then let go";
+        break;
+      case "bow":
+        res = bowSwing(dx, dy, c.heldFrom ? bowSway(now - c.heldFrom, now) : 0, h);
+        miss = "Pull back to draw";
+        break;
+      case "pendulum":
+        res = croquetSwing(malletBack(now - c.t0), dx, w);
+        miss = "Hold longer to swing back";
+        break;
+      case "run": {
+        const u = runUp(now - c.t0);
+        res = javelinSwing(u, dx, w);
+        miss = "Hold to run up, then let go";
+        if (res && u > 1) foul();
+        break;
+      }
+      default:
+        break;
+    }
+    L.ctl = idleCtl();
+    setEngaged(false);
+    if (!res) {
+      setBanner(miss);
+      window.setTimeout(() => setBanner((b) => (b === miss ? null : b)), 1200);
+      return;
+    }
+    shoot(item, res);
+  };
+
+  const foul = () => {
+    setBanner("Foul! Over the line");
+    buzz(40);
+    window.setTimeout(() => setBanner((b) => (b === "Foul! Over the line" ? null : b)), 1400);
+  };
+
+  const cancel = () => {
+    if (live.current.ctl.stage !== "idle") hush();
+    live.current.ctl = idleCtl();
+    setEngaged(false);
+  };
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") live.current.yawNudge += 0.03;
+      else if (e.key === "ArrowRight") live.current.yawNudge -= 0.03;
+      else if (e.key === "m" || e.key === "M") setShowMap((v) => !v);
+      else return;
+      e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const [ambient, setAmbient] = useState(false);
+  useEffect(() => {
+    if (!ambient) return;
+    audio.startAmbient(hole.weather === "rain");
+    return () => audio.stopAmbient();
+  }, [ambient, audio, hole.weather]);
+
+  // Holding a turn button keeps turning.
+  const turning = useRef(0);
+  const turn = (dir: number) => {
+    window.clearInterval(turning.current);
+    if (!dir) return;
+    live.current.yawNudge += dir * 0.02;
+    turning.current = window.setInterval(() => {
+      live.current.yawNudge += dir * 0.012;
+    }, 40);
+  };
+  useEffect(() => () => window.clearInterval(turning.current), []);
+
+  const lie = lieAt(hole, save.spot.x, save.spot.y);
+  // Whether the item picked plays an approach from here (aimed at the pin).
+  const approach =
+    item && phase === "aim"
+      ? approachFor(
+          hole,
+          save.spot,
+          item,
+          Math.atan2(hole.pin.y - save.spot.y, hole.pin.x - save.spot.x),
+          lie,
+        )
+      : null;
+  const aiming = phase === "aim" && !save.done;
+  const pick = (id: ItemId) => {
+    if (!aiming || live.current.ctl.stage !== "idle") return;
+    audio.unlock();
+    setToast(null);
+    setItem((cur) => (cur === id ? null : id));
+  };
+  const yawShown = live.current.cam.yaw;
+
+  return (
+    <div className="pt-play">
+      <div className="pt-stage" ref={wrapRef}>
+        <canvas
+          ref={canvasRef}
+          className="pt-canvas"
+          onPointerDown={(e) => {
+            if (!ambient) setAmbient(true);
+            onDown(e);
+          }}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={cancel}
+          aria-label="Putty hole. Pick an item from the bag, then play it."
+        />
+        {phase !== "intro" && (
+          <div className="pt-info">
+            {save.done ? (
+              <b>{save.holed ? "In the hole" : "Picked up"}</b>
+            ) : (
+              <>
+                {/* Written by the draw loop, so it counts down while the item flies. */}
+                <b ref={distRef} /> to the pin · <span ref={lieRef} />
+                {approach ? " · approach" : ""}
+              </>
+            )}
+          </div>
+        )}
+        <div className="pt-tools">
+          <button
+            type="button"
+            className="pt-tool"
+            onClick={() => {
+              audio.unlock();
+              setMuted((m) => !m);
+            }}
+            aria-label={muted ? "Sound on" : "Sound off"}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 9v6h4l5 4V5L8 9H4Z" fill="currentColor" />
+              {muted ? (
+                <path
+                  d="m16 9 5 6M21 9l-5 6"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              ) : (
+                <path
+                  d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              )}
+            </svg>
+          </button>
+        </div>
+        {aiming && (
+          <div className="pt-turn">
+            {[1, -1].map((dir) => (
+              <button
+                key={dir}
+                type="button"
+                className="pt-tool"
+                onPointerDown={() => turn(dir)}
+                onPointerUp={() => turn(0)}
+                onPointerLeave={() => turn(0)}
+                onPointerCancel={() => turn(0)}
+                aria-label={dir > 0 ? "Aim left" : "Aim right"}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d={dir > 0 ? "M15 5 8 12l7 7" : "m9 5 7 7-7 7"}
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            ))}
+          </div>
+        )}
+        {hole.wind.speed > 0 && phase !== "intro" && (
+          <div className="pt-wind" aria-label={`Wind ${mph(hole.wind.speed)} miles per hour`}>
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              style={{
+                transform: `rotate(${180 - ((hole.wind.angle - yawShown) * 180) / Math.PI}deg)`,
+              }}
+            >
+              <path
+                d="M12 3v15M6 12l6 7 6-7"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span>{mph(hole.wind.speed)} mph</span>
+          </div>
+        )}
+        {phase === "intro" && (
+          <>
+            <div className="pt-title-card">
+              {(title || holiday) && (
+                <span className="pt-title-kicker">
+                  {[title, holiday?.greeting].filter(Boolean).join(" · ")}
+                </span>
+              )}
+              <b>{featureName(hole)}</b>
+              <span className="pt-title-par">
+                Par {hole.par} · {Math.round(hole.length)} m
+              </span>
+              <span className="pt-title-look">
+                {THEMES[hole.theme].name} · {WEATHER[hole.weather].name}
+                {hole.wind.speed > 0 ? ` · wind ${mph(hole.wind.speed)} mph` : ""}
+              </span>
+              {holeRule(hole) && <span className="pt-title-rule">{holeRule(hole)}</span>}
+              {FEATURES[hole.feature].inspiredBy && (
+                <span className="pt-title-rule">
+                  Signature hole · inspired by {FEATURES[hole.feature].inspiredBy}
+                </span>
+              )}
+            </div>
+            <div className="pt-hint pt-hint-skip">Tap to skip the flyover</div>
+          </>
+        )}
+        {aiming && !item && (
+          <div className="pt-hint">
+            {save.log.length
+              ? "Pick your next item · drag the view to aim"
+              : "Nine items, one shot each · pick one from the bag"}
+          </div>
+        )}
+        {aiming && item && !engaged && (
+          <div
+            className="pt-hint pt-hint-low"
+            key={item}
+            // Beside the side map, not under it.
+            style={
+              sideMap && !showMap && miniRef.current?.parentElement
+                ? { left: 18 + miniRef.current.parentElement.offsetWidth }
+                : undefined
+            }
+          >
+            {HINTS[item]}
+            {approach && (
+              <span className="pt-hint-note">Near the pin: a full swing finishes at the hole</span>
+            )}
+          </div>
+        )}
+        {banner && <div className="pt-banner">{banner}</div>}
+        {toast && (
+          <div className="pt-toast" key={toast.id}>
+            <ItemIcon item={toast.item} size={30} />
+            <div>
+              <b>{toast.title}</b>
+              <span>{toast.line}</span>
+            </div>
+            {toast.cheer && <em>{toast.cheer}</em>}
+          </div>
+        )}
+        {sideMap && !showMap && (
+          <button
+            type="button"
+            className="pt-minimap"
+            onClick={() => setShowMap(true)}
+            aria-label="Open the hole map"
+          >
+            <canvas ref={miniRef} />
+          </button>
+        )}
+        {showMap && (
+          <button
+            type="button"
+            className="pt-map"
+            onClick={() => setShowMap(false)}
+            aria-label="Close the map"
+          >
+            <canvas ref={mapRef} className="pt-map-canvas" />
+            <span className="pt-map-close">Tap to close</span>
+          </button>
+        )}
+      </div>
+      <div className="pt-bag" aria-label="Bag">
+        {ITEMS.map((id) => {
+          const left = save.bag.includes(id);
+          const spec = SPECS[id];
+          const order = save.log.findIndex((l) => l.item === id);
+          const lost =
+            order >= 0 &&
+            (save.log[order].outcome === "water" || save.log[order].outcome === "oob");
+          return (
+            <button
+              key={id}
+              type="button"
+              className={`pt-item${item === id ? " on" : ""}${left ? "" : " used"}`}
+              disabled={!left || !aiming || busy}
+              onClick={() => pick(id)}
+              aria-pressed={item === id}
+              aria-label={`${spec.name}${left ? "" : `, used for shot ${order + 1}`}`}
+              title={`${spec.name}: ${spec.blurb}`}
+            >
+              <span className="pt-item-emoji">
+                <ItemIcon item={id} size={30} />
+              </span>
+              <span className="pt-item-name">{SHORT[id]}</span>
+              {order >= 0 && (
+                <span className={`pt-item-order${lost ? " lost" : ""}`} aria-hidden="true">
+                  {order + 1}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,77 @@
+// Re-checks a finished Putty round on a server. Shots are played by hand with
+// real physics, so the server can't replay the gestures; instead it checks the
+// shot log is a round that could have happened on this hole: each item used
+// once, each shot starting where the last one left the ball (or from the same
+// spot after water or out of bounds), no shot further than its item can go,
+// the strokes adding up, and a holed round ending in the cup.
+
+import { maxStrokes } from "./bot.js";
+import { type GolfHole, HOLE_RADIUS, type Vec2 } from "./hole.js";
+import { ITEMS, type ItemId, type Outcome, reach } from "./items.js";
+
+export interface PuttyProof {
+  /** Which of the date's holes was played. */
+  variant: number;
+  log: { item: ItemId; from: Vec2; to: Vec2; outcome: Outcome }[];
+  strokes: number;
+  holed: boolean;
+}
+
+export interface PuttyVerified {
+  holed: boolean;
+  /** Strokes, or the cap (par + 4) when not holed. */
+  strokes: number;
+  shots: number;
+  par: number;
+}
+
+const OUTCOMES: readonly string[] = ["rest", "holed", "water", "oob"];
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object";
+const isVec = (v: unknown): v is Vec2 => isObj(v) && Number.isFinite(v.x) && Number.isFinite(v.y);
+const near = (a: Vec2, b: Vec2, d: number) => Math.hypot(a.x - b.x, a.y - b.y) <= d;
+
+/**
+ * The furthest a shot with `item` could go: well past its reach, since wind,
+ * slopes and a curve add distance (full-power shots from tees measure up to
+ * about 1.65 × reach).
+ */
+const furthest = (item: ItemId, h: GolfHole) => reach(item, "fairway", h) * 1.8 + 20;
+
+/** Checks a round's log against the hole. Null if it couldn't have happened. */
+export function verifyPuttyRound(hole: GolfHole, proof: unknown): PuttyVerified | null {
+  if (!isObj(proof) || !Array.isArray(proof.log)) return null;
+  const log = proof.log as unknown[];
+  if (log.length === 0 || log.length > ITEMS.length) return null;
+  const most = maxStrokes(hole.par);
+  const used = new Set<string>();
+  let spot: Vec2 = hole.tee;
+  let strokes = 0;
+  for (let i = 0; i < log.length; i++) {
+    const shot = log[i];
+    if (!isObj(shot) || !isVec(shot.from) || !isVec(shot.to)) return null;
+    const { item, outcome } = shot;
+    if (typeof item !== "string" || !(ITEMS as readonly string[]).includes(item)) return null;
+    if (used.has(item)) return null;
+    used.add(item);
+    if (typeof outcome !== "string" || !OUTCOMES.includes(outcome)) return null;
+    if (!near(shot.from, spot, 0.05)) return null;
+    if (!near(shot.from, shot.to, furthest(item as ItemId, hole))) return null;
+    // Only the last shot can go in, and the round stops at the cap.
+    if (outcome === "holed" && i !== log.length - 1) return null;
+    if (strokes >= most) return null;
+    if (outcome === "holed") {
+      if (!near(shot.to, hole.pin, HOLE_RADIUS + 0.05)) return null;
+      strokes += 1;
+    } else {
+      const penalty = outcome === "water" || outcome === "oob";
+      strokes = Math.min(most, strokes + (penalty ? 2 : 1));
+      if (!penalty) spot = shot.to;
+    }
+  }
+  const holed = (log[log.length - 1] as { outcome: string }).outcome === "holed";
+  // A round that isn't holed ends only at the cap or with the bag empty.
+  if (!holed && strokes < most && log.length < ITEMS.length) return null;
+  const final = holed ? strokes : most;
+  if (proof.holed !== holed || proof.strokes !== final) return null;
+  return { holed, strokes: final, shots: log.length, par: hole.par };
+}

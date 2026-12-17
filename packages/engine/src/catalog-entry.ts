@@ -62,3 +62,11 @@ export type {
 // Seafarer pack metadata (titles, sizes, badge tiers) for game lists and profiles.
 export { SEAFARER_PACKS, seafarerPack } from "./games/seafarer/packs/index.js";
 export type { BadgeTierKey, SeafarerPack } from "./games/seafarer/types.js";
+
+// Putty: hole ids and the planning window, for game lists and admin pages.
+export {
+  PUTTY_SCHEDULE_DAYS,
+  PUTTY_VARIANTS,
+  parsePuttyHoleId,
+  puttyHoleId,
+} from "./games/putty/schedule.js";

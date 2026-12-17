@@ -31,6 +31,8 @@ const helpSeenKey = (game: GameId) => `atlas-games:v2:${game}:help-seen`;
 interface GameShellProps {
   game: GameId;
   date: string;
+  /** The puzzle number, for a game that counts its own days (Putty); else the shared count. */
+  number?: number;
   /** Live numbers shown in the top bar (time, moves…). */
   chips?: GameStat[];
   /** Extra buttons, e.g. Undo / Reset. */
@@ -40,7 +42,15 @@ interface GameShellProps {
   children: ReactNode;
 }
 
-export function GameShell({ game, date, chips = [], actions, banner, children }: GameShellProps) {
+export function GameShell({
+  game,
+  date,
+  number,
+  chips = [],
+  actions,
+  banner,
+  children,
+}: GameShellProps) {
   const info = getGameInfo(game);
   const [helpOpen, setHelpOpen] = useState(false);
 
@@ -60,7 +70,7 @@ export function GameShell({ game, date, chips = [], actions, banner, children }:
     <div className="ag-root" data-accent={info.accent} data-game={game}>
       <div className="ag-bar">
         <div className="ag-bar__id">
-          <span className="ag-tag">#{puzzleNumber(date)}</span>
+          <span className="ag-tag">#{number ?? puzzleNumber(date)}</span>
           <span className="ag-bar__date">{formatDateLabel(date)}</span>
         </div>
         {chips.length > 0 && (
@@ -150,6 +160,10 @@ interface ResultPanelProps {
   stats: GameStat[];
   shareText: string;
   history: GameStats;
+  /** In place of the usual Played / Solve % / Streak / Best row (Putty: best and average to par). */
+  historyCells?: { label: string; value: string | number }[];
+  /** Buttons beside Share, e.g. Putty's "Practice this hole". */
+  actions?: ReactNode;
   children?: ReactNode;
 }
 
@@ -160,6 +174,8 @@ export function ResultPanel({
   stats,
   shareText,
   history,
+  historyCells,
+  actions,
   children,
 }: ResultPanelProps) {
   const [copied, setCopied] = useState(false);
@@ -183,9 +199,12 @@ export function ResultPanel({
           <div className="ag-result__headline">{headline}</div>
           {detail && <div className="ag-result__detail">{detail}</div>}
         </div>
-        <Button variant="primary" onClick={share}>
-          {copied ? "Copied ✓" : "Share result"}
-        </Button>
+        <div className="ag-result__actions">
+          {actions}
+          <Button variant="primary" onClick={share}>
+            {copied ? "Copied ✓" : "Share result"}
+          </Button>
+        </div>
       </div>
 
       {tags.length > 0 && (
@@ -219,10 +238,16 @@ export function ResultPanel({
 
       <div className="ag-result__foot">
         <div className="ag-streaks">
-          <Streak label="Played" value={history.played} />
-          <Streak label="Solve %" value={history.solveRate} />
-          <Streak label="Streak" value={history.currentStreak} />
-          <Streak label="Best" value={history.maxStreak} />
+          {(
+            historyCells ?? [
+              { label: "Played", value: history.played },
+              { label: "Solve %", value: history.solveRate },
+              { label: "Streak", value: history.currentStreak },
+              { label: "Best", value: history.maxStreak },
+            ]
+          ).map((c) => (
+            <Streak key={c.label} label={c.label} value={c.value} />
+          ))}
         </div>
         <div className="ag-next">
           <span className="ag-next__label">Next puzzle in</span>
@@ -233,7 +258,7 @@ export function ResultPanel({
   );
 }
 
-function Streak({ label, value }: { label: string; value: number }) {
+function Streak({ label, value }: { label: string; value: string | number }) {
   return (
     <div className="ag-streak">
       <div className="ag-streak__value">{value}</div>

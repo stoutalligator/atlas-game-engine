@@ -1,5 +1,6 @@
 import {
   AtlasGame,
+  BOX_PLOT_SHAPED_SAMPLES,
   GAME_CATALOG,
   GameIcon,
   type GameId,
@@ -41,6 +42,10 @@ export function App() {
   // date, or a sandbox file of host puzzles (public/wordweb-sandbox.json).
   const [wwSource, setWwSource] = useState(params.get("ww") ?? "canonical");
   const [wwPuzzles, setWwPuzzles] = useState<unknown[] | null>([]);
+  // Box Plot: the built-in library's picture for the date, or a shaped
+  // sample standing in for a host-scheduled picture.
+  const [bpSample, setBpSample] = useState(params.get("bp") ?? "");
+  const bpPicture = BOX_PLOT_SHAPED_SAMPLES.find((p) => p.name === bpSample);
   useEffect(() => {
     if (game !== "wordweb" || wwSource === "canonical") {
       setWwPuzzles([]);
@@ -88,6 +93,19 @@ export function App() {
           <button type="button" className="pg-btn" onClick={() => setDate((d) => shiftDate(d, 1))}>
             Day ▶
           </button>
+          {game === "box-plot" && (
+            <label>
+              Board{" "}
+              <select value={bpSample} onChange={(e) => setBpSample(e.target.value)}>
+                <option value="">Library square for the date</option>
+                {BOX_PLOT_SHAPED_SAMPLES.map((p) => (
+                  <option key={p.name} value={p.name}>
+                    Shaped sample: {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {game === "wordweb" && (
             <label>
               Puzzle{" "}
@@ -133,7 +151,7 @@ export function App() {
         ) : (
           <AtlasGame
             // Word Web fixes its puzzle when it mounts, so a new puzzle needs a new mount.
-            key={`${game}-${date}-${nonce}-${wwSource}-${(wwPuzzles ?? []).map((p) => (p as { id: string }).id).join()}`}
+            key={`${game}-${date}-${nonce}-${wwSource}-${bpSample}-${(wwPuzzles ?? []).map((p) => (p as { id: string }).id).join()}`}
             game={game}
             date={date}
             // Sample host tags, so the result panel shows how ATLAS's look.
@@ -141,6 +159,7 @@ export function App() {
             packs={game === "wordweb" ? (wwPuzzles ?? []) : PACKS}
             blackSwanApi={blackSwanMock}
             doodleApi={doodleMock}
+            boxPlotPicture={bpPicture}
             onComplete={setLast}
           />
         )}

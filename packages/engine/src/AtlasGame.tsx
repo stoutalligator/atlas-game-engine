@@ -2,8 +2,10 @@ import type { DailyGameProps, GameId } from "./core/types.js";
 import { AssumptionDrift } from "./games/assumption-drift/AssumptionDrift.js";
 import { BlackSwan, type BlackSwanApi } from "./games/black-swan/BlackSwan.js";
 import { BoxPlot } from "./games/box-plot/BoxPlot.js";
+import type { ColorPicture } from "./games/box-plot/library.js";
 import { CubeRush } from "./games/cube-rush/CubeRush.js";
 import { Doodle, type DoodleApi } from "./games/doodle/Doodle.js";
+import { Putty } from "./games/putty/Putty.js";
 import { RiskPool } from "./games/risk-pool/RiskPool.js";
 import { Seafarer, type SeafarerProps } from "./games/seafarer/Seafarer.js";
 import { WordWeb } from "./games/wordweb/WordWeb.js";
@@ -12,12 +14,23 @@ import { ResultTagsContext } from "./ui/Shell.js";
 export interface AtlasGameProps extends DailyGameProps {
   game: GameId;
   /**
-   * Host content (raw JSON): Assumption Drift packs in rotation order, or
-   * Word Web puzzles for today and nearby days. Ignored by other games.
+   * Host content (raw JSON): Assumption Drift packs in rotation order,
+   * Word Web puzzles for today and nearby days, Box Plot's scheduled
+   * days (`{ date, picture }`) or Putty's (`{ date, variant }`). Ignored by
+   * other games.
    */
   packs?: readonly unknown[];
   /** Black Swan only: the host's server calls (answers and rarity stay server-side). */
   blackSwanApi?: BlackSwanApi;
+  /**
+   * Box Plot only: the day's picture from the host's schedule (square or
+   * shaped). Without it, the built-in library's picture for the date plays.
+   */
+  boxPlotPicture?: ColorPicture;
+  /** Putty only: play this variant of the date's hole, whatever `packs` say (an admin preview). */
+  puttyVariant?: number;
+  /** Putty only: a line over the hole, e.g. "Admin preview". */
+  puttyNote?: string;
   /** Doodle only: the host's server calls (the answer stays server-side until submitting). */
   doodleApi?: DoodleApi;
   /**
@@ -48,15 +61,20 @@ function Game({
   blackSwanApi,
   doodleApi,
   seafarer,
+  boxPlotPicture,
+  puttyVariant,
+  puttyNote,
   ...props
 }: Omit<AtlasGameProps, "resultTags">) {
   switch (game) {
     case "assumption-drift":
       return <AssumptionDrift packs={packs} {...props} />;
     case "box-plot":
-      return <BoxPlot {...props} />;
+      return <BoxPlot picture={boxPlotPicture} scheduled={packs} {...props} />;
     case "cube-rush":
       return <CubeRush {...props} />;
+    case "putty":
+      return <Putty scheduled={packs} variant={puttyVariant} note={puttyNote} {...props} />;
     case "risk-pool":
       return <RiskPool {...props} />;
     case "wordweb":

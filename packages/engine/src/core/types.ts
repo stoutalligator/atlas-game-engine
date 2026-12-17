@@ -6,7 +6,8 @@ export type GameId =
   | "black-swan"
   | "wordweb"
   | "doodle"
-  | "seafarer";
+  | "seafarer"
+  | "putty";
 
 export interface GameStat {
   label: string;
@@ -49,6 +50,8 @@ export interface GameScore {
   stars?: number;
   days?: number;
   cargo?: number;
+  /** Putty: the hole's par (strokes are `moves`). */
+  par?: number;
 }
 
 /**
@@ -72,6 +75,9 @@ export interface DailyGameProps {
 export interface HistoryEntry {
   solved: boolean;
   durationSec: number;
+  /** Putty: strokes (the cap if not holed) and the hole's par, for its averages. */
+  strokes?: number;
+  par?: number;
 }
 
 export type GameHistory = Record<string, HistoryEntry>;
