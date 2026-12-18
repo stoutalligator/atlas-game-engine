@@ -105,6 +105,7 @@ develop database URL.
 
 | I want to… | Read |
 |---|---|
+| See where the games are headed (build → release → next pack → revisit) | [docs/roadmap.md](docs/roadmap.md) |
 | Understand or change the games site | [docs/games-site.md](docs/games-site.md) |
 | Add a new game | [docs/adding-a-game.md](docs/adding-a-game.md) |
 | Put together and release a new pack | [docs/packs.md](docs/packs.md) |
