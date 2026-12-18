@@ -14,6 +14,7 @@ import {
   lockOutlierGuess,
   openOutlierSlot,
   outlierDistribution,
+  playMarks,
   puttyLeaderboard,
   recordGameFinish,
   recordGameStart,
@@ -50,6 +51,12 @@ export async function submitDailyGame(input: {
   if (!userId) return { ok: false, tags: [] };
   const res = await recordGameFinish(gamesDb, userId, input, { content: engineContent });
   return { ok: res.ok, tags: res.tags };
+}
+
+/** The player's saved plays (game -> day -> mark) for the status chips and progress strip; null for a guest. */
+export async function getDailyGameMarks(): Promise<Record<string, Record<string, string>> | null> {
+  const userId = await signedInUserId();
+  return userId ? playMarks(gamesDb, userId) : null;
 }
 
 export async function loadDailyGameSave(key: string): Promise<{ value: unknown | null } | null> {
