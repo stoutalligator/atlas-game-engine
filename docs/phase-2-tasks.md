@@ -72,11 +72,11 @@ Assumption Drift's packs are static content and stay in the package.
 - [x] **D.2 (E)** Pack switcher: `listPacks` for premium users, free users see the latest only. Server-enforced.
 - [x] **D.3 (E)** Past days and several days in a row for premium (a play row per game and day, as today).
   **Replays never count on leaderboards, streaks or the daily status** (decided 2026-12-18).
-- [ ] **D.4 (E)** Premium prompt on the site for free users: what it unlocks (done, `/premium`) and the buy button (waits for Stage E).
+- [x] **D.4 (E)** Premium prompt on the site for free users: what it unlocks and the buy button (done, `/premium`).
 
 ## Stage E: selling the Games Pass on the site
 
-- [ ] **E.1 (E)** Stripe Checkout and a webhook endpoint in the games site (the engine repo has no Stripe
+- [x] **E.1 (E)** Stripe Checkout and a webhook endpoint in the games site (the engine repo has no Stripe
   code today). `GamesPassPurchase` already lives in `games`; the pass extends from its current end.
 - [x] **E.2** Decided: same account, a separate webhook endpoint for the games site, and
   `metadata.kind = "games-pass"` handled by exactly one endpoint, so Atlas's webhook stops fulfilling it

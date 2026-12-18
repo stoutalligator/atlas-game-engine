@@ -190,3 +190,14 @@ form.auth button:disabled {
   color: var(--muted);
   background: #f1f5f9;
 }
+button.buy {
+  background: var(--ink);
+  color: #fff;
+  border: 0;
+  padding: .7rem 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+button.buy:disabled {
+  opacity: 0.6;
+}
