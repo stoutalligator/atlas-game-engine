@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
-import { CloseIcon, MenuIcon } from "./Icons";
+import { CloseIcon, MenuIcon, UserIcon } from "./Icons";
 
 const SECTIONS = [
   { href: "/", label: "Daily Games" },
@@ -57,7 +57,7 @@ function AccountLinks({ signedIn, admin }: { signedIn: boolean; admin: boolean }
         </Link>
       )}
       <Link href="/account" className="g-btn g-btn-ghost">
-        Account
+        <UserIcon /> Profile
       </Link>
       <button
         type="button"
