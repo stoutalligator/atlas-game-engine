@@ -123,19 +123,19 @@ Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle
 
 Do on a feature branch off develop, then promote through the usual PRs.
 
-- [ ] **4.1 (A, S)** Upgrade to engine v4.
-- [ ] **4.2 (A, M)** `/games` and `/games/[game]` list and render only the latest live pack.
+- [x] **4.1 (A, S)** Upgrade to engine v4. Done on Atlas `feature/engine-4-cutover`: engine ^4.0.1 (4.0.0 did not publish the file content; fixed in 4.0.1), save keys read `atlas-games:v3`.
+- [x] **4.2 (A, M)** `/games` and `/games/[game]` list and render only the latest live pack. `getPlayableGames` follows `getLatestPack()`; a game outside the latest live pack is a 404.
   An unknown or unpackaged game id gives the 404 page. Keep `/games/premium` at its URL.
-- [ ] **4.3 (A, M)** Swap the Atlas `src/lib` game code for engine calls, then delete it:
+- [x] **4.3 (A, M)** Swap the Atlas `src/lib` game code for engine calls, then delete it: Plays, boards, saves, Games Pass, Doodle submissions and Outlier guesses go through the engine's games-schema client (`src/lib/gamesDb.ts`). Content libraries, pipelines, scripts, workflows and the Drift packs are deleted from Atlas. Seafarer is removed. Left for Stage 5: the iOS game bundle and `/api/mobile/games` routes.
   `blackSwan*`, `boxPlot*`, `doodle*`, `putty*`, `wordweb`, `seafarer*`, `outlier/`,
   `dailyGames` and the pipelines. Atlas keeps recording plays for its own leaderboard
   through the engine's play functions.
-- [ ] **4.4 (A, M)** Remove unlimited and replay modes: `unlimitedActions`,
+- [x] **4.4 (A, M)** Remove unlimited and replay modes: `unlimitedActions`, Replays, unlimited play, the hub date switcher and the mobile replay route are gone; guest practice rounds stay.
   `lib/unlimitedPlay`, replay passes and their UI. They return per game later.
-- [ ] **4.5 (A, M)** Remove `/admin/games` and its subpages, and `DailyGameSetting` admin.
-- [ ] **4.6 (A, M)** Remove game badges: definitions, awarding in `lib/badges*`, mobile
+- [x] **4.5 (A, M)** Remove `/admin/games` and its subpages, and `DailyGameSetting` admin. `/admin/games`, its warnings and the admin previews are gone. Nothing reviews Doodle, Box Plot or Putty drafts until the games site has an admin.
+- [x] **4.6 (A, M)** Remove game badges: definitions, awarding in `lib/badges*`, mobile The 19 game badge definitions and their awarding are gone; existing rows are cleared in Stage 6.
   badges, and the game entries in `/admin/badges`. The badge tables stay for non-game badges.
-- [ ] **4.7 (A, S)** Remove the `User` relations to the moved tables from Atlas's schema, and
+- [x] **4.7 (A, S)** Remove the `User` relations to the moved tables from Atlas's schema, and Models and `User` relations removed; Atlas migration `20261218150000_games_tables_to_games_schema` moves any remaining public game tables (tested on PGlite). `next build` passes.
   drop `prisma.dailyGame*` usage. Re-run `prisma generate`.
 - [ ] **4.8 (A, S)** Note the shared auth requirements in the Atlas repo (see decoupling.md
   section 7).
