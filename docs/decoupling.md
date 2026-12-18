@@ -204,6 +204,8 @@ Atlas repo. Starting with a copy in the engine repo and revisiting is acceptable
 
 ### Phase 2: deploy the engine site
 
+> Decided and broken into tasks on 2026-12-18: see `phase-2-tasks.md` (regular users get the latest pack each day; premium users switch packs and play past days; the site sells the Games Pass; admins approve games in the site; Word Web's queue moves to the database). The list below is the original sketch.
+
 1. `apps/site` in the engine repo: a Next.js app with minimal styling.
 2. Shared login, and the games DB wired per environment.
 3. Pages: a list of games per pack, each game's play page, and a leaderboard.
