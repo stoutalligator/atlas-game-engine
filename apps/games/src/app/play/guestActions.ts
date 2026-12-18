@@ -2,9 +2,6 @@
 
 import type { BlackSwanDay, DoodleDay, DoodleResult } from "@stoutalligator/engine";
 import {
-  type GuestStart,
-  guestRoundKey,
-  guestServerRound,
   isGuestPass,
   practiceDoodleDay,
   practiceDoodleScore,
@@ -28,14 +25,6 @@ const secret = () => {
 const mayPlay = (round: string, pass?: string) => isGuestPass(secret(), pass, round);
 const doodleRound = (date: string) => `doodle:${date}`;
 const outlierRound = (ids: string[]) => `black-swan:${Array.isArray(ids) ? ids.join(",") : ""}`;
-
-/** The round and pass for a guest, or null when the game has no content. */
-export async function guestRound(
-  game: string,
-): Promise<{ start: GuestStart; pass: string } | null> {
-  return guestServerRound(gamesDb, secret(), game);
-}
-export { guestRoundKey };
 
 export async function guestLoadDoodle(date: string, pass?: string): Promise<DoodleDay | null> {
   return mayPlay(doodleRound(date), pass) ? practiceDoodleDay(gamesDb, date) : null;

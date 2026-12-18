@@ -17,6 +17,7 @@ import {
   startDailyGame,
   submitDailyGame,
 } from "@/app/play/actions";
+import { memoryGameStorage } from "@/lib/memoryGameStorage";
 import { syncedGameStorage } from "@/lib/syncedGameStorage";
 
 /** Fired after a finish is saved, so the leaderboard can refresh. */
@@ -39,17 +40,27 @@ export function GamePlayer({
   game,
   packs,
   signedIn,
-}: { game: GameId; packs: unknown[]; signedIn: boolean }) {
+  replayDate,
+}: {
+  game: GameId;
+  packs: unknown[];
+  signedIn: boolean;
+  /** Games Premium: play that earlier day for fun. Throwaway storage; nothing is sent, so it never counts. */
+  replayDate?: string;
+}) {
   const [resultTags, setResultTags] = useState<string[]>([]);
-  const storage = useMemo(() => (signedIn ? accountStorage() : undefined), [signedIn]);
+  const storage = useMemo(
+    () => (replayDate ? memoryGameStorage() : signedIn ? accountStorage() : undefined),
+    [signedIn, replayDate],
+  );
 
   useEffect(() => {
-    if (signedIn) startDailyGame(game, localDateKey()).catch(() => {});
-  }, [game, signedIn]);
+    if (signedIn && !replayDate) startDailyGame(game, localDateKey()).catch(() => {});
+  }, [game, signedIn, replayDate]);
 
   const onComplete = useCallback(
     (result: GameResult) => {
-      if (!signedIn) return;
+      if (!signedIn || replayDate) return;
       submitDailyGame({
         game,
         date: result.date,
@@ -62,13 +73,14 @@ export function GamePlayer({
         })
         .catch(() => {});
     },
-    [game, signedIn],
+    [game, signedIn, replayDate],
   );
 
   return (
     <AtlasGame
       game={game}
       packs={packs}
+      date={replayDate}
       storage={storage}
       onComplete={onComplete}
       resultTags={resultTags}

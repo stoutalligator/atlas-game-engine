@@ -208,3 +208,10 @@ export {
   practiceOutlierOpen,
   practiceOutlierRound,
 } from "./db/guestPlay.js";
+
+// Games Premium: who may switch packs and play earlier days.
+export {
+  type GamesPremiumSource,
+  type GamesPremiumStatus,
+  gamesEntitlement,
+} from "./db/entitlement.js";

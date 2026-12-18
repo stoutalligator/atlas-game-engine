@@ -67,12 +67,12 @@ Assumption Drift's packs are static content and stay in the package.
 
 ## Stage D: premium play
 
-- [ ] **D.1 (E)** `gamesEntitlement(userId)` in the engine's `/db`: Games Pass, exam or course pass, or staff.
+- [x] **D.1 (E)** `gamesEntitlement(userId)` in the engine's `/db`: Games Pass, exam or course pass, or staff.
   Atlas's `hasGamesPremium` becomes a wrapper so there is one rule.
-- [ ] **D.2 (E)** Pack switcher: `listPacks` for premium users, free users see the latest only. Server-enforced.
-- [ ] **D.3 (E)** Past days and several days in a row for premium (a play row per game and day, as today).
+- [x] **D.2 (E)** Pack switcher: `listPacks` for premium users, free users see the latest only. Server-enforced.
+- [x] **D.3 (E)** Past days and several days in a row for premium (a play row per game and day, as today).
   **Replays never count on leaderboards, streaks or the daily status** (decided 2026-12-18).
-- [ ] **D.4 (E)** Premium prompt on the site for free users: what it unlocks and the buy button.
+- [ ] **D.4 (E)** Premium prompt on the site for free users: what it unlocks (done, `/premium`) and the buy button (waits for Stage E).
 
 ## Stage E: selling the Games Pass on the site
 
