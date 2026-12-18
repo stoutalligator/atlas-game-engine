@@ -168,3 +168,27 @@ export {
   playerStats,
   playTags,
 } from "./db/stats.js";
+
+// Playing the games that need the server: saved state, Doodle's one scored drawing, Outlier's timed answers.
+export {
+  CURRENT_DAY_ONLY_GAMES,
+  DAY_SAVE_KEEP_DAYS,
+  type PlayMark,
+  daySaveCutoff,
+  daySaveCutoffFor,
+  earliestCurrentDate,
+  loadGameSave,
+  parseGameSaveKey,
+  playMarks,
+  pruneOldGameSaves,
+  removeGameSave,
+  saveGameSave,
+} from "./db/saves.js";
+export { loadDoodleDay, submitDoodleDay } from "./db/doodlePlay.js";
+export {
+  checkOutlierGuess,
+  loadOutlierDay,
+  lockOutlierGuess,
+  openOutlierSlot,
+  outlierDistribution,
+} from "./db/outlierPlay.js";
