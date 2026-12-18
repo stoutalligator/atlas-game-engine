@@ -9,7 +9,7 @@ on the games site (`/packs`). The newest live pack is what everyone plays for fr
 | Pack 1 | `pack-1` | 1 | Putty, Doodle, Outlier, Risk Pool, Word Web |
 | *(none yet)* | | | Seafarer, built and waiting for Pack 2 |
 
-The cycle packs follow (build, release, build the next in parallel, revisit) is in
+The pack cycle (build, release, build the next in parallel, revisit), and the alternative of a permanent library, are in
 [roadmap.md](roadmap.md).
 
 ## How packs work
