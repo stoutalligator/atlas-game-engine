@@ -68,15 +68,15 @@ Assumption Drift's packs are static content and stay in the package.
 - [ ] **D.1 (E)** `gamesEntitlement(userId)` in the engine's `/db`: Games Pass, exam or course pass, or staff.
   Atlas's `hasGamesPremium` becomes a wrapper so there is one rule.
 - [ ] **D.2 (E)** Pack switcher: `listPacks` for premium users, free users see the latest only. Server-enforced.
-- [ ] **D.3 (E)** Past days and several days in a row for premium (a play row per game and day, as today;
-  replays count on the leaderboard only if decided; **open**).
+- [ ] **D.3 (E)** Past days and several days in a row for premium (a play row per game and day, as today).
+  **Replays never count on leaderboards, streaks or the daily status** (decided 2026-12-18).
 - [ ] **D.4 (E)** Premium prompt on the site for free users: what it unlocks and the buy button.
 
 ## Stage E: selling the Games Pass on the site
 
 - [ ] **E.1 (E)** Stripe Checkout and a webhook endpoint in the games site (the engine repo has no Stripe
   code today). `GamesPassPurchase` already lives in `games`; the pass extends from its current end.
-- [ ] **E.2** Decide the Stripe setup: same account, a separate webhook endpoint for the games site, and
+- [x] **E.2** Decided: same account, a separate webhook endpoint for the games site, and
   `metadata.kind = "games-pass"` handled by exactly one endpoint, so Atlas's webhook stops fulfilling it
   (**risk:** double fulfilment).
 - [ ] **E.3 (A)** Remove the Games Pass checkout and fulfilment from Atlas once the site's webhook is live.
@@ -97,15 +97,16 @@ Assumption Drift's packs are static content and stay in the package.
   play shows on both sites, premium switch for a pass holder and for an exam-pass holder.
 - [ ] **G.2 (U)** Production: engine migrations on production first (Phase 1), then deploy the site.
 - [ ] **G.3 (U)** Set `AUTH_COOKIE_DOMAIN=.study-atlas.com` in Atlas and the games site production environments.
-- [ ] **G.4 (A)** Decide what Atlas's `/games` becomes (keep, or link to the games site).
+- [x] **G.4 (A)** Decided 2026-12-18: Atlas keeps its limited `/games` (latest pack, free to signed-in users) after the games site is live.
 
 ## Order
 
 A can start now and needs no site. B to D give a playable site. F should land before the first new
 content needs approving. E needs the Stripe decision (E.2). G follows Phase 1's production rollout.
 
-## Open
+## Decided answers
 
-- Do premium replays count on leaderboards? (D.3)
-- Does Atlas's `/games` stay once the site is live? (G.4)
-- Stripe: shared account, which endpoint fulfils what. (E.2)
+- Replays do not go to leaderboards. (D.3)
+- Atlas keeps its limited games tab after launch. (G.4)
+- Stripe: the games site gets its own webhook endpoint on the same Stripe account; exactly one endpoint fulfils
+  `metadata.kind = "games-pass"`, and Atlas's stops when the site's goes live. (E.2)
