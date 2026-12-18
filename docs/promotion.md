@@ -47,16 +47,19 @@ run twice; none drops data.
   promote.
 - `pipelines.yml`: daily Putty, Box Plot and Doodle pipelines against develop. Alerts are printed as
   workflow warnings; sending email stays the host's job.
-- `wordweb-queue.yml`: Mondays, fills Word Web's six-week queue and commits it to develop. The queue is a
-  file, so it rides the package, not the database promotion.
+- `wordweb-queue.yml`: Mondays, fills Word Web's six-week queue in develop's `games.WordWebDay`. Like
+  other content, it reaches staging and production by promotion.
 
 ## Secrets and the switch
 
 Repository secrets: `DATABASE_URL_DEVELOP`, `DATABASE_URL_STAGING`, `DATABASE_URL_PROD` (the pooled app
 URLs are fine; the workflows swap in the direct host for migrations and promotion).
 
-**Every database workflow is off until the repository variable `GAMES_DB_AUTOMATION` is `on`.** Leave it off
-until the study site's matching release is ready: the first `games` migration on an environment moves the
+**Every database workflow is off until the repository variable `GAMES_DB_AUTOMATION` is `on`.** As of
+2026-12-18 it is still unset: the split's migrations, data clears and Word Web imports were run by hand on
+develop, staging and production. So for now migrations, promotion, the daily pipelines and the Word Web
+refill do not run by themselves. Run them by hand (scripts above), or set the variable to `on` to hand
+them to the workflows. The history: it was kept off until the study site's matching release was ready: the first `games` migration on an environment moves the
 games' tables out of `public`, which the previous study-site release still reads. Turn it on per release,
 develop first, as that environment's study-site release goes out. (Develop's database already has Putty in
 `games`, from the Stage 0 prototype.)
