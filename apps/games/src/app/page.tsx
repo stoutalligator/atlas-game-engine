@@ -1,60 +1,68 @@
-import { GameIcon } from "@stoutalligator/engine/catalog";
-import Link from "next/link";
+import { getLatestPack } from "@stoutalligator/engine/catalog";
+import Image from "next/image";
 
-import { gamesOf, isPremium, resolvePack, visiblePacks } from "@/lib/games";
+import { DailyProgress } from "@/components/DailyProgress";
+import { GameCard } from "@/components/GameCard";
+import { HomeFeatures } from "@/components/HomeFeatures";
+import { gamesOf, isPremium } from "@/lib/games";
+import { HERO_ART, cardSpans, gameAccent } from "@/lib/siteArt";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage({
-  searchParams,
-}: { searchParams: Promise<{ pack?: string }> }) {
-  const [{ pack: requested }, premium] = await Promise.all([searchParams, isPremium()]);
-  const pack = resolvePack(requested, premium);
-  const packs = visiblePacks(premium);
+const COUNT_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
+
+/** Today's games: the latest live pack, one puzzle per game per day, for everyone. */
+export default async function HomePage() {
+  const pack = getLatestPack();
   const games = gamesOf(pack);
+  const premium = await isPremium();
+  const spans = cardSpans(games.length);
+  // "Five daily games: golf, doodles, …" → "golf, doodles, …", for the hero line.
+  const themes = pack.tagline.includes(":")
+    ? pack.tagline.split(":")[1].trim().replace(/\.$/, "")
+    : null;
+
   return (
     <>
-      <h1>{pack.title}</h1>
-      <p className="lede">
-        {pack.tagline} A fresh set of quick puzzles every day. Play free, no account needed. Make an
-        account to put your name on the leaderboards and keep your progress across devices.
-      </p>
-      {packs.length > 1 && (
-        <p>
-          Packs:{" "}
-          {packs.map((p) => (
-            <span key={p.id}>
-              {p.id === pack.id ? (
-                <strong>{p.title}</strong>
-              ) : (
-                <Link href={`/?pack=${p.id}`}>{p.title}</Link>
-              )}{" "}
-            </span>
+      <section className="g-hero">
+        <div className="g-hero-art" aria-hidden="true">
+          <Image
+            src={HERO_ART.src}
+            alt={HERO_ART.alt}
+            fill
+            priority
+            sizes="(max-width: 640px) 100vw, 60vw"
+          />
+        </div>
+        <div className="g-hero-copy">
+          <h1 className="g-hero-title">
+            A fresh set of games.
+            <br />
+            Every day.
+          </h1>
+          <p className="g-hero-lede">
+            {COUNT_WORDS[games.length] ?? games.length} daily puzzles{themes ? ` (${themes})` : ""}.
+            A new challenge for each game, every day. Play free, no account needed.
+          </p>
+        </div>
+      </section>
+
+      <DailyProgress
+        games={games.map((g) => ({ id: g.id, title: g.title, accent: gameAccent(g.id) }))}
+      />
+
+      <section aria-labelledby="today-heading" className="g-section">
+        <h2 id="today-heading" className="g-sr">
+          Today&apos;s games
+        </h2>
+        <div className="g-grid">
+          {games.map((g, i) => (
+            <GameCard key={g.id} game={g} span={spans[i]} />
           ))}
-        </p>
-      )}
-      <div className="grid">
-        {games.map((g) => (
-          <Link key={g.id} href={`/play/${g.id}`} className="tile">
-            <GameIcon game={g.id} />
-            <h3>{g.title}</h3>
-            <p>{g.tagline}</p>
-            <p className="muted">{g.minutes}</p>
-          </Link>
-        ))}
-      </div>
-      {!premium && (
-        <section className="panel">
-          <h2>Games Pass</h2>
-          <p>
-            Play earlier packs and past days, with more to come. Active ATLAS exam and course passes
-            include it.
-          </p>
-          <p className="muted">
-            <Link href="/premium">What the pass unlocks</Link>
-          </p>
-        </section>
-      )}
+        </div>
+      </section>
+
+      <HomeFeatures pack={pack} premium={premium} />
     </>
   );
 }

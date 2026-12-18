@@ -9,6 +9,7 @@ import { GuestRoundPlayer } from "@/components/GuestRoundPlayer";
 import { Leaderboard } from "@/components/Leaderboard";
 import { DoodlePlayer, OutlierPlayer } from "@/components/ServerScoredPlayers";
 import { authOptions } from "@/lib/auth";
+import { shortDate } from "@/lib/dayLabel";
 import {
   REPLAY_DAYS,
   isPremium,
@@ -18,6 +19,7 @@ import {
   replayDates,
 } from "@/lib/games";
 import { guestRound } from "@/lib/guestRound";
+import { gameAccent } from "@/lib/siteArt";
 
 export const dynamic = "force-dynamic";
 
@@ -60,26 +62,50 @@ export default async function PlayPage({
 
   return (
     <>
-      <p>
-        <Link href="/">All games</Link>
+      <p className="g-crumbs">
+        <Link href="/">Daily Games</Link>
       </p>
-      <h1>
-        <GameIcon game={game} /> {info.title}
-      </h1>
-      <p className="lede">{info.description}</p>
+      <header
+        className="g-play-head"
+        style={{ "--accent": gameAccent(game) } as React.CSSProperties}
+      >
+        <span className="g-play-icon">
+          <GameIcon game={game} />
+        </span>
+        <div>
+          <h1 className="g-page-title">{info.title}</h1>
+          <p className="g-page-lede">{info.description}</p>
+        </div>
+      </header>
 
       {premium && (
-        <p className="muted">
-          Play another day:{" "}
-          {replayDates()
-            .slice(0, 7)
-            .map((d) => (
-              <span key={d}>
-                <Link href={`/play/${game}?date=${d}`}>{d.slice(5)}</Link>{" "}
-              </span>
-            ))}
-          {replayDate && <Link href={`/play/${game}`}>Back to today</Link>}
-        </p>
+        <nav className="g-days" aria-label="Play another day">
+          <span className="g-days-label">Play another day</span>
+          <ul>
+            <li>
+              <Link
+                href={`/play/${game}`}
+                className="g-day"
+                aria-current={replayDate ? undefined : "page"}
+              >
+                Today
+              </Link>
+            </li>
+            {replayDates()
+              .slice(0, 7)
+              .map((d) => (
+                <li key={d}>
+                  <Link
+                    href={`/play/${game}?date=${d}`}
+                    className="g-day"
+                    aria-current={d === replayDate ? "page" : undefined}
+                  >
+                    {shortDate(d)}
+                  </Link>
+                </li>
+              ))}
+          </ul>
+        </nav>
       )}
       {replayDate && (
         <div className="notice">
@@ -94,26 +120,28 @@ export default async function PlayPage({
           <Link href="/signup">sign up free</Link> to play today&apos;s and get on the leaderboard.
         </div>
       )}
-      {unavailable ? (
-        <div className="notice">
-          <strong>{info.title}</strong> has no puzzle ready for that{" "}
-          {replayDate ? "day" : "guest round"} yet.
-          {!replayDate && !signedIn && (
-            <>
-              {" "}
-              <Link href={`/login?next=/play/${game}`}>Sign in</Link> to play today&apos;s.
-            </>
-          )}
-        </div>
-      ) : guestPractice ? (
-        <GuestRoundPlayer start={guestPractice.start} pass={guestPractice.pass} />
-      ) : game === "doodle" ? (
-        <DoodlePlayer />
-      ) : game === "black-swan" ? (
-        <OutlierPlayer />
-      ) : (
-        <GamePlayer game={game} packs={packs} signedIn={signedIn} replayDate={replayDate} />
-      )}
+      <div className="g-stage">
+        {unavailable ? (
+          <div className="notice">
+            <strong>{info.title}</strong> has no puzzle ready for that{" "}
+            {replayDate ? "day" : "guest round"} yet.
+            {!replayDate && !signedIn && (
+              <>
+                {" "}
+                <Link href={`/login?next=/play/${game}`}>Sign in</Link> to play today&apos;s.
+              </>
+            )}
+          </div>
+        ) : guestPractice ? (
+          <GuestRoundPlayer start={guestPractice.start} pass={guestPractice.pass} />
+        ) : game === "doodle" ? (
+          <DoodlePlayer />
+        ) : game === "black-swan" ? (
+          <OutlierPlayer />
+        ) : (
+          <GamePlayer game={game} packs={packs} signedIn={signedIn} replayDate={replayDate} />
+        )}
+      </div>
       {!replayDate && <Leaderboard game={game} signedIn={signedIn} />}
     </>
   );
