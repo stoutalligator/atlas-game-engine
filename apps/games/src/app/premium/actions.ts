@@ -2,6 +2,7 @@
 
 import { GAMES_PASS, createGamesPassPurchase, gamesEntitlement } from "@stoutalligator/engine/db";
 import { getServerSession } from "next-auth";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { authOptions } from "@/lib/auth";
@@ -28,7 +29,9 @@ export async function startGamesPassCheckout(): Promise<{ error: string }> {
   const status = await gamesEntitlement(gamesDb, userId);
   if (status.premium && status.source !== "pass") redirect("/");
 
-  const base = `${process.env.NEXTAUTH_URL ?? ""}/premium`;
+  // The site the player is on (preview deployments have no fixed NEXTAUTH_URL).
+  const host = (await headers()).get("host");
+  const base = `${process.env.NEXTAUTH_URL ?? `https://${host}`}/premium`;
   const metadata = { kind: "games-pass", userId, passMonths: String(GAMES_PASS.months) };
   const checkout = await getStripe().checkout.sessions.create({
     mode: "payment",
