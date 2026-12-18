@@ -161,7 +161,8 @@ Destructive. You run it. Backup immediately before production.
 ## Stage 7: Domain (no deployment yet)
 
 - [ ] **7.1 (user, S)** Add `games.study-atlas.com` in Cloudflare and as a Vercel domain with
-  no deployment attached.
+  no deployment attached. (Cloudflare record created 2026-12-18, set up like `dev.study-atlas.com`; the Vercel
+  domain comes with the games site's project.)
 
 ## Dependencies at a glance
 
