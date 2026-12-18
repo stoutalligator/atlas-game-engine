@@ -54,7 +54,7 @@ Assumption Drift's packs are static content and stay in the package.
   providers, bcrypt. Sign-up creates a normal `User` (role `USER`) with no ATLAS profile needed.
 - [x] **B.3 (E)** Per-environment config: `DATABASE_URL`, `NEXTAUTH_SECRET`, `NEXTAUTH_URL`,
   `AUTH_COOKIE_DOMAIN` (production only), `GH_TOKEN` at build.
-- [ ] **B.4 (U)** Create the Vercel project (Root Directory `apps/games`, "include source files outside
+- [x] **B.4 (U)** Create the Vercel project (Root Directory `apps/games`, "include source files outside
   root", pnpm install), add the domains and env vars. Cloudflare record for `games.study-atlas.com` is done.
 
 ## Stage C: free play
@@ -81,9 +81,9 @@ Assumption Drift's packs are static content and stay in the package.
 - [x] **E.2** Decided: same account, a separate webhook endpoint for the games site, and
   `metadata.kind = "games-pass"` handled by exactly one endpoint, so Atlas's webhook stops fulfilling it
   (**risk:** double fulfilment).
-- [ ] **E.3 (A)** Remove the Games Pass checkout and fulfilment from Atlas once the site's webhook is live.
+- [x] **E.3 (A)** Remove the Games Pass checkout and fulfilment from Atlas once the site's webhook is live.
   Keep the tables and refund handling until old purchases are closed out.
-- [ ] **E.4 (U)** Price and terms for the site: today $9.99 for 12 months, one payment, no auto-renew.
+- [ ] **E.4 (U)** Price and terms for the site: built as $9.99 for 12 months, one payment, no auto-renew (`GAMES_PASS` in the engine's `/db`). Confirm or change.
 
 ## Stage F: admin (approving games)
 
