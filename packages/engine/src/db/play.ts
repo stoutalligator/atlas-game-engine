@@ -9,11 +9,8 @@ import type { GameId } from "../core/types.js";
 import { DRIFT_PACK_DIR, loadDriftPacks } from "../games/assumption-drift/content/files.js";
 import { boxPlotDaysFor } from "../games/box-plot/content/rules.js";
 import { puttyDaysFor } from "../games/putty/content/rules.js";
-import {
-  WORDWEB_DIR,
-  readWordWebQueue,
-  wordWebPuzzlesFor,
-} from "../games/wordweb/content/files.js";
+import { loadWordWebQueue } from "../games/wordweb/content/db.js";
+import { wordWebPuzzlesFor } from "../games/wordweb/content/files.js";
 import { cubeRushPar, minPlausibleSeconds, verifyGameResult } from "../server-entry.js";
 import type { GamesDb } from "./client.js";
 import { isPlayableDate } from "./content.js";
@@ -31,7 +28,6 @@ export interface PlayContent {
 }
 
 const driftDir = (c: PlayContent) => path.join(c.contentRoot, DRIFT_PACK_DIR);
-const wordWebDir = (c: PlayContent) => path.join(c.contentRoot, WORDWEB_DIR);
 
 /**
  * The content a game needs to be played and verified: Assumption Drift's packs, Word Web's puzzles
@@ -47,7 +43,7 @@ export async function packsFor(
   const { now = new Date(), daysBack = 1 } = opts;
   if (game === "assumption-drift") return loadDriftPacks(driftDir(content));
   if (game === "wordweb")
-    return wordWebPuzzlesFor(readWordWebQueue(wordWebDir(content)).queue, now, daysBack);
+    return wordWebPuzzlesFor((await loadWordWebQueue(db)).queue, now, daysBack);
   if (game === "box-plot") return boxPlotDaysFor(db, now, daysBack);
   if (game === "putty") return puttyDaysFor(db, now, daysBack);
   return [];

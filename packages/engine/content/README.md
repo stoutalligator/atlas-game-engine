@@ -57,9 +57,10 @@ So packs cycle in order and loop back to `001.json` once all are used. No dates 
   `answers` (`display`, a one-sentence `fit` rationale, `familiarity` 1–5, and `kind:
   "abbreviation"` for approved actuarial abbreviations), and `alsoValid`, other real
   members that only serve as "Close!" alternates.
-- `queue.json`: the validated rolling queue, `days` (date → puzzle record with its full
-  generation and validation report) plus `evergreen` fallbacks. It's generated: don't
-  hand-edit it.
+- The validated rolling queue lives in the database now (`games.WordWebDay`: date → puzzle record
+  with its full generation and validation report, and `games.WordWebEvergreen` fallbacks), so refilling it
+  needs no release. `queue.json` here is the retired file the one-off `wordweb:import` loads. It's
+  generated: don't hand-edit anything in the queue.
 
 ```bash
 pnpm --filter @stoutalligator/engine wordweb:plan                  # fill yesterday → 14 days ahead (never changes a queued day)
@@ -90,5 +91,5 @@ category, candidate answers with `fit` and `familiarity`, and `alsoValid` near-m
 in a server-side module here, then pass it as `generator` in `scripts/wordweb/plan.ts`
 instead of the bank. Keep credentials in server env vars; the engine never calls the
 network, and the proposal is checked by the same deterministic pipeline, so a provider
-can't publish anything the validators reject. Running the plan on a schedule (a cron
-job or CI workflow that commits `queue.json`) isn't set up yet.
+can't publish anything the validators reject. The plan runs on a schedule in
+`.github/workflows/wordweb-queue.yml` (against the develop database, behind `GAMES_DB_AUTOMATION`).

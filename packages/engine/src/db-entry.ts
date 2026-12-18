@@ -125,6 +125,7 @@ export {
   questionBySlug as outlierQuestionBySlug,
 } from "./games/black-swan/content/outlier/questions.js";
 export { DRIFT_PACK_DIR, loadDriftPacks } from "./games/assumption-drift/content/files.js";
+export { loadWordWebQueue, saveWordWebQueue } from "./games/wordweb/content/db.js";
 export {
   readWordWebQueue,
   WORDWEB_DIR,

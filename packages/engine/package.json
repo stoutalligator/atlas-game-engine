@@ -1,6 +1,6 @@
 {
   "name": "@stoutalligator/engine",
-  "version": "4.0.1",
+  "version": "4.1.0",
   "description": "ATLAS daily games — Assumption Drift, Cube Rush, Box Plot, Risk Pool, Black Swan, Word Web, Doodle, Seafarer and Putty as themed React components, plus the database layer for their content (/db)",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -31,7 +31,7 @@
     }
   },
   "sideEffects": ["**/*.css"],
-  "files": ["dist", "content/assumption-drift", "content/wordweb"],
+  "files": ["dist", "content/assumption-drift"],
   "scripts": {
     "build": "prisma generate && tsc --noEmit && vite build",
     "test": "prisma generate && vitest run",
@@ -50,6 +50,7 @@
     "doodle:trend": "tsx scripts/doodle/trend.ts",
     "doodle:rerender": "tsx scripts/doodle/rerender-trends.ts",
     "wordweb:check": "tsx scripts/wordweb/check.ts",
+    "wordweb:import": "tsx scripts/wordweb/import.ts",
     "wordweb:plan": "tsx scripts/wordweb/plan.ts",
     "wordweb:report": "tsx scripts/wordweb/report.ts",
     "promote": "tsx scripts/promote.ts",
@@ -60,22 +61,23 @@
     "outlier:convert": "tsx scripts/outlier/convert.ts"
   },
   "peerDependencies": {
-    "react": "^18.0.0 || ^19.0.0",
-    "@prisma/client": "^6.19.0"
+    "@prisma/client": "^6.19.0",
+    "react": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
+    "@prisma/client": "6.19.2",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "exceljs": "^4.4.0",
+    "next-auth": "^4.24.15",
     "prisma": "6.19.2",
     "react": "19.2.3",
-    "exceljs": "^4.4.0",
     "tsx": "^4.19.2",
     "vite": "^6.0.7",
     "vite-plugin-dts": "^4.3.0",
-    "vitest": "^2.1.8",
-    "@prisma/client": "6.19.2"
+    "vitest": "^2.1.8"
   },
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
