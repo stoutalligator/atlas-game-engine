@@ -22,9 +22,14 @@ run twice; none drops data.
 
 **Content** (the rows) is copied by `pnpm --filter @stoutalligator/engine promote -- <from> <to>`:
 
-- It compares only the content tables (`CONTENT_TABLES` in `scripts/lib/promote.ts`): Putty holes,
-  Box Plot and Doodle sources and variants, Outlier banks, entities, questions and answers, and the
-  schedules. Plays, saves, guesses, voyages, passes and purchases are never read or written.
+- It compares only the content tables (`CONTENT_TABLES` in `scripts/lib/promote.ts`): Putty holes and
+  admins' hole reports, Box Plot and Doodle sources and variants, Outlier banks, entities, questions and
+  answers, Word Web days and evergreens, and the schedules.
+- Player and account data (`PLAYER_TABLES`: plays, saves, Doodle submissions, Outlier guesses, Seafarer
+  voyages, settings, Games Passes and purchases) is never read or written. The study site's `public`
+  tables (users included) are outside the `games` schema and never touched.
+- A test (`scripts/lib/promote.test.ts`) reads `prisma/schema.prisma` and fails if any table is in
+  neither list, or in both. A new table must be classified before CI passes.
 - Rows match by primary key. The target ends up with the source's rows: new inserted, changed updated,
   missing deleted.
 - A dry run (the default) writes the SQL to `content-releases/` and changes nothing. `--apply` runs it as
@@ -47,16 +52,20 @@ run twice; none drops data.
   promote.
 - `pipelines.yml`: daily Putty, Box Plot and Doodle pipelines against develop. Alerts are printed as
   workflow warnings; sending email stays the host's job.
-- `wordweb-queue.yml`: Mondays, fills Word Web's six-week queue and commits it to develop. The queue is a
-  file, so it rides the package, not the database promotion.
+- `wordweb-queue.yml`: Mondays, fills Word Web's six-week queue in develop's `games.WordWebDay`. Like
+  other content, it reaches staging and production by promotion.
 
 ## Secrets and the switch
 
 Repository secrets: `DATABASE_URL_DEVELOP`, `DATABASE_URL_STAGING`, `DATABASE_URL_PROD` (the pooled app
 URLs are fine; the workflows swap in the direct host for migrations and promotion).
 
-**Every database workflow is off until the repository variable `GAMES_DB_AUTOMATION` is `on`.** Leave it off
-until the study site's matching release is ready: the first `games` migration on an environment moves the
+**Every database workflow is off unless the repository variable `GAMES_DB_AUTOMATION` is `on`.** It has
+been `on` since 2026-12-18. The `production` environment requires an approval from the repo owner, so a push
+to `main` waits at the migrate step until someone approves it in the Actions tab. Set the variable to
+anything else to pause every database workflow at once.
+
+History: during the split it was kept off until the study site's matching release was ready: the first `games` migration on an environment moves the
 games' tables out of `public`, which the previous study-site release still reads. Turn it on per release,
 develop first, as that environment's study-site release goes out. (Develop's database already has Putty in
 `games`, from the Stage 0 prototype.)
