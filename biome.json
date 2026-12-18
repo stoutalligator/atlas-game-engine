@@ -25,6 +25,8 @@
   "files": {
     "ignore": [
       "node_modules",
+      "**/.next",
+      "**/*.tsbuildinfo",
       "dist",
       "*.d.ts",
       "apps/playground/src/packs/doodle_bank.json",
