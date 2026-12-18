@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-041",
+  "packId": "ad-041-assumption-drift-hard",
+  "title": "Assumption Drift — Excess Layer: Leveraged Effect of Trend",
+  "meta": {
+    "difficulty": "hard",
+    "tags": [
+      "excess of loss",
+      "reinsurance",
+      "trend",
+      "leveraged effect",
+      "retention"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A reinsurer covers an unlimited layer in excess of a $1M per-claim retention. Ground-up claim severity is heavy-tailed. The retention is fixed and is not indexed to inflation.",
+        "drift": "Ground-up claim severity trends up 5% a year: every claim is expected to be 5% larger next year.",
+        "prompt": "Compared with the 5% ground-up trend, how do expected losses in the excess layer change?",
+        "choiceStyle": "conceptual",
+        "choices": [
+          {
+            "id": "faster",
+            "label": "Grow faster than 5%"
+          },
+          {
+            "id": "equal",
+            "label": "Grow exactly 5%"
+          },
+          {
+            "id": "slower",
+            "label": "Grow slower than 5%"
+          },
+          {
+            "id": "unknown",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "faster",
+        "solution": {
+          "text": "With a fixed retention, every claim grows 5%, but the excess piece (claim − $1M) grows by more. A $1.2M claim becomes $1.26M, so its excess goes from $200k to $260k, up 30%. Claims just under $1M also start piercing the layer. This leveraged effect means excess layers trend faster than ground-up losses, which is why unindexed retentions erode in value."
+        }
+      }
+    ]
+  }
+}

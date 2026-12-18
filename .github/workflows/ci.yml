@@ -2,9 +2,15 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, staging, develop]
   pull_request:
-    branches: [main, develop]
+    branches: [main, staging, develop]
+
+# Push runs migrate a database; cancelling `prisma migrate deploy` part-way can leave its advisory
+# lock held and block every later migration, so only pull-request runs are cancelled.
+concurrency:
+  group: engine-ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   ci:
@@ -29,11 +35,109 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # Built before the typecheck: apps/games reads the engine's dist types.
+      - name: Build
+        run: pnpm --filter "@stoutalligator/engine" build
+
       - name: Typecheck
         run: pnpm typecheck
 
       - name: Test
         run: pnpm test
 
-      - name: Build
-        run: pnpm --filter "@stoutalligator/engine" build
+  # ── Databases ────────────────────────────────────────────────────────────────────────────────
+  # The engine owns the "games" schema in the same Neon database as the study site. Each branch
+  # migrates its own environment: develop -> develop, staging -> staging, main -> production. Content
+  # then moves forward the same way (develop -> staging on a push to staging, staging -> production on
+  # a push to main). See docs/promotion.md.
+  #
+  # Both jobs stay off until the repository variable GAMES_DB_AUTOMATION is "on". Turn it on only once
+  # the study site's matching release is ready: the first migration moves the games' tables out of
+  # "public", which the previous study-site release still reads.
+
+  migrate:
+    name: Games schema migrations (${{ github.ref_name }})
+    runs-on: ubuntu-latest
+    needs: ci
+    if: github.event_name == 'push' && vars.GAMES_DB_AUTOMATION == 'on' && contains(fromJSON('["develop","staging","main"]'), github.ref_name)
+    environment: ${{ github.ref_name == 'main' && 'production' || github.ref_name }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Select database for ${{ github.ref_name }}
+        env:
+          DB_PROD: ${{ secrets.DATABASE_URL_PROD }}
+          DB_STAGING: ${{ secrets.DATABASE_URL_STAGING }}
+          DB_DEVELOP: ${{ secrets.DATABASE_URL_DEVELOP }}
+        run: |
+          case "$GITHUB_REF_NAME" in
+            main)    url="$DB_PROD";    name=DATABASE_URL_PROD ;;
+            staging) url="$DB_STAGING"; name=DATABASE_URL_STAGING ;;
+            develop) url="$DB_DEVELOP"; name=DATABASE_URL_DEVELOP ;;
+          esac
+          if [ -z "$url" ]; then
+            echo "::error::Secret $name is not set; refusing to migrate."
+            exit 1
+          fi
+          # Neon's direct connection, not the pooler (the migration lock can outlive the job on pgbouncer),
+          # and ?schema=games so Prisma's own history lives beside the tables, not in the study site's "public".
+          direct="${url/-pooler./.}"
+          case "$direct" in *\?*) direct="$direct&schema=games" ;; *) direct="$direct?schema=games" ;; esac
+          echo "::add-mask::$direct"
+          echo "Migrating the $GITHUB_REF_NAME games schema ($name)"
+          echo "DATABASE_URL=$direct" >> "$GITHUB_ENV"
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter "@stoutalligator/engine" exec prisma migrate deploy
+
+  promote:
+    name: Content - promote into ${{ github.ref_name == 'main' && 'production' || github.ref_name }}
+    runs-on: ubuntu-latest
+    needs: migrate
+    if: github.event_name == 'push' && (github.ref_name == 'staging' || github.ref_name == 'main')
+    environment: ${{ github.ref_name == 'main' && 'production' || 'staging' }}
+    permissions:
+      contents: read
+    env:
+      CONTENT_DB_DEVELOP: ${{ secrets.DATABASE_URL_DEVELOP }}
+      CONTENT_DB_STAGING: ${{ secrets.DATABASE_URL_STAGING }}
+      CONTENT_DB_PRODUCTION: ${{ secrets.DATABASE_URL_PROD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Promote
+        run: |
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            pnpm --filter "@stoutalligator/engine" promote -- staging production --apply --confirm-production
+          else
+            pnpm --filter "@stoutalligator/engine" promote -- develop staging --apply
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: games-content-promotion
+          path: packages/engine/content-releases/*.sql
+          if-no-files-found: ignore

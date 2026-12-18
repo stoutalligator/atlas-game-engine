@@ -1,0 +1,202 @@
+[
+  {
+    "id": "hand-tools",
+    "category": "Tools",
+    "group": "tools",
+    "breadth": 0.3,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Hammer",
+        "fit": "Drives nails.",
+        "familiarity": 5
+      },
+      {
+        "display": "Wrench",
+        "fit": "Turns nuts and bolts.",
+        "familiarity": 5
+      },
+      {
+        "display": "Saw",
+        "fit": "Cuts wood.",
+        "familiarity": 5
+      },
+      {
+        "display": "Drill",
+        "fit": "Bores holes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pliers",
+        "fit": "Grip and bend wire.",
+        "familiarity": 5
+      },
+      {
+        "display": "Chisel",
+        "fit": "Carves wood or stone.",
+        "familiarity": 4
+      },
+      {
+        "display": "Level",
+        "fit": "Shows whether a surface is flat.",
+        "familiarity": 4
+      },
+      {
+        "display": "Clamp",
+        "fit": "Holds pieces together while glue sets.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sander",
+        "fit": "Smooths wood.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mallet",
+        "fit": "A hammer with a wooden or rubber head.",
+        "familiarity": 4
+      },
+      {
+        "display": "Vise",
+        "fit": "Holds work steady on a bench.",
+        "familiarity": 3
+      },
+      {
+        "display": "Crowbar",
+        "fit": "Pries things apart.",
+        "familiarity": 4
+      },
+      {
+        "display": "Toolbox",
+        "fit": "Holds a set of tools.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ladder",
+        "fit": "Lets you reach high places.",
+        "familiarity": 5
+      },
+      {
+        "display": "Shovel",
+        "fit": "Digs and moves dirt.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Axe",
+      "File",
+      "Screwdriver",
+      "Nail",
+      "Screw",
+      "Ruler",
+      "Hacksaw",
+      "Socket",
+      "Trowel",
+      "Awl",
+      "Plane",
+      "Stapler"
+    ]
+  },
+  {
+    "id": "garden-items",
+    "category": "Garden items",
+    "group": "tools",
+    "breadth": 0.4,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Rake",
+        "fit": "Gathers leaves.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hoe",
+        "fit": "Breaks up soil and weeds.",
+        "familiarity": 4
+      },
+      {
+        "display": "Shovel",
+        "fit": "Digs holes for planting.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hose",
+        "fit": "Waters the garden.",
+        "familiarity": 5
+      },
+      {
+        "display": "Trowel",
+        "fit": "A small hand tool for planting.",
+        "familiarity": 4
+      },
+      {
+        "display": "Seeds",
+        "fit": "What you plant to grow a garden.",
+        "familiarity": 5
+      },
+      {
+        "display": "Spade",
+        "fit": "A flat-bladed digging tool.",
+        "familiarity": 4
+      },
+      {
+        "display": "Shears",
+        "fit": "Trim hedges and shrubs.",
+        "familiarity": 4
+      },
+      {
+        "display": "Fence",
+        "fit": "Keeps animals out of the garden.",
+        "familiarity": 4
+      },
+      {
+        "display": "Trellis",
+        "fit": "A frame for climbing plants.",
+        "familiarity": 4
+      },
+      {
+        "display": "Compost",
+        "fit": "Decayed scraps that enrich the soil.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mulch",
+        "fit": "Covers soil to keep it moist.",
+        "familiarity": 4
+      },
+      {
+        "display": "Planter",
+        "fit": "A container for growing plants.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sprinkler",
+        "fit": "Sprays water over a lawn or bed.",
+        "familiarity": 5
+      },
+      {
+        "display": "Flowerpot",
+        "fit": "A pot for growing plants.",
+        "familiarity": 5
+      },
+      {
+        "display": "Birdbath",
+        "fit": "A shallow basin for birds in the garden.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Pruner",
+      "Gnome",
+      "Gloves",
+      "Fertilizer",
+      "Lawn mower",
+      "Bench",
+      "Pitchfork",
+      "Soil",
+      "Wheelbarrow",
+      "Greenhouse",
+      "Scarecrow"
+    ]
+  }
+]

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-012",
+  "packId": "gh101-012-assumption-drift-easy",
+  "title": "Assumption Drift — Brand Copay Increase: Generic Substitution",
+  "meta": {
+    "difficulty": "easy",
+    "tags": ["copay", "brand drugs", "generic substitution", "GDR", "pharmacy"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group pharmacy benefit has a three-tier copay structure: $10 generic / $40 preferred brand / $80 non-preferred brand. The current generic dispensing rate (GDR) is 72%. Total prescription volume is expected to remain stable.",
+        "drift": "Brand-name drug copays increase: preferred brand rises from $40 to $60 and non-preferred brand rises from $80 to $110, while the generic copay remains at $10.",
+        "prompt": "What is the most likely impact on the generic dispensing rate (GDR)?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "Widening the copay differential between brand and generic drugs creates a stronger financial incentive for members to choose or request generic alternatives. Members who previously filled brand prescriptions may switch to generics to reduce their out-of-pocket cost, and pharmacists have a stronger basis to recommend therapeutically equivalent generics. The resulting increase in GDR lowers both the plan's paid claims cost and member out-of-pocket costs on a per-prescription basis."
+        }
+      }
+    ]
+  }
+}

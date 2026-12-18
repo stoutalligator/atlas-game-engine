@@ -7,7 +7,7 @@
 
 import { maxStrokes } from "./bot.js";
 import { type GolfHole, HOLE_RADIUS, type Vec2 } from "./hole.js";
-import { ITEMS, type ItemId, type Outcome, reach } from "./items.js";
+import { type ItemId, type Outcome, bagOf, planeTailwind, reach } from "./items.js";
 
 export interface PuttyProof {
   /** Which of the date's holes was played. */
@@ -35,13 +35,15 @@ const near = (a: Vec2, b: Vec2, d: number) => Math.hypot(a.x - b.x, a.y - b.y) <
  * slopes and a curve add distance (full-power shots from tees measure up to
  * about 1.65 × reach).
  */
-const furthest = (item: ItemId, h: GolfHole) => reach(item, "fairway", h) * 1.8 + 20;
+const furthest = (item: ItemId, h: GolfHole) =>
+  reach(item, "fairway", h) * 1.8 * (item === "plane" ? planeTailwind(h) : 1) + 20;
 
 /** Checks a round's log against the hole. Null if it couldn't have happened. */
 export function verifyPuttyRound(hole: GolfHole, proof: unknown): PuttyVerified | null {
   if (!isObj(proof) || !Array.isArray(proof.log)) return null;
   const log = proof.log as unknown[];
-  if (log.length === 0 || log.length > ITEMS.length) return null;
+  const bag = bagOf(hole);
+  if (log.length === 0 || log.length > bag.length) return null;
   const most = maxStrokes(hole.par);
   const used = new Set<string>();
   let spot: Vec2 = hole.tee;
@@ -50,7 +52,7 @@ export function verifyPuttyRound(hole: GolfHole, proof: unknown): PuttyVerified 
     const shot = log[i];
     if (!isObj(shot) || !isVec(shot.from) || !isVec(shot.to)) return null;
     const { item, outcome } = shot;
-    if (typeof item !== "string" || !(ITEMS as readonly string[]).includes(item)) return null;
+    if (typeof item !== "string" || !(bag as readonly string[]).includes(item)) return null;
     if (used.has(item)) return null;
     used.add(item);
     if (typeof outcome !== "string" || !OUTCOMES.includes(outcome)) return null;
@@ -70,7 +72,7 @@ export function verifyPuttyRound(hole: GolfHole, proof: unknown): PuttyVerified 
   }
   const holed = (log[log.length - 1] as { outcome: string }).outcome === "holed";
   // A round that isn't holed ends only at the cap or with the bag empty.
-  if (!holed && strokes < most && log.length < ITEMS.length) return null;
+  if (!holed && strokes < most && log.length < bag.length) return null;
   const final = holed ? strokes : most;
   if (proof.holed !== holed || proof.strokes !== final) return null;
   return { holed, strokes: final, shots: log.length, par: hole.par };

@@ -153,3 +153,28 @@ body {
 .pg-panel[data-accent="slate"] {
   border-color: #475569;
 }
+
+.pg-packs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 8px;
+}
+
+.pg-pack {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #475569;
+  cursor: pointer;
+}
+
+.pg-pack[data-active="true"] {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #fff;
+}

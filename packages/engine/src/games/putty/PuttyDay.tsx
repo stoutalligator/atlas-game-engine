@@ -4,6 +4,7 @@ import { withShareLink } from "../../core/share.js";
 import type { GameStats } from "../../core/types.js";
 import { Button, GameShell, ResultPanel } from "../../ui/Shell.js";
 import { PuttyPlay, type RoundSave, freshRound, scoreName } from "./PuttyPlay.js";
+import { ShotReplay } from "./ShotReplay.js";
 import { maxStrokes } from "./bot.js";
 import { dayPlan } from "./day.js";
 import { type GolfHole, LIQUIDS, type Liquid, featureName } from "./hole.js";
@@ -170,6 +171,7 @@ export function PuttyDay({ date, hole, round, onRound, history, note }: PuttyDay
               onFinished={onFinished}
               intro={!practice}
               title={`Putty #${plan.number}`}
+              date={plan.date}
             />
           </div>
         </div>
@@ -204,7 +206,9 @@ export function PuttyDay({ date, hole, round, onRound, history, note }: PuttyDay
                 Practice this hole
               </Button>
             }
-          />
+          >
+            <ShotReplay hole={hole} log={round.log} />
+          </ResultPanel>
         </div>
       )}
     </GameShell>

@@ -1,0 +1,552 @@
+// The engine's database: the tables the games own, in their own Postgres schema
+// ("games") inside the same database as the ATLAS study site. The study site's own
+// Prisma schema lists only "public" and never touches these tables; the engine
+// never touches "public". See docs/decoupling.md section 6.
+//
+// Migrations: run with a DATABASE_URL that ends in `?schema=games`, so Prisma's own
+// _prisma_migrations table lives in the games schema and does not collide with the
+// study site's migration history in public.
+
+generator client {
+  provider   = "prisma-client"
+  output     = "../src/db/generated"
+  engineType = "client" // no query-engine binary: the client talks through a driver adapter
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["games"]
+}
+
+/// Putty: a daily hole suggested for review. Each date can make a dozen holes
+/// (the engine's variants 0–11, all from the date's par, feature and park); the
+/// pipeline suggests the ones the engine's bot can play in about par, an admin
+/// plays and reviews them, and PuttySchedule says which hole runs on a date.
+model PuttyHole {
+  /// `${puzzleDate}~${variant}` (the engine's puttyHoleId)
+  id           String            @id
+  puzzleDate   String
+  variant      Int
+  par          Int
+  /// The engine's HoleFeature: classic, island, coast, canyon, volcano…
+  feature      String
+  /// The engine's PuttyHoleSummary: length, park, weather, wind, hazards…
+  summary      Json
+  /// The bot's strokes with perfect swings, and its mean with a person's wobble.
+  botBest      Int
+  botMean      Float
+  /// puttyFingerprint: changes when an engine update reshapes the hole.
+  fingerprint  String
+  /// draft | approved | rejected | retired (no longer made by the engine)
+  status       String            @default("draft")
+  rejectReason String?
+  reviewNote   String?
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  schedule     PuttySchedule?
+  reports      PuttyHoleReport[]
+
+  @@index([puzzleDate, status])
+  @@index([status, feature])
+  @@schema("games")
+}
+
+/// The hole that runs on a date. Dates without a row play variant 0.
+model PuttySchedule {
+  puzzleDate String    @id
+  holeId     String    @unique
+  /// Copied from the hole, so the game's packs need no join.
+  variant    Int
+  /// Planned without a review (the last chance to plan the day, nothing approved).
+  unreviewed Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  hole       PuttyHole @relation(fields: [holeId], references: [id])
+
+  @@schema("games")
+}
+
+/// A bug an admin found playing a hole. Open reports feed the generator's next
+/// round of changes (`putty:feedback`).
+model PuttyHoleReport {
+  id         String    @id @default(cuid())
+  holeId     String
+  /// physics | visuals | controls | layout | difficulty | other
+  category   String
+  note       String
+  /// Where it happened, e.g. "shot 3, frisbee off the bluff".
+  shot       String?
+  /// The reporting admin's name. Plain text on purpose: no foreign key to User.
+  reportedBy String
+  /// open | fixed | wontfix
+  status     String    @default("open")
+  resolution String?
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+  hole       PuttyHole @relation(fields: [holeId], references: [id], onDelete: Cascade)
+
+  @@index([status, category])
+  @@index([holeId])
+  @@schema("games")
+}
+
+/// A Box Plot source: one picture (rows of palette keys, "." empty, " " void,
+/// optional panels). The engine's built-in library syncs in as "library"
+/// sources; drawn shapes come from content/box-plot/sources/*.json.
+model BoxPlotSource {
+  /// "lib-<size>-<slug>" for the library, the file's id otherwise. Also the variant id prefix.
+  id         String           @id
+  /// library | file
+  origin     String
+  name       String
+  /// The engine's ColorPicture: { name, palette, rows, panels? }
+  picture    Json
+  /// { by, note? } for drawn shapes; null for the library.
+  provenance Json?
+  /// active | removed (gone from the files: out of the bank, kept for played days)
+  status     String           @default("active")
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  variants   BoxPlotVariant[]
+
+  @@index([status])
+  @@schema("games")
+}
+
+/// A playable board made from a source: the square itself, a silhouette carved
+/// from it, or a drawn shape. Drafts wait for review; only "approved" ones are
+/// scheduled. Library squares (already the daily game) arrive approved.
+model BoxPlotVariant {
+  /// `${sourceId}~${key}`, key = square | carved | drawn.
+  id           String            @id
+  sourceId     String
+  key          String
+  /// square | silhouette | panels
+  kind         String
+  /// easy | medium | hard (from effort)
+  difficulty   String
+  effort       Int
+  /// Longest side of the board.
+  size         Int
+  /// The board as played (the engine's ColorPicture).
+  picture      Json
+  /// validateBoxPlotSource metrics: cells, passes, choppiness, corners, zeroCorners, outlineFill…
+  metrics      Json
+  /// draft | approved | rejected | retired
+  status       String            @default("draft")
+  rejectReason String?
+  reviewNote   String?
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  approvedAt   DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  source       BoxPlotSource     @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  schedule     BoxPlotSchedule[]
+
+  @@index([status, kind])
+  @@index([sourceId])
+  @@schema("games")
+}
+
+/// The daily plan: one approved Box Plot board per puzzle date. Days without a
+/// row play the engine's built-in library. Kept filled 14 days ahead by the
+/// Box Plot pipeline; today and tomorrow (UTC) are never added or changed.
+model BoxPlotSchedule {
+  puzzleDate String         @id
+  variantId  String
+  createdAt  DateTime       @default(now())
+  variant    BoxPlotVariant @relation(fields: [variantId], references: [id])
+
+  @@index([variantId])
+  @@schema("games")
+}
+
+/// A Doodle source: one complete canonical shape, path or data series, stored
+/// once however many variants cut it. Geometry is in the engine's normalized
+/// canvas (1000 wide × `height`). Loaded from content/doodle/sources/*.json by
+/// `npm run doodle:generate`; "retired" sources make no new variants.
+model DoodleSource {
+  /// Stable slug, e.g. "apple" or "geo-montana". Also the variant id prefix.
+  id         String          @id
+  /// shape | line | trend
+  type       String
+  /// Shown as a pill: "food", "geography", "trends", …
+  category   String
+  /// What it is: "an apple", "Montana".
+  title      String
+  /// Overrides the engine's default prompt for the type.
+  prompt     String?
+  height     Int
+  /// { paths, guides?, labels?, series?, cuts?, family? } — the engine's DoodleSource geometry.
+  geometry   Json
+  /// { method, source, license, url?, attribution?, checkedBy, notes? }
+  provenance Json
+  /// active | retired (no more cuts) | removed (file deleted: out of the bank, kept for played days)
+  status     String          @default("active")
+  createdAt  DateTime        @default(now())
+  updatedAt  DateTime        @updatedAt
+  variants   DoodleVariant[]
+
+  @@index([status])
+  @@schema("games")
+}
+
+/// A playable cut of a source: only the mask is stored (the geometry comes
+/// from the source). Lands as "draft"; only "approved" variants are ever
+/// scheduled. Rejected ones keep their reason so the generator doesn't remake them.
+model DoodleVariant {
+  /// `${sourceId}~${strategy}-${targetVisibility}`, stable across runs.
+  id           String           @id
+  sourceId     String
+  /// easy | medium | hard
+  difficulty   String
+  /// { rects: [{x,y,w,h}], strategy }
+  mask         Json
+  /// { visibility, missingLength, detail, missingRuns, regionShare }
+  metrics      Json
+  /// draft | approved | rejected | retired
+  status       String           @default("draft")
+  /// One of the review reasons (too_easy, ambiguous, …) when rejected.
+  rejectReason String?
+  reviewNote   String?
+  /// Reviewer's name (content rows move between environments, so no user relation).
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  approvedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  source       DoodleSource     @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  schedule     DoodleSchedule[]
+
+  @@index([status, difficulty])
+  @@index([sourceId])
+  @@schema("games")
+}
+
+/// The daily plan: one variant per puzzle date. Kept filled 14 days ahead by
+/// `npm run doodle:schedule` (the Doodle pipeline workflow runs it daily).
+model DoodleSchedule {
+  puzzleDate String        @id
+  variantId  String
+  createdAt  DateTime      @default(now())
+  variant    DoodleVariant @relation(fields: [variantId], references: [id])
+
+  @@index([variantId])
+  @@schema("games")
+}
+
+/// A player's one Doodle submission for a date: what they saw, their simplified
+/// strokes (for the reveal) and the server's score. The score also lives on
+/// DailyGamePlay (leaderboards); these rows are deleted after 3 days by the daily cron.
+model DoodleSubmission {
+  id         String   @id @default(cuid())
+  /// The study site's User.id. The foreign key (cascade on delete) is added by SQL in the migration, not modeled here.
+  userId     String
+  puzzleDate String
+  variantId  String
+  score      Int
+  precision  Float
+  coverage   Float
+  strokes    Json
+  createdAt  DateTime @default(now())
+
+  @@unique([userId, puzzleDate])
+  @@index([createdAt])
+  @@schema("games")
+}
+
+/// A Black Swan answer bank: one list of things ("countries", "chemical
+/// elements") that many questions draw on. Built and refreshed by
+/// `npm run swan:bank`; questions are filters over it.
+model BlackSwanBank {
+  id          String              @id
+  /// e.g. "countries". Also the id prefix of its entities.
+  slug        String              @unique
+  name        String
+  /// Where it comes from, e.g. "wikidata".
+  source      String?
+  refreshedAt DateTime?
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  entities    BlackSwanEntity[]
+  questions   BlackSwanQuestion[]
+
+  @@schema("games")
+}
+
+/// One thing in a bank, stored once however many questions use it: its name,
+/// the other ways people type it, how well known it is, and the facts that
+/// questions filter on.
+model BlackSwanEntity {
+  /// Derived from the bank and source id (or label), so it's stable across
+  /// rebuilds and environments.
+  id          String                    @id
+  bankId      String
+  label       String
+  /// Other spellings that count as this answer (offered as a correction).
+  aliases     String[]                  @default([])
+  /// The label and aliases as typed answers are compared (normalized, no
+  /// spaces), for looking a guess up in a rule-based question's bank.
+  keys        String[]                  @default([])
+  /// How well known it is (Wikipedia incoming links × pageviews, geometric
+  /// mean). Sets tiers in the pipeline; never changes a score directly.
+  familiarity Float?
+  /// Where it came from, e.g. a Wikidata id ("Q16").
+  sourceId    String?
+  /// Facts questions filter on, e.g. { continents: ["Africa"], landlocked: true }.
+  attributes  Json                      @default("{}")
+  bank        BlackSwanBank             @relation(fields: [bankId], references: [id], onDelete: Cascade)
+  answers     BlackSwanQuestionAnswer[]
+
+  @@unique([bankId, label])
+  @@index([keys], type: Gin)
+  @@schema("games")
+}
+
+/// A Black Swan prompt ("Name a landlocked country"): a filter over one bank.
+/// Built by `npm run swan:build`, it lands as "draft" and only reaches players
+/// once it's "approved"; "retired" questions stay for old guesses but are
+/// never scheduled.
+model BlackSwanQuestion {
+  id         String                    @id @default(cuid())
+  /// Stable, human-readable id, e.g. "landlocked-countries". The pipeline upserts by it.
+  slug       String                    @unique
+  bankId     String
+  /// Shown to players as a pill: "geography", "science", "actuarial", …
+  category   String
+  prompt     String
+  /// draft | approved | retired
+  status     String                    @default("draft")
+  /// Which recipe built it, e.g. "bank:countries".
+  source     String?
+  notes      String?
+  /// Rule-based questions (src/lib/outlier/): the answer count, tier cutoffs,
+  /// Black Swan and most common answers. Their answers are the bank entities
+  /// that pass the rule, so they have no BlackSwanQuestionAnswer rows.
+  summary    Json?
+  createdAt  DateTime                  @default(now())
+  updatedAt  DateTime                  @updatedAt
+  approvedAt DateTime?
+  bank       BlackSwanBank             @relation(fields: [bankId], references: [id])
+  answers    BlackSwanQuestionAnswer[]
+  schedule   BlackSwanSchedule[]
+  guesses    BlackSwanGuess[]
+
+  @@index([status, category])
+  @@index([bankId])
+  @@schema("games")
+}
+
+/// An entity that answers a question, with its tier for that question. Tiers
+/// are relative to the question's own list, so the same entity can be Mode in
+/// one question and Tail in another. Exactly one answer per question is the
+/// Black Swan (checked when a question is approved).
+model BlackSwanQuestionAnswer {
+  questionId String
+  entityId   String
+  /// mode | expected | sigma | tail | swan
+  tier       String
+  /// Trivia shown with the question's Black Swan.
+  fact       String?
+  question   BlackSwanQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  entity     BlackSwanEntity   @relation(fields: [entityId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, entityId])
+  @@index([entityId])
+  @@schema("games")
+}
+
+/// The day-by-day plan: seven prompts per puzzle date.
+model BlackSwanSchedule {
+  puzzleDate String
+  slot       Int
+  questionId String
+  question   BlackSwanQuestion @relation(fields: [questionId], references: [id])
+
+  @@id([puzzleDate, slot])
+  @@index([questionId])
+  @@schema("games")
+}
+
+/// One row per Black Swan prompt a player opens: created when the prompt's
+/// clock starts, locked when they answer (or time runs out).
+model BlackSwanGuess {
+  id         String            @id @default(cuid())
+  /// The study site's User.id. The foreign key (cascade on delete) is added by SQL in the migration, not modeled here.
+  userId     String
+  /// The puzzle date (YYYY-MM-DD) and which of its seven prompts.
+  puzzleDate String
+  slot       Int
+  questionId String
+  openedAt   DateTime          @default(now())
+  lockedAt   DateTime?
+  /// What the player typed, and the accepted answer it matched (null = miss).
+  input      String?
+  answer     String?
+  tier       String?
+  points     Int?
+  /// The answer's rarity position (0–1), for the chart and the day's tie-break.
+  position   Float?
+  question   BlackSwanQuestion @relation(fields: [questionId], references: [id])
+
+  @@unique([userId, puzzleDate, slot])
+  @@index([questionId, puzzleDate, answer])
+  @@schema("games")
+}
+
+/// Seafarer: one row per challenge a player has charted in a monthly pack.
+/// Progress is per player, not per date: at most one new challenge per local
+/// day (the second unique key), always the next one in the pack. The route is
+/// kept so the expedition chart can ink it on any device. Mirrors a
+/// DailyGamePlay row (gameId "seafarer") for site-wide game stats.
+model SeafarerVoyage {
+  id          String   @id @default(cuid())
+  /// The study site's User.id. The foreign key (cascade on delete) is added by SQL in the migration, not modeled here.
+  userId      String
+  /// Engine pack id, e.g. "shattered-isles".
+  packId      String
+  /// Challenge number within the pack (1-based).
+  number      Int
+  /// The player's local date (YYYY-MM-DD) when they charted it.
+  localDate   String
+  stars       Int
+  /// Days at sea, a day in port per restart included.
+  days        Int
+  cargo       Int      @default(0)
+  restarts    Int      @default(0)
+  /// The final voyage's taps (the proof the server replayed).
+  taps        Json
+  durationSec Int
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, packId, number])
+  @@index([userId, packId, localDate])
+  @@index([packId])
+  @@schema("games")
+}
+
+/// Plays, saves, settings and the Games Premium pass. `userId` columns point at the study site's User table;
+/// the foreign keys are SQL-only (see the migration), because Prisma cannot model a relation across schemas.
+
+/// Which daily games ATLAS hosts, and their order. Rows are keyed by the
+/// engine's game id; games without a row fall back to the catalog defaults.
+model DailyGameSetting {
+  gameId    String   @id
+  enabled   Boolean  @default(true)
+  sortOrder Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@schema("games")
+}
+
+/// One row per player per daily puzzle: created when they open it, completed
+/// when the server has verified their finish. Feeds the leaderboards.
+model DailyGamePlay {
+  id          String    @id @default(cuid())
+  userId      String
+  gameId      String
+  /// "all" for games shared across exams; the exam slug for Assumption Drift.
+  scope       String
+  /// The puzzle's date (YYYY-MM-DD), in the player's local calendar.
+  puzzleDate  String
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+  solved      Boolean   @default(false)
+  durationSec Int?
+  moves       Int?
+  hints       Int?
+  correct     Int?
+  total       Int?
+  /// Black Swan: points (out of 700) and mean rarity position, the tie-break.
+  score       Int?
+  rarity      Float?
+
+  @@unique([userId, gameId, scope, puzzleDate])
+  @@index([gameId, scope, puzzleDate])
+  @@schema("games")
+}
+
+/// A daily game's saved state, as the game engine stores it (one day's progress, or the
+/// player's history for a game), so a puzzle started or finished on one device opens the
+/// same way on another — the website or the iOS app. Keys are the engine's storage keys
+/// ("atlas-games:v3:<game>:<YYYY-MM-DD>" or "atlas-games:v3:<game>:history"); see
+/// src/lib/dailyGameSaves.ts.
+model DailyGameSave {
+  userId    String
+  key       String
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, key])
+  @@schema("games")
+}
+
+/// Games Premium: replay or catch up on this week's daily puzzles. One row per
+/// player who bought (or was given) the pass. Any active paid exam or course
+/// pass also counts as Games Premium (src/lib/gamesPass.ts, hasGamesPremium).
+model GamesPass {
+  userId    String    @id
+  /// When the pass ends; null = open-ended (admin grant).
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@schema("games")
+}
+
+enum PurchaseStatus {
+  PENDING
+  PAID
+  REFUNDED
+  DISPUTED
+
+  @@schema("games")
+}
+
+/// A Games Premium checkout (Stripe, one-time payment), like Purchase but not tied to an exam.
+model GamesPassPurchase {
+  id                    String         @id @default(cuid())
+  userId                String?
+  email                 String
+  status                PurchaseStatus @default(PENDING)
+  amountCents           Int
+  currency              String         @default("usd")
+  passMonths            Int
+  stripeCheckoutSession String         @unique
+  stripePaymentIntent   String?        @unique
+  receiptUrl            String?
+  /// When the pass this purchase extended now ends.
+  accessExpiresAt       DateTime?
+  paidAt                DateTime?
+  refundedAt            DateTime?
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  @@index([userId])
+  @@schema("games")
+}
+
+/// One scheduled Word Web day: the validated puzzle record (the puzzle plus how it was made and
+/// checked). A date is never reassigned once written. Kept filled ahead by the Word Web pipeline
+/// (`pnpm wordweb:plan`); days without a row play a validated evergreen puzzle. Promoted like the
+/// other schedules.
+model WordWebDay {
+  puzzleDate String   @id
+  record     Json
+  createdAt  DateTime @default(now())
+
+  @@schema("games")
+}
+
+/// A validated Word Web puzzle for days the schedule doesn't cover (one per weekday, plus the
+/// built-in fixture's id). `id` is the puzzle id.
+model WordWebEvergreen {
+  id        String   @id
+  record    Json
+  createdAt DateTime @default(now())
+
+  @@schema("games")
+}

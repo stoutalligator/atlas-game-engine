@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-028",
+  "packId": "gh101-028-assumption-drift-hard",
+  "title": "Assumption Drift — Claim Development Factor Revision: Immature Period Runout",
+  "meta": {
+    "difficulty": "hard",
+    "tags": ["claim development factors", "CDF", "loss development", "IBNR", "runout", "triangle"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An actuary develops IBNR using the chain-ladder method on paid claims triangles. The 6-month-to-ultimate development factor (CDF) has historically been 1.15, meaning that at 6 months of development, only 1/1.15 ≈ 86.96% of ultimate claims are paid. Paid claims at 6 months of development are $8.5M. The IBNR estimate is therefore $8.5M × (1.15 − 1) = $1.275M.",
+        "drift": "A review of the most recent diagonal of the triangle reveals that claims are developing faster than historical patterns. The revised 6-month-to-ultimate CDF decreases from 1.15 to 1.08.",
+        "prompt": "What is the impact on the estimated IBNR reserve?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "A lower CDF implies that a larger proportion of ultimate claims are already paid at the 6-month evaluation date — claims are maturing faster than previously assumed. The IBNR is calculated as Paid × (CDF − 1), so as the CDF decreases from 1.15 to 1.08, the IBNR drops from $1.275M to $8.5M × 0.08 = $0.68M, a reduction of approximately $595K. The actuary must investigate whether the faster development reflects a structural change (e.g., improved claims processing speed) or a one-time anomaly before revising the development factors permanently."
+        }
+      }
+    ]
+  }
+}

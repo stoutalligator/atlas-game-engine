@@ -1,0 +1,531 @@
+[
+  {
+    "id": "office-items",
+    "category": "Things in an office",
+    "group": "work",
+    "breadth": 0.35,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Pen",
+        "fit": "Writes in ink.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pencil",
+        "fit": "Writes in graphite.",
+        "familiarity": 5
+      },
+      {
+        "display": "Stapler",
+        "fit": "Fastens papers together.",
+        "familiarity": 5
+      },
+      {
+        "display": "Paperclip",
+        "fit": "Holds a few pages together.",
+        "familiarity": 5
+      },
+      {
+        "display": "Folder",
+        "fit": "Holds loose papers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Scissors",
+        "fit": "Cut paper.",
+        "familiarity": 5
+      },
+      {
+        "display": "Eraser",
+        "fit": "Rubs out pencil marks.",
+        "familiarity": 5
+      },
+      {
+        "display": "Binder",
+        "fit": "Holds hole-punched pages.",
+        "familiarity": 5
+      },
+      {
+        "display": "Calendar",
+        "fit": "Tracks meetings and dates.",
+        "familiarity": 5
+      },
+      {
+        "display": "Printer",
+        "fit": "Puts documents on paper.",
+        "familiarity": 5
+      },
+      {
+        "display": "Monitor",
+        "fit": "The screen on a desk.",
+        "familiarity": 5
+      },
+      {
+        "display": "Keyboard",
+        "fit": "Used to type.",
+        "familiarity": 5
+      },
+      {
+        "display": "Notepad",
+        "fit": "Paper for quick notes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Envelope",
+        "fit": "Holds a letter for mailing.",
+        "familiarity": 5
+      },
+      {
+        "display": "Marker",
+        "fit": "A thick felt-tip pen.",
+        "familiarity": 5
+      },
+      {
+        "display": "Whiteboard",
+        "fit": "A board for meeting notes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cubicle",
+        "fit": "A partitioned workspace.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Desk",
+      "Chair",
+      "Mouse",
+      "Laptop",
+      "Tape",
+      "Ruler",
+      "Shredder",
+      "Copier",
+      "Lamp",
+      "Badge",
+      "Lanyard",
+      "Inbox",
+      "Memo",
+      "Sticky note"
+    ]
+  },
+  {
+    "id": "school-supplies",
+    "category": "School supplies",
+    "group": "work",
+    "breadth": 0.3,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Pencil",
+        "fit": "The classic school writing tool.",
+        "familiarity": 5
+      },
+      {
+        "display": "Backpack",
+        "fit": "Carries books to school.",
+        "familiarity": 5
+      },
+      {
+        "display": "Notebook",
+        "fit": "Bound paper for class notes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Crayon",
+        "fit": "A wax coloring stick.",
+        "familiarity": 5
+      },
+      {
+        "display": "Eraser",
+        "fit": "Fixes pencil mistakes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ruler",
+        "fit": "Measures and draws straight lines.",
+        "familiarity": 5
+      },
+      {
+        "display": "Glue",
+        "fit": "Sticks paper together.",
+        "familiarity": 5
+      },
+      {
+        "display": "Marker",
+        "fit": "Colors and labels.",
+        "familiarity": 5
+      },
+      {
+        "display": "Folder",
+        "fit": "Keeps homework sorted.",
+        "familiarity": 5
+      },
+      {
+        "display": "Chalk",
+        "fit": "Writes on a chalkboard.",
+        "familiarity": 4
+      },
+      {
+        "display": "Compass",
+        "fit": "Draws circles in geometry class.",
+        "familiarity": 4
+      },
+      {
+        "display": "Protractor",
+        "fit": "Measures angles.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lunchbox",
+        "fit": "Carries lunch to school.",
+        "familiarity": 5
+      },
+      {
+        "display": "Calculator",
+        "fit": "Does arithmetic for math class.",
+        "familiarity": 5
+      }
+    ],
+    "alsoValid": [
+      "Scissors",
+      "Pen",
+      "Binder",
+      "Paper",
+      "Textbook",
+      "Sharpener",
+      "Stapler",
+      "Index card",
+      "Planner",
+      "Glue stick"
+    ]
+  },
+  {
+    "id": "occupations",
+    "category": "Jobs",
+    "group": "work",
+    "breadth": 0.7,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Teacher",
+        "fit": "Leads a classroom.",
+        "familiarity": 5
+      },
+      {
+        "display": "Nurse",
+        "fit": "Cares for patients.",
+        "familiarity": 5
+      },
+      {
+        "display": "Chef",
+        "fit": "Runs a restaurant kitchen.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pilot",
+        "fit": "Flies airplanes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Farmer",
+        "fit": "Grows crops and raises animals.",
+        "familiarity": 5
+      },
+      {
+        "display": "Baker",
+        "fit": "Makes bread and pastries.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lawyer",
+        "fit": "Gives legal advice.",
+        "familiarity": 5
+      },
+      {
+        "display": "Plumber",
+        "fit": "Fixes pipes.",
+        "familiarity": 5
+      },
+      {
+        "display": "Dentist",
+        "fit": "Cares for teeth.",
+        "familiarity": 5
+      },
+      {
+        "display": "Artist",
+        "fit": "Makes paintings and sculpture.",
+        "familiarity": 5
+      },
+      {
+        "display": "Author",
+        "fit": "Writes books.",
+        "familiarity": 5
+      },
+      {
+        "display": "Barber",
+        "fit": "Cuts hair.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tailor",
+        "fit": "Makes and alters clothes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mechanic",
+        "fit": "Repairs vehicles.",
+        "familiarity": 5
+      },
+      {
+        "display": "Engineer",
+        "fit": "Designs machines and structures.",
+        "familiarity": 5
+      },
+      {
+        "display": "Florist",
+        "fit": "Arranges and sells flowers.",
+        "familiarity": 4
+      },
+      {
+        "display": "Actuary",
+        "fit": "Measures financial risk with math and statistics.",
+        "familiarity": 4
+      },
+      {
+        "display": "Librarian",
+        "fit": "Looks after a library's books.",
+        "familiarity": 5
+      },
+      {
+        "display": "Architect",
+        "fit": "Designs buildings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Carpenter",
+        "fit": "Builds with wood.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Doctor",
+      "Banker",
+      "Butcher",
+      "Editor",
+      "Judge",
+      "Painter",
+      "Waiter",
+      "Cashier",
+      "Jeweler",
+      "Surgeon",
+      "Analyst",
+      "Scientist",
+      "Plumber",
+      "Sailor",
+      "Welder",
+      "Accountant"
+    ]
+  },
+  {
+    "id": "classroom",
+    "category": "Things in a classroom",
+    "group": "work",
+    "breadth": 0.55,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Desk",
+        "fit": "Where each student sits.",
+        "familiarity": 5
+      },
+      {
+        "display": "Chalkboard",
+        "fit": "Written on with chalk.",
+        "familiarity": 5
+      },
+      {
+        "display": "Whiteboard",
+        "fit": "Written on with markers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Globe",
+        "fit": "A spinning map of the world.",
+        "familiarity": 5
+      },
+      {
+        "display": "Clock",
+        "fit": "Tells the time until the bell.",
+        "familiarity": 5
+      },
+      {
+        "display": "Map",
+        "fit": "Hangs on the classroom wall.",
+        "familiarity": 4
+      },
+      {
+        "display": "Poster",
+        "fit": "Decorates the walls.",
+        "familiarity": 4
+      },
+      {
+        "display": "Locker",
+        "fit": "Stores a student's things.",
+        "familiarity": 4
+      },
+      {
+        "display": "Chair",
+        "fit": "A seat at each desk.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pencil",
+        "fit": "For writing assignments.",
+        "familiarity": 5
+      },
+      {
+        "display": "Textbook",
+        "fit": "The course reader.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bookshelf",
+        "fit": "Holds the class library.",
+        "familiarity": 4
+      },
+      {
+        "display": "Projector",
+        "fit": "Shows slides on a screen.",
+        "familiarity": 4
+      },
+      {
+        "display": "Teacher",
+        "fit": "Leads the class.",
+        "familiarity": 5
+      },
+      {
+        "display": "Student",
+        "fit": "Sits in the classroom to learn.",
+        "familiarity": 5
+      },
+      {
+        "display": "Calendar",
+        "fit": "Tracks dates and holidays.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Eraser",
+      "Ruler",
+      "Backpack",
+      "Bell",
+      "Flag",
+      "Crayon",
+      "Easel",
+      "Stapler",
+      "Notebook",
+      "Homework",
+      "Quiz",
+      "Recess",
+      "Lesson"
+    ]
+  },
+  {
+    "id": "meeting-words",
+    "category": "Office meeting words",
+    "group": "work",
+    "breadth": 0.7,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Agenda",
+        "fit": "The list of topics for a meeting.",
+        "familiarity": 5
+      },
+      {
+        "display": "Minutes",
+        "fit": "The written record of a meeting.",
+        "familiarity": 4
+      },
+      {
+        "display": "Deadline",
+        "fit": "When the work is due.",
+        "familiarity": 5
+      },
+      {
+        "display": "Memo",
+        "fit": "A short written message at work.",
+        "familiarity": 4
+      },
+      {
+        "display": "Budget",
+        "fit": "The money planned for a project.",
+        "familiarity": 5
+      },
+      {
+        "display": "Project",
+        "fit": "A piece of work with a goal.",
+        "familiarity": 5
+      },
+      {
+        "display": "Report",
+        "fit": "A written summary of findings.",
+        "familiarity": 5
+      },
+      {
+        "display": "Email",
+        "fit": "Messages sent to colleagues.",
+        "familiarity": 5
+      },
+      {
+        "display": "Invoice",
+        "fit": "A bill sent to a client.",
+        "familiarity": 4
+      },
+      {
+        "display": "Proposal",
+        "fit": "A plan put forward for approval.",
+        "familiarity": 4
+      },
+      {
+        "display": "Schedule",
+        "fit": "The plan of when things happen.",
+        "familiarity": 5
+      },
+      {
+        "display": "Timeline",
+        "fit": "Key dates laid out in order.",
+        "familiarity": 4
+      },
+      {
+        "display": "Update",
+        "fit": "News on how the work is going.",
+        "familiarity": 4
+      },
+      {
+        "display": "Feedback",
+        "fit": "Comments on someone's work.",
+        "familiarity": 4
+      },
+      {
+        "display": "Kickoff",
+        "fit": "The first meeting of a project.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Briefing",
+      "Slides",
+      "Notes",
+      "Goal",
+      "Task",
+      "Plan",
+      "Review",
+      "Summary",
+      "Calendar",
+      "Conference",
+      "Chart"
+    ]
+  }
+]

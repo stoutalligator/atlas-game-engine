@@ -6,6 +6,17 @@ import "./styles/seafarer.css";
 export { AtlasGame, type AtlasGameProps } from "./AtlasGame.js";
 export { GAME_CATALOG, GAME_IDS, getGameInfo, isGameId } from "./catalog.js";
 export type { GameAccent, GameInfo } from "./catalog.js";
+export {
+  GAME_PACKS,
+  PACK_SIZE,
+  gamesInPack,
+  getLatestPack,
+  getPack,
+  listPacks,
+  packsForGame,
+  unpackagedGames,
+} from "./packs.js";
+export type { GamePack, PackStatus } from "./packs.js";
 export { GameIcon } from "./ui/GameIcon.js";
 
 // Individual games

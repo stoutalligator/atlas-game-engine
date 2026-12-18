@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-024",
+  "packId": "gh101-024-assumption-drift-medium",
+  "title": "Assumption Drift — Coordination of Benefits: Subrogation Recovery Rate Improves",
+  "meta": {
+    "difficulty": "medium",
+    "tags": ["coordination of benefits", "COB", "subrogation", "recovery", "net claims"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group health insurer pays claims and then pursues subrogation recoveries — recouping amounts from third parties (e.g., auto insurers, liability carriers) when a covered member's illness or injury was caused by a third party. Currently the insurer recovers $2.50 PMPM on average through subrogation, which is credited against net incurred claims in the experience calculation.",
+        "drift": "The insurer contracts with a specialized subrogation vendor that improves identification and collection, increasing the average subrogation recovery from $2.50 PMPM to $4.80 PMPM.",
+        "prompt": "What is the impact on the plan's net incurred claims PMPM used for renewal pricing?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "Subrogation recoveries are subtracted from gross paid claims to arrive at net incurred claims used in experience rating and renewal pricing. Increasing recoveries from $2.50 to $4.80 PMPM reduces net incurred claims by $2.30 PMPM. This improvement in recovery rate directly benefits the plan by lowering the claims base against which the renewal rate is calculated, though the vendor fee must be netted out when assessing the true economic benefit."
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,105 @@
+[
+  {
+    "id": "computer-gear",
+    "category": "Computer gear",
+    "group": "tech",
+    "breadth": 0.4,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Mouse",
+        "fit": "Moves the pointer on screen.",
+        "familiarity": 5
+      },
+      {
+        "display": "Keyboard",
+        "fit": "Types letters and numbers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Monitor",
+        "fit": "The computer's screen.",
+        "familiarity": 5
+      },
+      {
+        "display": "Laptop",
+        "fit": "A portable computer.",
+        "familiarity": 5
+      },
+      {
+        "display": "Printer",
+        "fit": "Puts documents on paper.",
+        "familiarity": 5
+      },
+      {
+        "display": "Speaker",
+        "fit": "Plays the computer's sound.",
+        "familiarity": 5
+      },
+      {
+        "display": "Webcam",
+        "fit": "A camera for video calls.",
+        "familiarity": 5
+      },
+      {
+        "display": "Router",
+        "fit": "Shares the internet connection.",
+        "familiarity": 4
+      },
+      {
+        "display": "Charger",
+        "fit": "Powers up the battery.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cable",
+        "fit": "Connects devices.",
+        "familiarity": 4
+      },
+      {
+        "display": "Tablet",
+        "fit": "A touchscreen computer.",
+        "familiarity": 5
+      },
+      {
+        "display": "Headphones",
+        "fit": "Let you listen privately.",
+        "familiarity": 5
+      },
+      {
+        "display": "Modem",
+        "fit": "Connects the home to the internet.",
+        "familiarity": 4
+      },
+      {
+        "display": "Battery",
+        "fit": "Stores power for a laptop.",
+        "familiarity": 4
+      },
+      {
+        "display": "Microphone",
+        "fit": "Picks up your voice.",
+        "familiarity": 5
+      },
+      {
+        "display": "Scanner",
+        "fit": "Copies paper into the computer.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Screen",
+      "Server",
+      "Trackpad",
+      "Stylus",
+      "Desktop",
+      "Hard drive",
+      "Flash drive",
+      "Dock",
+      "Hub",
+      "Adapter",
+      "Fan",
+      "Chip"
+    ]
+  }
+]

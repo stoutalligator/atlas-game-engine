@@ -3,6 +3,19 @@
 
 export { GAME_CATALOG, GAME_IDS, SEAFARER_TILES, getGameInfo, isGameId } from "./catalog.js";
 export type { GameAccent, GameInfo } from "./catalog.js";
+export {
+  GAME_PACKS,
+  PACK_SIZE,
+  gamesInPack,
+  getLatestPack,
+  getPack,
+  latestLivePack,
+  listPacks,
+  packsForGame,
+  unpackagedGames,
+  visiblePacks,
+} from "./packs.js";
+export type { GamePack, PackStatus } from "./packs.js";
 export { GameIcon } from "./ui/GameIcon.js";
 export { EPOCH, formatDateLabel, localDateKey, puzzleNumber } from "./core/daily.js";
 export {
@@ -70,3 +83,32 @@ export {
   parsePuttyHoleId,
   puttyHoleId,
 } from "./games/putty/schedule.js";
+
+// Putty review vocabulary (pure constants), for hosts' browser code such as the bug-report form.
+export {
+  PUTTY_BUG_CATEGORIES,
+  PUTTY_HOLE_STATUSES,
+  PUTTY_REJECT_REASONS,
+  isPuttyBugCategory,
+  isPuttyRejectReason,
+} from "./games/putty/content/constants.js";
+export type { PuttyBugCategory, PuttyRejectReason } from "./games/putty/content/constants.js";
+
+// Box Plot review vocabulary (pure constants), for hosts' browser code.
+export {
+  BOX_PLOT_LIBRARY_REVIEWER,
+  BOX_PLOT_REJECT_REASONS,
+  isBoxPlotRejectReason,
+} from "./games/box-plot/content/constants.js";
+export type { BoxPlotRejectReason } from "./games/box-plot/content/constants.js";
+export {
+  DOODLE_REJECT_REASONS,
+  DOODLE_SUBMISSION_RETENTION_DAYS,
+  isDoodleRejectReason,
+} from "./games/doodle/content/constants.js";
+export type { DoodleRejectReason } from "./games/doodle/content/constants.js";
+export {
+  SEAFARER_SEASONS,
+  liveChallenge,
+  seasonPack,
+} from "./games/seafarer/content/schedule.js";

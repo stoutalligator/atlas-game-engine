@@ -1,0 +1,204 @@
+[
+  {
+    "id": "art-supplies",
+    "category": "Art supplies",
+    "group": "art",
+    "breadth": 0.35,
+    "ambiguity": 0.5,
+    "answers": [
+      {
+        "display": "Paint",
+        "fit": "Colored liquid for pictures.",
+        "familiarity": 5
+      },
+      {
+        "display": "Brush",
+        "fit": "Spreads paint.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pencil",
+        "fit": "For sketching.",
+        "familiarity": 5
+      },
+      {
+        "display": "Crayon",
+        "fit": "A wax coloring stick.",
+        "familiarity": 5
+      },
+      {
+        "display": "Marker",
+        "fit": "A felt-tip coloring pen.",
+        "familiarity": 5
+      },
+      {
+        "display": "Canvas",
+        "fit": "Fabric stretched for painting.",
+        "familiarity": 5
+      },
+      {
+        "display": "Easel",
+        "fit": "Holds a canvas upright.",
+        "familiarity": 5
+      },
+      {
+        "display": "Clay",
+        "fit": "Shaped into sculptures.",
+        "familiarity": 5
+      },
+      {
+        "display": "Chalk",
+        "fit": "Draws on sidewalks and boards.",
+        "familiarity": 4
+      },
+      {
+        "display": "Palette",
+        "fit": "A board for mixing paint.",
+        "familiarity": 4
+      },
+      {
+        "display": "Charcoal",
+        "fit": "A black stick for drawing.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pastel",
+        "fit": "A soft chalky color stick.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sketchbook",
+        "fit": "A book of drawing paper.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ink",
+        "fit": "Used with pens and brushes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Glitter",
+        "fit": "Sparkly bits for crafts.",
+        "familiarity": 4
+      },
+      {
+        "display": "Glue",
+        "fit": "Sticks crafts together.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Eraser",
+      "Scissors",
+      "Paper",
+      "Watercolor",
+      "Acrylic",
+      "Smock",
+      "Stencil",
+      "Ruler",
+      "Tape",
+      "Sponge",
+      "Pen"
+    ]
+  },
+  {
+    "id": "art-forms",
+    "category": "Kinds of art",
+    "group": "art",
+    "breadth": 0.65,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Painting",
+        "fit": "Pictures made with paint.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sculpture",
+        "fit": "Art carved or shaped in three dimensions.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pottery",
+        "fit": "Bowls and vases shaped from clay.",
+        "familiarity": 5
+      },
+      {
+        "display": "Drawing",
+        "fit": "Pictures made with pencil or pen.",
+        "familiarity": 5
+      },
+      {
+        "display": "Collage",
+        "fit": "Art made by gluing pieces together.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mosaic",
+        "fit": "Pictures made from small tiles.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mural",
+        "fit": "A painting on a wall.",
+        "familiarity": 4
+      },
+      {
+        "display": "Origami",
+        "fit": "The art of folding paper.",
+        "familiarity": 5
+      },
+      {
+        "display": "Weaving",
+        "fit": "Making cloth by crossing threads.",
+        "familiarity": 4
+      },
+      {
+        "display": "Knitting",
+        "fit": "Making fabric with yarn and needles.",
+        "familiarity": 4
+      },
+      {
+        "display": "Etching",
+        "fit": "Prints made from lines cut into metal.",
+        "familiarity": 3
+      },
+      {
+        "display": "Portrait",
+        "fit": "A picture of a person.",
+        "familiarity": 4
+      },
+      {
+        "display": "Carving",
+        "fit": "Shaping wood or stone with tools.",
+        "familiarity": 4
+      },
+      {
+        "display": "Ceramics",
+        "fit": "Art made from fired clay.",
+        "familiarity": 4
+      },
+      {
+        "display": "Quilting",
+        "fit": "Sewing patterned blankets.",
+        "familiarity": 3
+      },
+      {
+        "display": "Graffiti",
+        "fit": "Art sprayed on walls.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Sketch",
+      "Print",
+      "Film",
+      "Animation",
+      "Engraving",
+      "Embroidery",
+      "Batik",
+      "Landscape",
+      "Still life"
+    ]
+  }
+]

@@ -1,7 +1,7 @@
 import { addDays } from "./daily.js";
 import type { GameHistory, GameId, GameStats, GameStorage } from "./types.js";
 
-const PREFIX = "atlas-games:v2";
+const PREFIX = "atlas-games:v3";
 
 export const progressKey = (gameId: GameId, date: string) => `${PREFIX}:${gameId}:${date}`;
 export const historyKey = (gameId: GameId) => `${PREFIX}:${gameId}:history`;

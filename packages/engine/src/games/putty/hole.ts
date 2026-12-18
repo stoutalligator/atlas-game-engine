@@ -1,5 +1,5 @@
 // Putty's daily hole: a par 3, 4 or 5 at real golf scale (about 140 m to
-// 555 m), played with a bag of nine items. Tee at the origin, the hole running
+// 555 m), played with a bag of items. Tee at the origin, the hole running
 // up +y: a mown fairway along a centre line (straight, or a dogleg), rough
 // either side out to the out-of-bounds line, trees, sand and water, and a
 // pitched green whose slopes roll a croquet ball or a soccer ball. Each hole
@@ -11,6 +11,7 @@
 // (everything flies twice as far) or a glacier with an icy fairway.
 
 import { type Rng, mulberry32 } from "../../core/rng.js";
+import type { ItemId } from "./items.js";
 import {
   type DayLook,
   type DecorKind,
@@ -150,7 +151,16 @@ export type HoleFeature =
   | "rooftops"
   | "dunes"
   | "moon"
-  | "glacier";
+  | "glacier"
+  // Signature holes, after famous real ones (see `SIGNATURE_EPOCH` in day.ts).
+  | "postageStamp"
+  | "goldenBell"
+  | "roadHole"
+  | "cliffCarry"
+  | "churchPews"
+  // Rare holes added later (in the weekend draw from `RARE_V2_EPOCH`).
+  | "nightGolf"
+  | "underwater";
 
 export interface FeatureSpec {
   name: string;
@@ -159,7 +169,18 @@ export interface FeatureSpec {
   rare?: boolean;
   /** Played in this park whatever the day's park would have been. */
   theme?: ThemeId;
+  /** A signature hole: on its own calendar, never in the weekly draw. */
+  signature?: boolean;
+  /** The real hole a signature hole is modelled on, for its title card. */
+  inspiredBy?: string;
+  /** Its own length range, metres (otherwise by par and day). */
+  length?: [number, number];
+  /** A rare hole first drawn in weeks from this Monday on (so earlier weeks stay as they were). */
+  since?: string;
 }
+
+/** The Monday the later rare holes join the weekend draw. */
+export const RARE_V2_EPOCH = "2027-01-11";
 
 export const FEATURES: Record<HoleFeature, FeatureSpec> = {
   classic: { name: "Parkland", pars: [3, 4, 5] },
@@ -182,6 +203,50 @@ export const FEATURES: Record<HoleFeature, FeatureSpec> = {
   dunes: { name: "Dune Sea", pars: [4, 5], rare: true, theme: "dunes" },
   moon: { name: "The Moon", pars: [4, 5], rare: true, theme: "moon" },
   glacier: { name: "Glacier", pars: [4, 5], rare: true, theme: "glacier" },
+  postageStamp: {
+    name: "Postage Stamp",
+    pars: [3],
+    signature: true,
+    inspiredBy: "Royal Troon's 8th",
+    length: [112, 128],
+  },
+  goldenBell: {
+    name: "Golden Bell",
+    pars: [3],
+    signature: true,
+    inspiredBy: "Augusta National's 12th",
+    length: [140, 152],
+  },
+  roadHole: {
+    name: "Road Hole",
+    pars: [4],
+    signature: true,
+    inspiredBy: "the Old Course's 17th",
+    length: [395, 420],
+  },
+  cliffCarry: {
+    name: "Cliffside Carry",
+    pars: [3],
+    signature: true,
+    theme: "seaside",
+    inspiredBy: "Cypress Point's 16th",
+    length: [175, 192],
+  },
+  churchPews: {
+    name: "Church Pews",
+    pars: [4],
+    signature: true,
+    inspiredBy: "Oakmont's 3rd",
+    length: [375, 405],
+  },
+  nightGolf: { name: "Night Golf", pars: [4, 5], rare: true, theme: "night", since: RARE_V2_EPOCH },
+  underwater: {
+    name: "Under the Sea",
+    pars: [4, 5],
+    rare: true,
+    theme: "reef",
+    since: RARE_V2_EPOCH,
+  },
 };
 
 /**
@@ -189,7 +254,7 @@ export const FEATURES: Record<HoleFeature, FeatureSpec> = {
  * is the drop off the edge; on a glacier, a crevasse. They all play the same:
  * a stroke, and the shot again from where it was played.
  */
-export type Liquid = "water" | "lava" | "sky" | "street" | "crevasse";
+export type Liquid = "water" | "lava" | "sky" | "street" | "crevasse" | "trench";
 
 export const LIQUIDS: Record<
   Liquid,
@@ -224,6 +289,14 @@ export const LIQUIDS: Record<
     banner: "Down a crevasse! +1 stroke",
     wet: false,
   },
+
+  trench: {
+    name: "Trench",
+    mark: "🌊",
+    tile: "Trench +1",
+    banner: "Into the trench! +1 stroke",
+    wet: true,
+  },
 };
 
 /**
@@ -247,6 +320,9 @@ export interface Deck {
   play: boolean;
 }
 
+/** Floating islands with rocky undersides to play across (not roofs). */
+export const islesOf = (h: Pick<GolfHole, "feature">) => h.feature === "skyIslands";
+
 /** A hole's name: a coastline in a park without a sea is on a lake. */
 export function featureName(h: Pick<GolfHole, "feature" | "theme">): string {
   if (h.feature === "coast") return h.theme === "seaside" ? "Ocean Cliffs" : "Lakeshore";
@@ -260,6 +336,8 @@ export function holeRule(h: Pick<GolfHole, "feature">): string | undefined {
       return "Low gravity · shots fly and roll twice as far";
     case "glacier":
       return "Icy fairway · the ball rolls further";
+    case "underwater":
+      return "Underwater · shots carry a little shorter · the current pushes like wind";
     default:
       return undefined;
   }
@@ -309,6 +387,12 @@ export interface GolfHole {
   floor?: number;
   /** A sea of dunes: grass only on these oases, sand everywhere else. */
   oases?: Patch[];
+  /** Under the sea: share of the usual carry and roll a shot keeps in the water. */
+  murk?: number;
+  /** The items dealt for this hole (from `BAG_EPOCH`; before it, the classic nine). */
+  bag?: ItemId[];
+  /** Which tuning of the items it's played with: 2 with a dealt bag (see `specOf`). */
+  kit?: number;
 }
 
 export type Lie = "tee" | "fairway" | "fringe" | "green" | "rough" | "sand" | "water" | "oob";
@@ -534,27 +618,6 @@ export function pastShore(h: Pick<GolfHole, "sea">, s: number, d: number): numbe
   const side = d >= 0 ? 1 : -1;
   if (!seaOn(h.sea, side)) return Number.NEGATIVE_INFINITY;
   return side * d - shoreAt(h, s, side);
-}
-
-/** Lies looked up on a fine grid, for drawing (play always uses `lieAt`). */
-const LIE_STEP = 0.5;
-const LIES: Lie[] = ["tee", "fairway", "rough", "sand", "green", "fringe", "water", "oob"];
-const lieGrids = new WeakMap<GolfHole, Map<number, number>>();
-export function lieNear(h: GolfHole, x: number, y: number): Lie {
-  let m = lieGrids.get(h);
-  if (!m) {
-    m = new Map();
-    lieGrids.set(h, m);
-  }
-  const i = Math.round(x / LIE_STEP);
-  const j = Math.round(y / LIE_STEP);
-  const key = i * 65536 + j;
-  let v = m.get(key);
-  if (v === undefined) {
-    v = LIES.indexOf(lieAt(h, i * LIE_STEP, j * LIE_STEP));
-    m.set(key, v);
-  }
-  return LIES[v];
 }
 
 // ── the green's surface ───────────────────────────────────────────────────
@@ -835,13 +898,17 @@ export function generateHole(
   // Length and shape: short and straight early in the week, long with doglegs later.
   const L = LENGTHS[par];
   // On the Moon everything goes twice as far, so the hole is too.
-  const length = Math.round(
-    (lerp(L.min, L.max, lv) + rng() * L.spread) * (is("moon") ? MOON_LENGTH : 1),
-  );
+  const own = FEATURES[feature].length;
+  const length = own
+    ? Math.round(lerp(own[0], own[1], rng()))
+    : Math.round(
+        (lerp(L.min, L.max, lv) + rng() * L.spread) *
+          (is("moon") ? MOON_LENGTH : is("underwater") ? UNDERWATER_LENGTH : 1),
+      );
   let doglegs = 0;
   if (is("sBend")) doglegs = 2;
-  else if (is("lakeDogleg")) doglegs = 1;
-  else if (par === 4 && !is("island", "lakeCarry", "chute"))
+  else if (is("lakeDogleg", "roadHole")) doglegs = 1;
+  else if (par === 4 && !is("island", "lakeCarry", "chute", "churchPews"))
     doglegs = level >= 1 && rng() < 0.3 + lv * 0.5 ? 1 : 0;
   else if (par === 5 && !is("lakeCarry", "chute"))
     doglegs = level >= 2 && rng() < 0.35 + lv * 0.55 ? (level >= 5 && rng() < 0.45 ? 2 : 1) : 0;
@@ -860,7 +927,8 @@ export function generateHole(
           : [0.5 + rng() * 0.12];
     let s0 = 0;
     let p = line[0];
-    let side = rng() < 0.5 ? -1 : 1;
+    // The Road Hole bends right, round the old sheds.
+    let side = is("roadHole") ? -1 : rng() < 0.5 ? -1 : 1;
     for (const f of at) {
       const seg = f * length - s0;
       p = { x: p.x + Math.cos(heading) * seg, y: p.y + Math.sin(heading) * seg };
@@ -868,9 +936,11 @@ export function generateHole(
       s0 = f * length;
       const turn = is("lakeDogleg")
         ? 0.6 + rng() * 0.25
-        : is("sBend")
-          ? 0.42 + rng() * 0.12
-          : 0.32 + rng() * (0.18 + lv * 0.2);
+        : is("roadHole")
+          ? 0.4 + rng() * 0.1
+          : is("sBend")
+            ? 0.42 + rng() * 0.12
+            : 0.32 + rng() * (0.18 + lv * 0.2);
       heading += side * turn;
       if (is("sBend") || (doglegs === 2 && rng() < 0.6)) side = -side;
     }
@@ -896,13 +966,18 @@ export function generateHole(
       : (fairwayHalf + lerp(38, 22, lv) + rng() * 6) * (is("moon") ? 1.35 : 1);
 
   // The green: an ellipse round the end of the line, smaller later in the week.
-  const gr = (lerp(17, 10.5, lv) + rng() * 2.5 + (is("island") ? 3 : 0)) * (is("moon") ? 1.3 : 1);
+  const gr0 = (lerp(17, 10.5, lv) + rng() * 2.5 + (is("island") ? 3 : 0)) * (is("moon") ? 1.3 : 1);
+  // A postage stamp of a green; the Golden Bell's and the Road Hole's wide and shallow.
+  const gr = is("postageStamp") ? 7.5 : gr0;
+  const shallow = is("goldenBell", "roadHole");
   const green: Green = {
     x: pin0.x,
     y: pin0.y,
-    rx: gr * (0.85 + rng() * 0.3),
-    ry: gr * (0.7 + rng() * 0.25),
-    rot: endHeading + (rng() - 0.5) * 0.8,
+    rx: shallow ? 15 + rng() * 2 : gr * (0.85 + rng() * 0.3),
+    ry: shallow ? 6.5 + rng() * 1 : gr * (0.7 + rng() * 0.25),
+    rot: shallow
+      ? endHeading + Math.PI / 2 + (rng() - 0.5) * 0.3
+      : endHeading + (rng() - 0.5) * 0.8,
     tiltDir: rng() * Math.PI * 2,
     grade: lerp(0.008, 0.02, lv) + rng() * 0.008,
     tier: null,
@@ -981,13 +1056,15 @@ export function generateHole(
     water: [],
     liquid: is("volcano")
       ? "lava"
-      : is("skyIslands")
-        ? "sky"
-        : is("rooftops")
-          ? "street"
-          : is("glacier")
-            ? "crevasse"
-            : "water",
+      : is("underwater")
+        ? "trench"
+        : is("skyIslands")
+          ? "sky"
+          : is("rooftops")
+            ? "street"
+            : is("glacier")
+              ? "crevasse"
+              : "water",
     sea: null,
     trees: [],
     decor: [],
@@ -1003,6 +1080,7 @@ export function generateHole(
   };
   if (is("moon")) hole.gravity = MOON_GRAVITY;
   if (is("glacier")) hole.ice = true;
+  if (is("underwater")) hole.murk = UNDERWATER_MURK;
   hole.length = alongLine(hole, pin.x, pin.y).s;
   const scale = hole.length / 500;
 
@@ -1040,9 +1118,17 @@ export function generateHole(
       rot: green.rot,
       isle,
     });
-  } else if (is("lakeCarry")) {
-    const s0 = Math.max(35, greenFront - (par === 3 ? 95 : 70) - rng() * 15);
-    const s1 = greenFront - 5 - rng() * 6;
+  } else if (is("goldenBell")) {
+    // Rae's Creek: a narrow creek right across, just short of the green.
+    const s = greenFront - 9 - rng() * 3;
+    const { p, a } = pointAlong(hole, s);
+    hole.water.push({ x: p.x, y: p.y, rx: corridor + 8, ry: 3.5 + rng(), rot: a + Math.PI / 2 });
+  } else if (is("lakeCarry", "cliffCarry")) {
+    const cliff = is("cliffCarry");
+    const s0 = cliff
+      ? 30 + rng() * 8
+      : Math.max(35, greenFront - (par === 3 ? 95 : 70) - rng() * 15);
+    const s1 = greenFront - (cliff ? 3 : 5) - rng() * (cliff ? 3 : 6);
     const { p, a } = pointAlong(hole, (s0 + s1) / 2);
     hole.water.push({
       x: p.x,
@@ -1110,7 +1196,9 @@ export function generateHole(
       };
       if (clearOfTeeAndGreen(crack.x, crack.y, 8)) hole.water.push(crack);
     }
-  } else if (is("skyIslands", "rooftops", "moon", "dunes")) {
+  } else if (
+    is("skyIslands", "rooftops", "moon", "dunes", "postageStamp", "roadHole", "churchPews")
+  ) {
     // No ponds: the drops, the dust or the sand are the trouble here (an
     // oasis gets its pool below).
   } else if (is("lakeDogleg") && corners.length) {
@@ -1203,7 +1291,7 @@ export function generateHole(
     (!!hole.decks &&
       !hole.decks.some((d) => d.play && onDeck(d, b.x, b.y, Math.max(b.rx, b.ry) + 2)));
   // The dunes are all sand already.
-  const sandy = !is("dunes");
+  const sandy = !is("dunes", "postageStamp", "goldenBell", "roadHole", "cliffCarry", "churchPews");
   const fb = par === 3 || !sandy ? 0 : 1 + Math.floor(rng() * (1 + level * 0.4));
   for (let k = 0; k < fb; k++) {
     const s = (lerp(0.42, 0.68, rng()) + (k ? 0.1 : 0)) * hole.length;
@@ -1235,6 +1323,7 @@ export function generateHole(
     }
   }
   if (is("moon")) moonDust(hole, rng);
+  signatureSand(hole, rng, endHeading);
   const gb = is("island") || !sandy ? 0 : 1 + Math.floor(rng() * (1.5 + lv * 2));
   for (let k = 0; k < gb; k++) {
     const a = endHeading + Math.PI + (rng() - 0.5) * Math.PI * 1.6;
@@ -1353,6 +1442,7 @@ export function generateHole(
   hole.decor = hole.decks
     ? deckScenery(rng, hole, treeKinds)
     : scenery(rng, hole, bare ? [] : treeKinds);
+  signatureDressing(hole, rng, endHeading);
   // Ponds lie level, just below the lowest point of their banks; an island
   // stands well clear of its water.
   for (const w of hole.water) {
@@ -1386,7 +1476,21 @@ export function generateHole(
 const MOON_LENGTH = 1.9;
 export const MOON_GRAVITY = 0.5;
 /** Rare holes with no pond tucked by the green. */
-const NO_GREEN_POND: HoleFeature[] = ["skyIslands", "rooftops", "moon", "dunes", "glacier"];
+const NO_GREEN_POND: HoleFeature[] = [
+  "skyIslands",
+  "rooftops",
+  "moon",
+  "dunes",
+  "glacier",
+  "postageStamp",
+  "goldenBell",
+  "roadHole",
+  "cliffCarry",
+  "churchPews",
+];
+/** Under the sea: the hole's a little shorter, and a shot keeps this share of its carry and roll. */
+const UNDERWATER_LENGTH = 0.85;
+export const UNDERWATER_MURK = 0.85;
 
 /**
  * Islands in the sky or roofs downtown, end to end up the hole with drops
@@ -1520,7 +1624,7 @@ function moonDust(h: GolfHole, rng: Rng) {
  * or the towers of the city round the roofs, each with a tree or two.
  */
 function deckScenery(rng: Rng, h: GolfHole, kinds: Tree["kind"][]): Decor[] {
-  const isles = h.feature === "skyIslands";
+  const isles = islesOf(h);
   const out: Decor[] = [];
   const decks = h.decks ?? [];
   const clear = (x: number, y: number, r: number) =>
@@ -1634,7 +1738,7 @@ function makeTerrain(h: GolfHole, rng: Rng) {
   }
   // Up or down hill overall, by a few metres.
   let drop = (rng() - 0.5) * 2 * lerp(3, 8, lv) * Math.min(1, h.length / 400);
-  if (f === "highTee" || f === "valley") drop = -Math.abs(drop) - 2;
+  if (f === "highTee" || f === "valley" || f === "cliffCarry") drop = -Math.abs(drop) - 2;
   const dx = h.pin.x - h.tee.x;
   const dy = h.pin.y - h.tee.y;
   const len = Math.hypot(dx, dy) || 1;
@@ -1656,7 +1760,7 @@ function makeTerrain(h: GolfHole, rng: Rng) {
     T.forms.push({ kind: "mesa", x: g.x, y: g.y, r: gr + 7, w: 14, h: 3.5 + rng() * 2.5 });
   if (f === "punchbowl")
     T.forms.push({ kind: "ring", x: g.x, y: g.y, r: gr + 10, w: 10, h: 2.6 + rng() * 1.6 });
-  if (f === "highTee")
+  if (f === "highTee" || f === "cliffCarry")
     T.forms.push({ kind: "mesa", x: h.tee.x, y: h.tee.y, r: 26, w: 36, h: 7 + rng() * 5 });
   if (f === "canyon" || f === "volcano") {
     T.wall = f === "volcano" ? 42 + rng() * 14 : 28 + rng() * 14;
@@ -1736,4 +1840,104 @@ function scenery(rng: Rng, hole: GolfHole, kinds: Tree["kind"][]): Decor[] {
     });
   }
   return out;
+}
+
+/** Patches round the green at `n` angles from the approach, `out` metres past its edge. */
+function aroundGreen(h: GolfHole, a: number, out: number): Vec2 {
+  const g = h.green;
+  const ux = Math.cos(a - g.rot);
+  const uy = Math.sin(a - g.rot);
+  const edge = 1 / Math.hypot(ux / g.rx, uy / g.ry);
+  return { x: g.x + Math.cos(a) * (edge + out), y: g.y + Math.sin(a) * (edge + out) };
+}
+
+/** The signature holes' own bunkers. */
+function signatureSand(h: GolfHole, rng: Rng, endHeading: number) {
+  const back = endHeading;
+  const front = endHeading + Math.PI;
+  const pot = (c: Vec2, r: number) =>
+    h.sand.push({ x: c.x, y: c.y, rx: r, ry: r * (0.85 + rng() * 0.15), rot: rng() * Math.PI });
+  switch (h.feature) {
+    case "postageStamp": {
+      // Five deep pots hugging the tiny green, and the Coffin short of it.
+      for (const da of [-1.25, -0.45, 0.45, 1.25, Math.PI - 0.5])
+        pot(aroundGreen(h, front + da, FRINGE + 2.8), 2.6 + rng() * 0.6);
+      pot(aroundGreen(h, front + 0.25, FRINGE + 14), 3.4);
+      break;
+    }
+    case "goldenBell": {
+      // One in front between the creek and the green, two behind.
+      const c = aroundGreen(h, front, FRINGE + 2.2);
+      h.sand.push({ x: c.x, y: c.y, rx: 6, ry: 1.8, rot: front + Math.PI / 2 });
+      for (const da of [-0.55, 0.55]) {
+        const b = aroundGreen(h, back + da, FRINGE + 2.6);
+        h.sand.push({ x: b.x, y: b.y, rx: 4.5, ry: 2, rot: back + da + Math.PI / 2 });
+      }
+      break;
+    }
+    case "roadHole": {
+      // The Road Hole bunker: a deep pot eating into the front left of the green.
+      pot(aroundGreen(h, front - 0.6, FRINGE + 1.8), 3.2);
+      break;
+    }
+    case "cliffCarry": {
+      for (const da of [-1.1, 1.0, Math.PI]) {
+        const b = aroundGreen(h, front + da, FRINGE + 2.6);
+        h.sand.push({ x: b.x, y: b.y, rx: 4.5, ry: 2.2, rot: front + da + Math.PI / 2 });
+      }
+      break;
+    }
+    case "churchPews": {
+      // Long strips of sand side by side, grass ridges (the pews) between,
+      // down the left of the fairway where a drive comes down.
+      const s0 = h.length * (0.42 + rng() * 0.06);
+      for (let k = 0; k < 8; k++) {
+        const s = s0 + (rng() - 0.5) * 4;
+        const { p, a } = pointAlong(h, s);
+        const d = fairwayHalfAt(h, s) + 4 + k * 5.2;
+        h.sand.push({
+          x: p.x - Math.sin(a) * d,
+          y: p.y + Math.cos(a) * d,
+          rx: 28 + rng() * 6,
+          ry: 1.7,
+          rot: a,
+        });
+      }
+      pot(aroundGreen(h, front - 0.8, FRINGE + 2.6), 3);
+      pot(aroundGreen(h, front + 0.9, FRINGE + 2.6), 3);
+      break;
+    }
+    default:
+  }
+}
+
+/** Looks only: the Road Hole's stone wall behind the green; azaleas behind the Golden Bell. */
+function signatureDressing(h: GolfHole, rng: Rng, endHeading: number) {
+  if (h.feature === "roadHole") {
+    // Stones set close in a row: a low wall, the road beyond it.
+    const c = aroundGreen(h, endHeading, FRINGE + 9);
+    for (let k = -14; k <= 14; k++) {
+      const u = k * 1.15;
+      h.decor.push({
+        kind: "rock",
+        x: c.x - Math.sin(endHeading) * u,
+        y: c.y + Math.cos(endHeading) * u,
+        s: 1.9 + rng() * 0.4,
+        v: 0,
+      });
+    }
+  }
+  if (h.feature === "goldenBell") {
+    for (let k = 0; k < 26; k++) {
+      const a = endHeading + (rng() - 0.5) * 2.4;
+      const c = aroundGreen(h, a, FRINGE + 10 + rng() * 12);
+      h.decor.push({
+        kind: rng() < 0.6 ? "flowers" : "bush",
+        x: c.x,
+        y: c.y,
+        s: 2 + rng() * 2,
+        v: Math.floor(rng() * 8),
+      });
+    }
+  }
 }

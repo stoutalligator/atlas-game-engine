@@ -1,0 +1,2123 @@
+[
+ {
+  "id": "geo-us-montana",
+  "type": "shape",
+  "category": "us states",
+  "title": "Montana",
+  "prompt": "Complete the outline of Montana.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Montana"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-texas",
+  "type": "shape",
+  "category": "us states",
+  "title": "Texas",
+  "prompt": "Complete the outline of Texas.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Texas"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-california",
+  "type": "shape",
+  "category": "us states",
+  "title": "California",
+  "prompt": "Complete the outline of California.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "California"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-florida",
+  "type": "shape",
+  "category": "us states",
+  "title": "Florida",
+  "prompt": "Complete the outline of Florida.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Florida"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-oklahoma",
+  "type": "shape",
+  "category": "us states",
+  "title": "Oklahoma",
+  "prompt": "Complete the outline of Oklahoma.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Oklahoma"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-idaho",
+  "type": "shape",
+  "category": "us states",
+  "title": "Idaho",
+  "prompt": "Complete the outline of Idaho.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Idaho"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-nevada",
+  "type": "shape",
+  "category": "us states",
+  "title": "Nevada",
+  "prompt": "Complete the outline of Nevada.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Nevada"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-louisiana",
+  "type": "shape",
+  "category": "us states",
+  "title": "Louisiana",
+  "prompt": "Complete the outline of Louisiana.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Louisiana"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-ohio",
+  "type": "shape",
+  "category": "us states",
+  "title": "Ohio",
+  "prompt": "Complete the outline of Ohio.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Ohio"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-maine",
+  "type": "shape",
+  "category": "us states",
+  "title": "Maine",
+  "prompt": "Complete the outline of Maine.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Maine"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-west-virginia",
+  "type": "shape",
+  "category": "us states",
+  "title": "West Virginia",
+  "prompt": "Complete the outline of West Virginia.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "West Virginia"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-tennessee",
+  "type": "shape",
+  "category": "us states",
+  "title": "Tennessee",
+  "prompt": "Complete the outline of Tennessee.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Tennessee"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-michigan",
+  "type": "shape",
+  "category": "us states",
+  "title": "Michigan",
+  "prompt": "Complete the outline of Michigan (both peninsulas).",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Michigan"
+    },
+    "minShare": 0.3
+   }
+  ]
+ },
+ {
+  "id": "geo-italy",
+  "type": "shape",
+  "category": "world geography",
+  "title": "mainland Italy",
+  "prompt": "Complete the outline of mainland Italy.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Italy"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-honshu",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Honshu, Japan's largest island",
+  "prompt": "Complete the outline of Honshu, Japan's largest island.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Japan"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-australia",
+  "type": "shape",
+  "category": "world geography",
+  "title": "mainland Australia",
+  "prompt": "Complete the outline of mainland Australia.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Australia"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-india",
+  "type": "shape",
+  "category": "world geography",
+  "title": "India",
+  "prompt": "Complete the outline of India.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "India"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-brazil",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Brazil",
+  "prompt": "Complete the outline of Brazil.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Brazil"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-france",
+  "type": "shape",
+  "category": "world geography",
+  "title": "mainland France",
+  "prompt": "Complete the outline of mainland France.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "France"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-iceland",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Iceland",
+  "prompt": "Complete the outline of Iceland.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Iceland"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-mexico",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Mexico",
+  "prompt": "Complete the outline of Mexico.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Mexico"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-madagascar",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Madagascar",
+  "prompt": "Complete the outline of Madagascar.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Madagascar"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-sri-lanka",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Sri Lanka",
+  "prompt": "Complete the outline of Sri Lanka.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Sri Lanka"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-spain",
+  "type": "shape",
+  "category": "world geography",
+  "title": "mainland Spain",
+  "prompt": "Complete the outline of mainland Spain.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Spain"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-cuba",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Cuba",
+  "prompt": "Complete the outline of Cuba.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Cuba"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-south-africa",
+  "type": "shape",
+  "category": "world geography",
+  "title": "South Africa",
+  "prompt": "Complete the outline of South Africa.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "South Africa"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-vietnam",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Vietnam",
+  "prompt": "Complete the outline of Vietnam.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Vietnam"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-new-zealand-south-island",
+  "type": "shape",
+  "category": "world geography",
+  "title": "New Zealand's South Island",
+  "prompt": "Complete the outline of New Zealand's South Island.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "New Zealand"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-egypt",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Egypt",
+  "prompt": "Complete the outline of Egypt.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Egypt"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-chile",
+  "type": "shape",
+  "category": "world geography",
+  "title": "mainland Chile",
+  "prompt": "Complete the outline of mainland Chile.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Chile"
+    }
+   }
+  ]
+ },
+ {
+  "id": "river-mississippi",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Mississippi River",
+  "prompt": "Draw the missing part of the Mississippi River.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Mississippi"
+    },
+    "as": "line"
+   }
+  ],
+  "maxPoints": 120,
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "river-danube",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Danube River",
+  "prompt": "Draw the missing part of the Danube River.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Danube"
+    },
+    "as": "line"
+   }
+  ],
+  "maxPoints": 120,
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson"
+   }
+  ]
+ },
+ {
+  "id": "river-nile",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Nile River",
+  "prompt": "Draw the missing part of the Nile River.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Nile"
+    },
+    "as": "line"
+   }
+  ],
+  "maxPoints": 120,
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson"
+   }
+  ]
+ },
+ {
+  "id": "river-rio-grande",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Rio Grande river",
+  "prompt": "Draw the missing part of the Rio Grande river.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Rio Grande"
+    },
+    "as": "line"
+   }
+  ],
+  "maxPoints": 120,
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "river-ohio",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Ohio River",
+  "prompt": "Draw the missing part of the Ohio River.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Ohio"
+    },
+    "as": "line"
+   }
+  ],
+  "maxPoints": 120,
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "geo-us-alabama",
+  "type": "shape",
+  "category": "us states",
+  "title": "Alabama",
+  "prompt": "Complete the outline of Alabama.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Alabama"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-arizona",
+  "type": "shape",
+  "category": "us states",
+  "title": "Arizona",
+  "prompt": "Complete the outline of Arizona.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Arizona"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-arkansas",
+  "type": "shape",
+  "category": "us states",
+  "title": "Arkansas",
+  "prompt": "Complete the outline of Arkansas.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Arkansas"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-georgia",
+  "type": "shape",
+  "category": "us states",
+  "title": "the state of Georgia",
+  "prompt": "Complete the outline of the state of Georgia.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Georgia"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-hawaii",
+  "type": "shape",
+  "category": "us states",
+  "title": "the Island of Hawaiʻi (the Big Island)",
+  "prompt": "Complete the outline of the Island of Hawaiʻi (the Big Island).",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Hawaii"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-illinois",
+  "type": "shape",
+  "category": "us states",
+  "title": "Illinois",
+  "prompt": "Complete the outline of Illinois.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Illinois"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-indiana",
+  "type": "shape",
+  "category": "us states",
+  "title": "Indiana",
+  "prompt": "Complete the outline of Indiana.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Indiana"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-iowa",
+  "type": "shape",
+  "category": "us states",
+  "title": "Iowa",
+  "prompt": "Complete the outline of Iowa.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Iowa"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-kentucky",
+  "type": "shape",
+  "category": "us states",
+  "title": "Kentucky",
+  "prompt": "Complete the outline of Kentucky.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Kentucky"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-maryland",
+  "type": "shape",
+  "category": "us states",
+  "title": "Maryland",
+  "prompt": "Complete the outline of Maryland.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Maryland"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-massachusetts",
+  "type": "shape",
+  "category": "us states",
+  "title": "Massachusetts",
+  "prompt": "Complete the outline of Massachusetts.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Massachusetts"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-minnesota",
+  "type": "shape",
+  "category": "us states",
+  "title": "Minnesota",
+  "prompt": "Complete the outline of Minnesota.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Minnesota"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-mississippi",
+  "type": "shape",
+  "category": "us states",
+  "title": "Mississippi",
+  "prompt": "Complete the outline of Mississippi.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Mississippi"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-missouri",
+  "type": "shape",
+  "category": "us states",
+  "title": "Missouri",
+  "prompt": "Complete the outline of Missouri.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Missouri"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-nebraska",
+  "type": "shape",
+  "category": "us states",
+  "title": "Nebraska",
+  "prompt": "Complete the outline of Nebraska.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Nebraska"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-new-hampshire",
+  "type": "shape",
+  "category": "us states",
+  "title": "New Hampshire",
+  "prompt": "Complete the outline of New Hampshire.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "New Hampshire"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-new-jersey",
+  "type": "shape",
+  "category": "us states",
+  "title": "New Jersey",
+  "prompt": "Complete the outline of New Jersey.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "New Jersey"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-new-york",
+  "type": "shape",
+  "category": "us states",
+  "title": "New York State",
+  "prompt": "Complete the outline of New York State.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "New York"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-north-carolina",
+  "type": "shape",
+  "category": "us states",
+  "title": "North Carolina",
+  "prompt": "Complete the outline of North Carolina.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "North Carolina"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-oregon",
+  "type": "shape",
+  "category": "us states",
+  "title": "Oregon",
+  "prompt": "Complete the outline of Oregon.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Oregon"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-pennsylvania",
+  "type": "shape",
+  "category": "us states",
+  "title": "Pennsylvania",
+  "prompt": "Complete the outline of Pennsylvania.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Pennsylvania"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-south-carolina",
+  "type": "shape",
+  "category": "us states",
+  "title": "South Carolina",
+  "prompt": "Complete the outline of South Carolina.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "South Carolina"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-utah",
+  "type": "shape",
+  "category": "us states",
+  "title": "Utah",
+  "prompt": "Complete the outline of Utah.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Utah"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-vermont",
+  "type": "shape",
+  "category": "us states",
+  "title": "Vermont",
+  "prompt": "Complete the outline of Vermont.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Vermont"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-virginia",
+  "type": "shape",
+  "category": "us states",
+  "title": "Virginia",
+  "prompt": "Complete the outline of Virginia.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Virginia"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-washington",
+  "type": "shape",
+  "category": "us states",
+  "title": "Washington State",
+  "prompt": "Complete the outline of Washington State.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Washington"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-us-wisconsin",
+  "type": "shape",
+  "category": "us states",
+  "title": "Wisconsin",
+  "prompt": "Complete the outline of Wisconsin.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America",
+     "name": "Wisconsin"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-contiguous-united-states",
+  "type": "shape",
+  "category": "world geography",
+  "title": "the contiguous United States",
+  "prompt": "Complete the outline of the contiguous United States.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "United States of America"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-argentina",
+  "type": "shape",
+  "category": "world geography",
+  "title": "mainland Argentina",
+  "prompt": "Complete the outline of mainland Argentina.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Argentina"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-peru",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Peru",
+  "prompt": "Complete the outline of Peru.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Peru"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-germany",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Germany",
+  "prompt": "Complete the outline of Germany.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Germany"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-portugal",
+  "type": "shape",
+  "category": "world geography",
+  "title": "mainland Portugal",
+  "prompt": "Complete the outline of mainland Portugal.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Portugal"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-greece",
+  "type": "shape",
+  "category": "world geography",
+  "title": "mainland Greece",
+  "prompt": "Complete the outline of mainland Greece.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Greece"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-turkey",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Turkey",
+  "prompt": "Complete the outline of Turkey.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Turkey"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-saudi-arabia",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Saudi Arabia",
+  "prompt": "Complete the outline of Saudi Arabia.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Saudi Arabia"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-thailand",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Thailand",
+  "prompt": "Complete the outline of Thailand.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Thailand"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-south-korea-mainland",
+  "type": "shape",
+  "category": "world geography",
+  "title": "South Korea (mainland)",
+  "prompt": "Complete the outline of South Korea (mainland).",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "South Korea"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-switzerland",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Switzerland",
+  "prompt": "Complete the outline of Switzerland.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Switzerland"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-republic-of-ireland",
+  "type": "shape",
+  "category": "world geography",
+  "title": "the Republic of Ireland",
+  "prompt": "Complete the outline of the Republic of Ireland.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Ireland"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-israel",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Israel",
+  "prompt": "Complete the outline of Israel.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Israel"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-jamaica",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Jamaica",
+  "prompt": "Complete the outline of Jamaica.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Jamaica"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-china",
+  "type": "shape",
+  "category": "world geography",
+  "title": "mainland China",
+  "prompt": "Complete the outline of mainland China.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "China"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-philippines",
+  "type": "shape",
+  "category": "world geography",
+  "title": "Philippines",
+  "prompt": "Complete the outline of Philippines.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Philippines"
+    }
+   }
+  ]
+ },
+ {
+  "id": "geo-island-new-zealand-north-island",
+  "type": "shape",
+  "category": "islands",
+  "title": "New Zealand's North Island",
+  "prompt": "Complete the outline of New Zealand's North Island.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "New Zealand"
+    },
+    "pick": 2
+   }
+  ]
+ },
+ {
+  "id": "geo-island-sicily",
+  "type": "shape",
+  "category": "islands",
+  "title": "Sicily",
+  "prompt": "Complete the outline of Sicily.",
+  "scored": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "match": {
+     "ADMIN": "Italy"
+    },
+    "pick": 2
+   }
+  ]
+ },
+ {
+  "id": "river-missouri",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Missouri River",
+  "prompt": "Draw the missing part of the Missouri River.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Missouri"
+    },
+    "as": "line"
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ],
+  "maxPoints": 120
+ },
+ {
+  "id": "river-colorado",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Colorado River",
+  "prompt": "Draw the missing part of the Colorado River.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Colorado"
+    },
+    "as": "line"
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ],
+  "maxPoints": 120
+ },
+ {
+  "id": "river-columbia",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Columbia River",
+  "prompt": "Draw the missing part of the Columbia River.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Columbia"
+    },
+    "as": "line"
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ],
+  "maxPoints": 120
+ },
+ {
+  "id": "river-hudson",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Hudson River",
+  "prompt": "Draw the missing part of the Hudson River.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Hudson"
+    },
+    "as": "line"
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ],
+  "maxPoints": 120
+ },
+ {
+  "id": "river-rhine",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Rhine River",
+  "prompt": "Draw the missing part of the Rhine River.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Rhine"
+    },
+    "as": "line"
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson"
+   }
+  ],
+  "maxPoints": 120
+ },
+ {
+  "id": "river-seine",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Seine River",
+  "prompt": "Draw the missing part of the Seine River.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Seine"
+    },
+    "as": "line"
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson"
+   }
+  ],
+  "maxPoints": 120
+ },
+ {
+  "id": "river-thames",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Thames River",
+  "prompt": "Draw the missing part of the Thames River.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Thames"
+    },
+    "as": "line"
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson"
+   }
+  ],
+  "maxPoints": 120
+ },
+ {
+  "id": "river-yangtze",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Yangtze River",
+  "prompt": "Draw the missing part of the Yangtze River.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Yangtze"
+    },
+    "as": "line"
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson"
+   }
+  ],
+  "maxPoints": 120
+ },
+ {
+  "id": "river-amazon",
+  "type": "line",
+  "category": "rivers",
+  "title": "the Amazon River",
+  "prompt": "Draw the missing part of the Amazon River.",
+  "scored": [
+   {
+    "file": "ne_50m_rivers_lake_centerlines.geojson",
+    "match": {
+     "name": "Amazonas"
+    },
+    "as": "line"
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson"
+   }
+  ],
+  "maxPoints": 120
+ },
+ {
+  "id": "lake-superior",
+  "type": "shape",
+  "category": "lakes",
+  "title": "Lake Superior",
+  "prompt": "Complete the shoreline of Lake Superior.",
+  "scored": [
+   {
+    "file": "ne_50m_lakes.geojson",
+    "match": {
+     "name": "Lake Superior"
+    }
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ],
+  "maxLabels": 7,
+  "context": {
+   "share": 0.3,
+   "degrees": 0.02
+  }
+ },
+ {
+  "id": "lake-michigan",
+  "type": "shape",
+  "category": "lakes",
+  "title": "Lake Michigan",
+  "prompt": "Complete the shoreline of Lake Michigan.",
+  "scored": [
+   {
+    "file": "ne_50m_lakes.geojson",
+    "match": {
+     "name": "Lake Michigan"
+    }
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ],
+  "maxLabels": 7,
+  "context": {
+   "share": 0.3,
+   "degrees": 0.02
+  }
+ },
+ {
+  "id": "lake-huron",
+  "type": "shape",
+  "category": "lakes",
+  "title": "Lake Huron",
+  "prompt": "Complete the shoreline of Lake Huron.",
+  "scored": [
+   {
+    "file": "ne_50m_lakes.geojson",
+    "match": {
+     "name": "Lake Huron"
+    }
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ],
+  "maxLabels": 7,
+  "context": {
+   "share": 0.3,
+   "degrees": 0.02
+  }
+ },
+ {
+  "id": "lake-erie",
+  "type": "shape",
+  "category": "lakes",
+  "title": "Lake Erie",
+  "prompt": "Complete the shoreline of Lake Erie.",
+  "scored": [
+   {
+    "file": "ne_50m_lakes.geojson",
+    "match": {
+     "name": "Lake Erie"
+    }
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ],
+  "maxLabels": 7,
+  "context": {
+   "share": 0.3,
+   "degrees": 0.02
+  }
+ },
+ {
+  "id": "lake-ontario",
+  "type": "shape",
+  "category": "lakes",
+  "title": "Lake Ontario",
+  "prompt": "Complete the shoreline of Lake Ontario.",
+  "scored": [
+   {
+    "file": "ne_50m_lakes.geojson",
+    "match": {
+     "name": "Lake Ontario"
+    }
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ],
+  "maxLabels": 7,
+  "context": {
+   "share": 0.3,
+   "degrees": 0.02
+  }
+ },
+ {
+  "id": "lake-great-salt-lake",
+  "type": "shape",
+  "category": "lakes",
+  "title": "Great Salt Lake",
+  "prompt": "Complete the shoreline of Great Salt Lake.",
+  "scored": [
+   {
+    "file": "ne_50m_lakes.geojson",
+    "match": {
+     "name": "Great Salt Lake"
+    }
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ],
+  "maxLabels": 7,
+  "context": {
+   "share": 0.3,
+   "degrees": 0.02
+  }
+ },
+ {
+  "id": "lake-victoria",
+  "type": "shape",
+  "category": "lakes",
+  "title": "Lake Victoria",
+  "prompt": "Complete the shoreline of Lake Victoria.",
+  "scored": [
+   {
+    "file": "ne_50m_lakes.geojson",
+    "match": {
+     "name": "Lake Victoria"
+    }
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson"
+   }
+  ],
+  "maxLabels": 7,
+  "context": {
+   "share": 0.3,
+   "degrees": 0.02
+  }
+ },
+ {
+  "id": "lake-baikal",
+  "type": "shape",
+  "category": "lakes",
+  "title": "Lake Baikal",
+  "prompt": "Complete the shoreline of Lake Baikal.",
+  "scored": [
+   {
+    "file": "ne_50m_lakes.geojson",
+    "match": {
+     "name": "Lake Baikal"
+    }
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson"
+   }
+  ],
+  "maxLabels": 7,
+  "context": {
+   "share": 0.3,
+   "degrees": 0.02
+  }
+ },
+ {
+  "id": "lake-titicaca",
+  "type": "shape",
+  "category": "lakes",
+  "title": "Lake Titicaca",
+  "prompt": "Complete the shoreline of Lake Titicaca.",
+  "scored": [
+   {
+    "file": "ne_50m_lakes.geojson",
+    "match": {
+     "name": "Lago Titicaca"
+    }
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson"
+   }
+  ],
+  "maxLabels": 7,
+  "context": {
+   "share": 0.3,
+   "degrees": 0.02
+  }
+ },
+ {
+  "id": "lake-okeechobee",
+  "type": "shape",
+  "category": "lakes",
+  "title": "Lake Okeechobee",
+  "prompt": "Complete the shoreline of Lake Okeechobee.",
+  "scored": [
+   {
+    "file": "ne_50m_lakes.geojson",
+    "match": {
+     "name": "Lake Okeechobee"
+    }
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ],
+  "maxLabels": 7,
+  "context": {
+   "share": 0.3,
+   "degrees": 0.02
+  }
+ },
+ {
+  "id": "lake-tahoe",
+  "type": "shape",
+  "category": "lakes",
+  "title": "Lake Tahoe",
+  "prompt": "Complete the shoreline of Lake Tahoe.",
+  "scored": [
+   {
+    "file": "ne_50m_lakes.geojson",
+    "match": {
+     "name": "Lake Tahoe"
+    }
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ],
+  "maxLabels": 7,
+  "context": {
+   "share": 0.3,
+   "degrees": 0.02
+  }
+ },
+ {
+  "id": "lake-dead-sea",
+  "type": "shape",
+  "category": "lakes",
+  "title": "Dead Sea",
+  "prompt": "Complete the shoreline of Dead Sea.",
+  "scored": [
+   {
+    "file": "ne_50m_lakes.geojson",
+    "match": {
+     "name": "Dead Sea"
+    }
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_0_countries.geojson"
+   }
+  ],
+  "maxLabels": 7,
+  "context": {
+   "share": 0.3,
+   "degrees": 0.02
+  }
+ },
+ {
+  "id": "lake-champlain",
+  "type": "shape",
+  "category": "lakes",
+  "title": "Lake Champlain",
+  "prompt": "Complete the shoreline of Lake Champlain.",
+  "scored": [
+   {
+    "file": "ne_50m_lakes.geojson",
+    "match": {
+     "name": "Lake Champlain"
+    }
+   }
+  ],
+  "autoGuides": [
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "United States of America"
+    }
+   },
+   {
+    "file": "ne_50m_admin_1_states_provinces_lakes.geojson",
+    "match": {
+     "admin": "Canada"
+    }
+   },
+   {
+    "file": "ne_50m_admin_0_countries.geojson",
+    "except": [
+     {
+      "ADMIN": "United States of America"
+     },
+     {
+      "ADMIN": "Canada"
+     }
+    ]
+   }
+  ],
+  "maxLabels": 7,
+  "context": {
+   "share": 0.3,
+   "degrees": 0.02
+  }
+ }
+]

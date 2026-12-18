@@ -1,0 +1,103 @@
+[
+  {
+    "id": "classic-games",
+    "category": "Classic games",
+    "group": "games",
+    "breadth": 0.6,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Chess",
+        "fit": "A strategy game with kings and pawns.",
+        "familiarity": 5
+      },
+      {
+        "display": "Checkers",
+        "fit": "A board game of jumping pieces.",
+        "familiarity": 5
+      },
+      {
+        "display": "Dominoes",
+        "fit": "A game of matching dotted tiles.",
+        "familiarity": 5
+      },
+      {
+        "display": "Backgammon",
+        "fit": "A race game played with dice and checkers.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mahjong",
+        "fit": "A tile-matching game.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mancala",
+        "fit": "A counting game of pits and stones.",
+        "familiarity": 3
+      },
+      {
+        "display": "Cribbage",
+        "fit": "A card game scored on a pegboard.",
+        "familiarity": 3
+      },
+      {
+        "display": "Solitaire",
+        "fit": "A card game played alone.",
+        "familiarity": 5
+      },
+      {
+        "display": "Charades",
+        "fit": "A party game of acting out words.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hopscotch",
+        "fit": "A playground hopping game.",
+        "familiarity": 5
+      },
+      {
+        "display": "Marbles",
+        "fit": "A game of flicking glass balls.",
+        "familiarity": 4
+      },
+      {
+        "display": "Jacks",
+        "fit": "A game of tossing a ball and picking up pieces.",
+        "familiarity": 3
+      },
+      {
+        "display": "Tic-tac-toe",
+        "fit": "A game of Xs and Os.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Tag",
+        "fit": "A chasing game.",
+        "familiarity": 5
+      },
+      {
+        "display": "Jigsaw",
+        "fit": "A puzzle of interlocking pieces.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Go",
+      "Hearts",
+      "Spades",
+      "Rummy",
+      "Bridge",
+      "Euchre",
+      "Hide and seek",
+      "Sudoku",
+      "Crossword",
+      "Darts",
+      "Bocce",
+      "Croquet",
+      "Twister",
+      "Puzzle"
+    ]
+  }
+]

@@ -2,7 +2,7 @@
   "name": "atlas-game-engine",
   "private": true,
   "version": "2.0.0",
-  "description": "ATLAS daily games — engine package and playground",
+  "description": "ATLAS daily games \u2014 engine package and playground",
   "engines": {
     "node": ">=20"
   },
@@ -14,7 +14,8 @@
     "test": "pnpm --filter @stoutalligator/engine test",
     "typecheck": "pnpm -r exec tsc --noEmit",
     "lint": "biome check .",
-    "format": "biome format --write ."
+    "format": "biome format --write .",
+    "postinstall": "pnpm --filter @stoutalligator/engine generate"
   },
   "devDependencies": {
     "@biomejs/biome": "^1.9.4",

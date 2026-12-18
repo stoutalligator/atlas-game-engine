@@ -8,11 +8,13 @@
 import { hashString, mulberry32 } from "../../core/rng.js";
 import {
   CUP_RADIUS,
+  type Deck,
   type GolfHole,
   HOLE_RADIUS,
   type Lie,
   type Vec2,
   deckAt,
+  deckHalf,
   groundAt,
   groundZ,
   lieAt,
@@ -29,10 +31,35 @@ export type ItemId =
   | "bow"
   | "javelin"
   | "cornhole"
-  | "croquet";
+  | "croquet"
+  | "lacrosse"
+  | "boomerang"
+  | "puck"
+  | "plane"
+  | "baseball"
+  | "tennis";
 
-/** The bag, longest first. */
+/** Every item there is, longest first (a day deals some of them: see `bagOf`). */
 export const ITEMS: readonly ItemId[] = [
+  "driver",
+  "frisbee",
+  "lacrosse",
+  "bow",
+  "baseball",
+  "javelin",
+  "puck",
+  "boomerang",
+  "plane",
+  "tennis",
+  "softball",
+  "football",
+  "soccer",
+  "cornhole",
+  "croquet",
+];
+
+/** The nine items every hole had before bags were dealt. */
+export const CLASSIC_BAG: readonly ItemId[] = [
   "driver",
   "frisbee",
   "bow",
@@ -44,8 +71,33 @@ export const ITEMS: readonly ItemId[] = [
   "croquet",
 ];
 
+/** The items a hole is played with: its dealt bag, or the classic nine. */
+export const bagOf = (h: Pick<GolfHole, "bag">): readonly ItemId[] => h.bag ?? CLASSIC_BAG;
+
 /** Things that stick in the ground where they land (and in trees). */
 export const sticks = (item: ItemId) => item === "bow" || item === "javelin";
+
+/**
+ * How the balls that skip on bounce, each its own way: the share of their
+ * speed the first hop keeps, the share each later hop keeps, and how lively
+ * they are (the share of the drop they bounce back up).
+ */
+const BOUNCE_FEEL: Partial<Record<ItemId, { first: number; after: number; lively: number }>> = {
+  // Big and soft: a low thud that soaks up the speed; it soon sits down.
+  softball: { first: 0.3, after: 0.5, lively: 0.28 },
+  // Small and hard: low, flat skips that keep their speed; it runs on.
+  baseball: { first: 0.5, after: 0.72, lively: 0.34 },
+  // Hollow and pressurised: hop after high hop (the spin sets the run).
+  tennis: { first: 0.45, after: 0.75, lively: 0.72 },
+  // Solid rubber: lively, but heavy enough to skid on.
+  lacrosse: { first: 0.4, after: 0.65, lively: 0.42 },
+};
+
+/** Power above which a puck is a slap shot, off the ground for a way. */
+export const SLAP_FROM = 0.5;
+
+/** Things that only ever roll or slide along the ground, never fly (a puck, unless slapped). */
+export const groundOnly = (item: ItemId) => item === "croquet" || item === "puck";
 
 export type Control =
   | "golf"
@@ -78,10 +130,19 @@ export interface ItemSpec {
   bend: number;
   /** Radius for hitting trees. */
   radius: number;
+  /** Height it leaves from, metres: thrown things from the hand, balls off the ground. */
+  release: number;
+  /**
+   * For things struck or kicked with loft: how high and how long it flies at
+   * no loft and at full loft, as shares of its usual (heights, then times).
+   */
+  loft?: readonly [number, number, number, number];
   /** Carry kept from each lie (missing: all of it). */
   lie: Partial<Record<Lie, number>>;
-  /** One line for the bag. */
+  /** What it's good at, for the bag. */
   blurb: string;
+  /** Its weakness, shown when it's picked. */
+  con: string;
 }
 
 export const SPECS: Record<ItemId, ItemSpec> = {
@@ -98,8 +159,10 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     wind: 0.32,
     bend: 0.14,
     radius: 0.03,
+    release: 0.03,
     lie: { rough: 0.65, sand: 0.4, fringe: 0.9, green: 0.9 },
-    blurb: "Longest. Hooks or slices off a crooked swing",
+    blurb: "Longest of all",
+    con: "Crooked swings hook or slice",
   },
   softball: {
     id: "softball",
@@ -114,8 +177,11 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     wind: 0.18,
     bend: 0.12,
     radius: 0.05,
+    release: 0.03,
+    loft: [0.25, 1.7, 0.55, 1.35],
     lie: {},
-    blurb: "Toss and hit. Good from any lie",
+    blurb: "Good from any lie · loft it high or low",
+    con: "Mid range · timing matters",
   },
   frisbee: {
     id: "frisbee",
@@ -130,8 +196,10 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     wind: 0.55,
     bend: 0.22,
     radius: 0.12,
+    release: 1.1,
     lie: {},
-    blurb: "Long, and bends round trees. Wind takes it",
+    blurb: "Long, and bends round trees",
+    con: "Wind pushes it · weak from rough",
   },
   football: {
     id: "football",
@@ -146,8 +214,10 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     wind: 0.2,
     bend: 0,
     radius: 0.12,
+    release: 1.1,
     lie: {},
-    blurb: "Throw a tight spiral or it bounces wild",
+    blurb: "Accurate · a tight spiral runs on true",
+    con: "A wobbly spiral bounces wild",
   },
   soccer: {
     id: "soccer",
@@ -162,8 +232,11 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     wind: 0.25,
     bend: 0.2,
     radius: 0.11,
+    release: 0.03,
+    loft: [0.05, 1, 0.35, 1],
     lie: {},
-    blurb: "Bends. Rolls far on the fairway",
+    blurb: "Bends, and rolls far on the fairway",
+    con: "Short in the air",
   },
   bow: {
     id: "bow",
@@ -178,8 +251,10 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     wind: 0.12,
     bend: 0,
     radius: 0.02,
+    release: 1.1,
     lie: {},
-    blurb: "Long and flat. Sticks where it lands",
+    blurb: "Long and flat · sticks where it lands",
+    con: "No roll · drifts in strong wind",
   },
   javelin: {
     id: "javelin",
@@ -194,8 +269,10 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     wind: 0.3,
     bend: 0,
     radius: 0.03,
+    release: 1.1,
     lie: { rough: 0.8, sand: 0.55 },
-    blurb: "Arcs high over trees. Sticks where it lands",
+    blurb: "Arcs high over trees · sticks where it lands",
+    con: "The run-up needs timing",
   },
   cornhole: {
     id: "cornhole",
@@ -210,8 +287,10 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     wind: 0.15,
     bend: 0,
     radius: 0.08,
+    release: 1.1,
     lie: {},
-    blurb: "Short, lands dead",
+    blurb: "Lands dead where it falls",
+    con: "Very short",
   },
   croquet: {
     id: "croquet",
@@ -226,10 +305,215 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     wind: 0,
     bend: 0,
     radius: 0.045,
+    release: 0.03,
     lie: {},
     blurb: "The putter: rolls true, reads slopes",
+    con: "Only rolls: short off the green",
+  },
+  lacrosse: {
+    id: "lacrosse",
+    name: "Lacrosse ball",
+    emoji: "🥍",
+    control: "throw",
+    carry: 108,
+    apex: 12,
+    time: 3.5,
+    roll: 8,
+    bounce: 0.42,
+    wind: 0.15,
+    bend: 0,
+    radius: 0.032,
+    release: 1.1,
+    lie: { rough: 0.85, sand: 0.6 },
+    blurb: "Long and low · skips on · the wind barely moves it",
+    con: "Skips on: hard to stop",
+  },
+  boomerang: {
+    id: "boomerang",
+    name: "Boomerang",
+    emoji: "🪃",
+    control: "disc",
+    carry: 100,
+    apex: 9,
+    time: 4.4,
+    roll: 4.7,
+    bounce: 0.1,
+    wind: 0.6,
+    bend: 0.9,
+    radius: 0.25,
+    release: 1.1,
+    lie: {},
+    blurb: "Always curves: bends hard round corners",
+    con: "Short · the wind takes it",
+  },
+  puck: {
+    id: "puck",
+    name: "Hockey puck",
+    emoji: "🏒",
+    control: "pendulum",
+    carry: 0,
+    apex: 0,
+    time: 0,
+    roll: 0,
+    bounce: 0,
+    wind: 0,
+    bend: 0,
+    radius: 0.04,
+    release: 0.03,
+    lie: {},
+    blurb: "Slides far along the fairway, under branches · best on snow and ice",
+    con: "Rough and sand stop it (not on snow)",
+  },
+  plane: {
+    id: "plane",
+    name: "Paper airplane",
+    emoji: "✈️",
+    control: "swipe",
+    carry: 85,
+    apex: 7,
+    time: 5.4,
+    roll: 3.7,
+    bounce: 0.05,
+    wind: 0.3,
+    bend: 0.1,
+    radius: 0.15,
+    release: 1.1,
+    lie: {},
+    blurb: "Rides the wind: very long with it at your back",
+    con: "Very short into the wind",
+  },
+  baseball: {
+    id: "baseball",
+    name: "Baseball",
+    emoji: "⚾",
+    control: "toss",
+    carry: 125,
+    apex: 22,
+    time: 4.4,
+    roll: 6,
+    bounce: 0.35,
+    wind: 0.15,
+    bend: 0.12,
+    radius: 0.037,
+    release: 0.9,
+    loft: [0.25, 1.7, 0.55, 1.35],
+    lie: { rough: 0.85, sand: 0.7 },
+    blurb: "Further than a softball · loft it high or low",
+    con: "Small: hard to hit",
+  },
+  tennis: {
+    id: "tennis",
+    name: "Tennis ball",
+    emoji: "🎾",
+    control: "toss",
+    carry: 85,
+    apex: 9,
+    time: 3.3,
+    roll: 6,
+    bounce: 0.55,
+    wind: 0.38,
+    bend: 0.15,
+    radius: 0.033,
+    release: 2.3,
+    loft: [0.6, 1.5, 0.8, 1.2],
+    lie: { rough: 0.85, sand: 0.7 },
+    blurb: "Serve it: topspin skips on a long way, slice checks up",
+    con: "Wind pushes it · bouncy",
   },
 };
+
+/**
+ * The items as played on a hole with a dealt bag (from `BAG_EPOCH`): the
+ * driver and frisbee suffer far more from a bad lie, the bow drifts in the
+ * wind, the softball carries a little further, a good spiral runs on. Holes
+ * before that play the items exactly as they always did.
+ */
+const KIT2: Partial<Record<ItemId, Partial<ItemSpec>>> = {
+  driver: { lie: { rough: 0.45, sand: 0.25, fringe: 0.9, green: 0.9 } },
+  frisbee: { lie: { rough: 0.6, sand: 0.45 } },
+  bow: { wind: 0.3 },
+  softball: { carry: 100 },
+  football: { roll: 6.5 },
+};
+
+/** An item's numbers on a hole. */
+export function specOf(item: ItemId, h?: Pick<GolfHole, "kit">): ItemSpec {
+  const tuned = h?.kit === 2 ? KIT2[item] : undefined;
+  return tuned ? { ...SPECS[item], ...tuned } : SPECS[item];
+}
+
+/** Grass and sand grip a flat thing skidding along them hard. */
+const SKID: Partial<Record<Lie, number>> = {
+  green: 4,
+  fringe: 3.5,
+  fairway: 3,
+  tee: 3,
+  rough: 2,
+  sand: 1,
+};
+
+/**
+ * Along the ground: how hard a rolling or sliding thing is slowed on each lie
+ * (a share of a ball's), how much slopes turn it, and how fast it starts.
+ */
+const GROUND: Partial<
+  Record<ItemId, { grip: Partial<Record<Lie, number>>; slope: number; speed: number }>
+> = {
+  // Flat things that land and skid (a paper airplane, a boomerang): grass
+  // grips them hard and they don't roll away down a slope.
+  plane: { grip: SKID, slope: 0.1, speed: 0 },
+  boomerang: { grip: SKID, slope: 0.1, speed: 0 },
+  // Slides on the short grass (~110 m on fairway); stopped dead by rough and sand.
+  puck: {
+    grip: { fairway: 0.67, tee: 0.67, fringe: 0.8, rough: 2, sand: 2 },
+    slope: 0.5,
+    speed: Math.sqrt(2 * 1.0 * 110),
+  },
+};
+
+/** How fast an item rolling or sliding on a lie slows down on this hole. */
+export function rollDecel(
+  h: Partial<Pick<GolfHole, "gravity" | "ice" | "murk" | "theme" | "weather">> | undefined,
+  lie: Lie,
+  item: ItemId,
+): number {
+  // On a winter course the puck is on ice and packed snow: in its element.
+  if (item === "puck" && wintry(h)) return decelOn({ ...h, ice: false }, lie) * PUCK_ON_ICE[lie];
+  return decelOn(h, lie) * (GROUND[item]?.grip[lie] ?? 1);
+}
+
+/** A winter course: snowy alpine or glacier ground, or snow falling. */
+export const wintry = (h: Partial<Pick<GolfHole, "theme" | "weather">> | undefined) =>
+  !!h && (h.theme === "alpine" || h.theme === "glacier" || h.weather === "snow");
+
+/**
+ * The puck's grip on a winter course, as a share of a ball's: it skims over
+ * frozen ground (a full slap shot runs ~180 m, against ~105 on grass), and snowy rough slows it rather than stopping it dead.
+ */
+const PUCK_ON_ICE: Record<Lie, number> = {
+  tee: 0.32,
+  fairway: 0.32,
+  fringe: 0.4,
+  green: 0.5,
+  rough: 0.3,
+  sand: 1.4,
+  water: 1,
+  oob: 1,
+};
+
+/**
+ * A paper airplane's carry with the wind behind it (far more) or against it
+ * (far less): about 2.4× with a strong wind at its back, 0.4× into one.
+ */
+function windCarry(h: Partial<Pick<GolfHole, "wind">> | undefined, aim: number): number {
+  if (!h?.wind) return 1;
+  const along = h.wind.speed * Math.cos(h.wind.angle - aim);
+  return Math.exp(0.11 * along);
+}
+
+/** The most a paper airplane's carry can grow with this hole's wind dead behind it. */
+export const planeTailwind = (h: Partial<Pick<GolfHole, "wind">> | undefined) =>
+  Math.exp(0.11 * (h?.wind?.speed ?? 0));
 
 /** How fast each lie slows something rolling on it, m/s². */
 export const DECEL: Record<Lie, number> = {
@@ -270,13 +554,21 @@ export const ICE_RUN = 1.5;
 const ICY: ReadonlySet<Lie> = new Set(["fairway", "tee"]);
 
 /** How fast something rolling on a lie slows down on this hole (gravity and ice change it). */
-export function decelOn(h: Pick<GolfHole, "gravity" | "ice"> | undefined, lie: Lie): number {
+export function decelOn(
+  h: Partial<Pick<GolfHole, "gravity" | "ice" | "murk">> | undefined,
+  lie: Lie,
+): number {
   const g = h?.gravity ?? 1;
-  return (DECEL[lie] * g) / (h?.ice && ICY.has(lie) ? ICE_RUN : 1);
+  // Under the sea the water holds a rolling ball back a little.
+  return (DECEL[lie] * g) / (h?.ice && ICY.has(lie) ? ICE_RUN : 1) / (h?.murk ?? 1);
 }
 
-/** How much further everything flies on this hole than on Earth (twice as far on the Moon). */
-export const flightScale = (h: Pick<GolfHole, "gravity"> | undefined) => 1 / (h?.gravity ?? 1);
+/**
+ * How much further everything flies on this hole than on Earth: twice as far
+ * on the Moon; under the sea a little shorter, and quicker to come down (never slow).
+ */
+export const flightScale = (h: Partial<Pick<GolfHole, "gravity" | "murk">> | undefined) =>
+  (h?.murk ?? 1) / (h?.gravity ?? 1);
 
 /** Croquet: full power rolls this far on the green (10 m on fairway, 3 m in the rough). */
 export const CROQUET_GREEN = 25;
@@ -372,13 +664,16 @@ export interface ShotResult {
 export function carryFor(
   item: ItemId,
   lie: Lie,
-  s: Pick<Swing, "power" | "loft" | "spiral">,
-  h?: Pick<GolfHole, "gravity">,
+  s: Pick<Swing, "power" | "loft" | "spiral"> & { aim?: number },
+  h?: Partial<Pick<GolfHole, "gravity" | "murk" | "kit" | "wind">>,
 ): number {
-  const S = SPECS[item];
+  const S = specOf(item, h);
   const p = Math.max(0, s.power);
   let c = S.carry * p * (S.lie[lie] ?? 1) * flightScale(h);
-  if (item === "softball") c *= 1 - 2.6 * (s.loft - 0.5) ** 2;
+  if (item === "plane" && s.aim !== undefined) c *= windCarry(h, s.aim);
+  if (item === "softball" || item === "baseball") c *= 1 - 2.6 * (s.loft - 0.5) ** 2;
+  // A tennis serve: topspin dips it in a little short, slice floats it a little further.
+  if (item === "tennis") c *= lerp(0.85, 1.05, s.loft);
   if (item === "soccer") c = lerp(6 * p, c, s.loft);
   if (item === "football") c *= 0.72 + 0.28 * s.spiral;
   return c;
@@ -391,12 +686,11 @@ export function carryFor(
 export function reach(
   item: ItemId,
   lie: Lie = "fairway",
-  h?: Pick<GolfHole, "gravity" | "ice">,
+  h?: Partial<Pick<GolfHole, "gravity" | "ice" | "murk" | "kit">>,
 ): number {
   const run = decelOn(h, "fairway");
-  if (item === "croquet")
-    return (CROQUET_SPEED ** 2 / (2 * decelOn(h, lie === "green" ? "green" : lie))) | 0;
-  const S = SPECS[item];
+  if (groundOnly(item)) return (rollSpeedOf(item) ** 2 / (2 * rollDecel(h, lie, item))) | 0;
+  const S = specOf(item, h);
   const roll = (S.roll * (LANDING[lie] ?? 1)) ** 2 / (2 * run);
   const air = flightScale(h);
   if (item === "soccer") return Math.round(6 * air + 13.6 ** 2 / (2 * run));
@@ -405,11 +699,58 @@ export function reach(
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/**
+ * A paper airplane's height over its straight path from hand to landing, as
+ * a share of its apex, `u` from 0 (thrown) to 1 (lands): up to the top by a
+ * fifth of the way, then a long shallow glide down; past 1 it keeps sinking.
+ */
+const glide = (u: number) =>
+  u < 0.2 ? 1 - ((0.2 - u) / 0.2) ** 2 : u <= 1 ? 1 - ((u - 0.2) / 0.8) ** 1.6 : -(u - 1) * 2;
+
+/** A ground item's speed at full power. */
+const rollSpeedOf = (item: ItemId) =>
+  item === "croquet" ? CROQUET_SPEED : (GROUND[item]?.speed ?? CROQUET_SPEED);
+
 export interface SimOptions {
   /** Keep frames for playback (60 a second). */
   record?: boolean;
   /** Step, seconds. */
   dt?: number;
+}
+
+/** Seconds rolling after which a ball is coaxed to settle. */
+const SETTLE_AFTER = 8;
+/**
+ * A floating island's underside, as drawn: share of its outline left at each
+ * depth below the top (depths scale with its size), tapering to a point.
+ */
+const ISLE_TAPER: [number, number][] = [
+  [1, 0],
+  [0.97, 2],
+  [0.78, 8],
+  [0.5, 16],
+  [0.18, 25],
+  [0, 30],
+];
+
+/** Whether a point `depth` metres under an island's top is inside its rock. */
+function inIsleRock(d: Deck, x: number, y: number, depth: number): boolean {
+  const k = 0.5 + d.hw / 60;
+  const c = Math.cos(d.rot);
+  const sn = Math.sin(d.rot);
+  const u = (x - d.x) * c + (y - d.y) * sn;
+  const v = -(x - d.x) * sn + (y - d.y) * c;
+  // How far out it is, 0 at the middle and 1 at the edge.
+  const out = Math.max(Math.abs(u) / d.hl, Math.abs(v) / Math.max(0.4, deckHalf(d, u)));
+  for (let i = 1; i < ISLE_TAPER.length; i++) {
+    const [w0, z0] = ISLE_TAPER[i - 1];
+    const [w1, z1] = ISLE_TAPER[i];
+    if (depth <= z1 * k) {
+      const f = (depth - z0 * k) / ((z1 - z0) * k);
+      return out <= w0 + (w1 - w0) * Math.max(0, Math.min(1, f));
+    }
+  }
+  return false;
 }
 
 /** Play one shot from a spot. */
@@ -422,7 +763,7 @@ export function simulate(
 ): ShotResult {
   const dt = opts.dt ?? 1 / 240;
   const record = opts.record ?? true;
-  const S = SPECS[item];
+  const S = specOf(item, h);
   const startLie = lieAt(h, from.x, from.y);
   const frames: Frame[] = [];
   const events: ShotEvent[] = [];
@@ -467,31 +808,38 @@ export function simulate(
 
   // ── air ──
   let rollSpeed = 0;
-  if (item !== "croquet") {
-    const carry = carryFor(item, startLie, { ...sw, power }, h);
-    const loftH =
-      item === "softball"
-        ? lerp(0.25, 1.7, sw.loft)
-        : item === "soccer"
-          ? lerp(0.05, 1, sw.loft)
-          : 1;
-    const loftT =
-      item === "softball"
-        ? lerp(0.55, 1.35, sw.loft)
-        : item === "soccer"
-          ? lerp(0.35, 1, sw.loft)
-          : 1;
+  // A puck hit harder than half is a slap shot: it lifts off, flies low for a
+  // way, then lands and slides on.
+  const slap = item === "puck" && power > SLAP_FROM;
+  const slapU = slap ? (power - SLAP_FROM) / (1 - SLAP_FROM) : 0;
+  if (!groundOnly(item) || slap) {
+    const carry = slap
+      ? (8 + 27 * slapU) * (startLie === "sand" ? 0.5 : 1) * flightScale(h)
+      : carryFor(item, startLie, { ...sw, power }, h);
+    const L = S.loft;
+    const loftH = L ? lerp(L[0], L[1], sw.loft) : 1;
+    const loftT = L ? lerp(L[2], L[3], sw.loft) : 1;
     const frac = Math.max(0.02, power);
     // Lower gravity: the same throw goes higher and hangs longer, as far again.
     const air = flightScale(h);
-    const T = Math.max(0.25, S.time * Math.sqrt(frac) * loftT) * air;
-    const H = Math.max(0.15, S.apex * frac * loftH) * air;
+    const H = slap ? (0.4 + 1.3 * slapU) * air : Math.max(0.15, S.apex * frac * loftH) * air;
+    // A slap shot's time aloft is just what its height takes.
+    const T = slap
+      ? Math.sqrt((8 * H) / (9.81 * G))
+      : Math.max(0.25, S.time * Math.sqrt(frac) * loftT) * air;
     const gEff = (8 * H) / (T * T);
-    // Sideways pull for a curve, and the wind's push.
-    const bendM = S.bend * carry * Math.max(-1, Math.min(1, sw.curve));
+    // Sideways pull for a curve, and the wind's push. A boomerang always banks
+    // round (to the left, unless it's thrown to curve right).
+    const curve =
+      item === "boomerang"
+        ? (sw.curve > 0 ? 1 : -1) * Math.max(0.6, Math.min(1, Math.abs(sw.curve)))
+        : Math.max(-1, Math.min(1, sw.curve));
+    const bendM = S.bend * carry * curve;
     const latA = (2 * bendM) / (T * T);
     let aim = sw.aim;
-    if (sw.bendsBack && carry > 1) aim += Math.atan2(bendM, carry) * 1.0;
+    if ((sw.bendsBack || item === "boomerang") && carry > 1) aim += Math.atan2(bendM, carry) * 1.0;
+    // A paper airplane never flies quite where it's pointed.
+    if (item === "plane") aim += (luck() - 0.5) * 0.12;
     heading = aim;
     const fx = Math.cos(aim);
     const fy = Math.sin(aim);
@@ -503,16 +851,11 @@ export function simulate(
     v.x = fx * vh;
     v.y = fy * vh;
     v.z = (4 * H) / T;
-    // Thrown things (and an arrow) leave the hand at shoulder height; balls are
-    // struck or kicked off the ground.
-    p.z +=
-      item === "cornhole" ||
-      item === "football" ||
-      item === "frisbee" ||
-      item === "javelin" ||
-      item === "bow"
-        ? 1.1
-        : 0.03;
+    p.z += S.release;
+    // A paper airplane glides: a quick climb, then a long shallow run down to
+    // where it lands, rather than a thrown ball's arc.
+    const glideFrom = p.z;
+    const glideTo = groundZ(h, from.x + fx * carry, from.y + fy * carry);
     // An arrow keeps its flight time (and so its carry) from up there: it
     // leaves a little flatter instead, so it still lands where the sight says.
     if (item === "bow") v.z -= 1.07 / T;
@@ -528,13 +871,29 @@ export function simulate(
       airTime += dt;
       const was = { x: p.x, y: p.y, z: p.z };
       if (!knocked) {
+        const before = Math.hypot(v.x, v.y);
         v.x += ax * dt;
         v.y += ay * dt;
+        // A boomerang's curve turns it rather than speeding it up, and it
+        // slows a little as it goes.
+        if (item === "boomerang") {
+          const k = (before * (1 - 0.05 * dt)) / Math.max(1e-6, Math.hypot(v.x, v.y));
+          v.x *= k;
+          v.y *= k;
+        }
       }
       v.z -= g * dt;
       p.x += v.x * dt;
       p.y += v.y * dt;
-      p.z += v.z * dt;
+      // Past its glide (blown or wobbled over lower ground than it was
+      // heading for) it drops the rest of the way.
+      if (item === "plane" && airTime >= T) g = 9.81 * G;
+      if (item === "plane" && !knocked && airTime < T) {
+        const u = airTime / T;
+        const z = glideFrom + (glideTo - glideFrom) * u + H * glide(u);
+        v.z = (z - p.z) / dt;
+        p.z = z;
+      } else p.z += v.z * dt;
       heading = Math.atan2(v.y, v.x);
       const hit = treeAt(h, p.x, p.y, p.z, S.radius);
       if (hit) {
@@ -591,9 +950,11 @@ export function simulate(
         knocked = true;
         g = 9.81 * G;
       }
-      push();
       const gz = groundZ(h, p.x, p.y);
-      if (p.z <= gz) {
+      // Under a floating island, below its rocky underside, is open air.
+      const deck = h.decks && p.z <= gz ? deckAt(h, p.x, p.y) : null;
+      const underIsle = !!deck && deck.shape === "isle" && !inIsleRock(deck, p.x, p.y, gz - p.z);
+      if (p.z <= gz && !underIsle) {
         if (h.decks && gz - was.z > 0.4) {
           // The side of an island or a building: it bounces off and drops.
           p.x = was.x;
@@ -611,6 +972,8 @@ export function simulate(
         p.z = gz;
         break;
       }
+      // (Recorded only once it's clear of the ground, so it's never drawn inside a wall.)
+      push();
       if (p.z < gone || airTime > 20) break;
     }
     const landLie = lieAt(h, p.x, p.y);
@@ -628,7 +991,22 @@ export function simulate(
     // A bean bag lands with a thud and stays where it falls, slope or not.
     if (item === "cornhole") return done(outcomeAt(h, p), { x: p.x, y: p.y });
     // Speed it runs on with: the item's own roll, scaled by power and the ground it lands on.
+    // A ball coming in skips on: each hop keeps a share of the speed it came
+    // in with (never more), and its own liveliness decides how high it hops.
+    // (The softball does this only on dealt-bag days, so earlier rounds replay.)
+    const feel = BOUNCE_FEEL[item];
+    const skips = !!feel && (item !== "softball" || h.kit === 2);
+    // A tennis ball's spin decides it: topspin kicks up and on, fast; slice
+    // skids low and dies.
+    const spinKeep = item === "tennis" ? lerp(0.62, 0.12, sw.loft) : (feel?.first ?? 0.4);
     if (knocked) rollSpeed = Math.min(landSpeed, 2.5) * LANDING[landLie];
+    else if (slap)
+      // Down on the grass it slides on with most of a slide's speed (none in
+      // rough or sand); on a frozen course with all of it, snowy rough included.
+      rollSpeed =
+        Math.min(landSpeed, rollSpeedOf("puck") * Math.sqrt(power) * (wintry(h) ? 1 : 0.8)) *
+        LANDING[wintry(h) && landLie === "rough" ? "fairway" : landLie];
+    else if (skips) rollSpeed = landSpeed * spinKeep * LANDING[landLie];
     else if (item === "soccer")
       rollSpeed = lerp(13.6, S.roll, sw.loft) * Math.sqrt(power) * LANDING[landLie];
     else if (item === "softball")
@@ -642,7 +1020,11 @@ export function simulate(
       rollSpeed *= Math.max(0.1, 0.55 + (luck() - 0.5) * (0.2 + wobble * 1.4));
     }
     // Hops before it settles.
-    let vz = Math.abs(v.z) * S.bounce * SPRING[landLie];
+    let vz =
+      Math.abs(v.z) *
+      (skips ? (feel?.lively ?? S.bounce) : S.bounce) *
+      SPRING[landLie] *
+      (item === "tennis" ? lerp(1.15, 0.55, sw.loft) : 1);
     if (knocked) vz *= 0.5;
     while (vz > 1.2) {
       let z = 0;
@@ -678,10 +1060,10 @@ export function simulate(
         return done("oob", { x: p.x, y: p.y });
       }
       vz *= S.bounce * SPRING[lie];
-      rollSpeed *= 0.85;
+      rollSpeed *= skips ? (feel?.after ?? 0.65) * LANDING[lie] : 0.85;
     }
   } else {
-    rollSpeed = CROQUET_SPEED * Math.sqrt(Math.max(0, power));
+    rollSpeed = rollSpeedOf(item) * Math.sqrt(Math.max(0, power));
     heading = sw.aim;
     ev("launch", rollSpeed);
     push(true);
@@ -701,8 +1083,13 @@ export function simulate(
     const [gz, gx, gy] = groundAt(h, p.x, p.y);
     const lie = lieAt(h, p.x, p.y);
     const sp = Math.hypot(v.x, v.y);
-    const slope = Math.hypot(gx, gy) * ROLL_G * G;
-    const dec = decelOn(h, lie);
+    const pull = ROLL_G * G * (GROUND[item]?.slope ?? 1);
+    const slope = Math.hypot(gx, gy) * pull;
+    // A ball still rocking to and fro in a hollow (or running on and on over
+    // ice) after a long while is slowed more and more, so it settles before
+    // the time runs out instead of stopping dead mid-roll.
+    const late = Math.max(0, steps * rollDt - SETTLE_AFTER);
+    const dec = rollDecel(h, lie, item) + late * late * 0.12;
     if (sp < 0.04 && slope < dec) break;
     crawl = sp < 0.35 ? crawl + rollDt : 0;
     if (crawl > 1.5) break;
@@ -719,8 +1106,8 @@ export function simulate(
         spinA *= 1 - 0.6 * rollDt;
       }
     }
-    v.x -= gx * ROLL_G * G * rollDt;
-    v.y -= gy * ROLL_G * G * rollDt;
+    v.x -= gx * pull * rollDt;
+    v.y -= gy * pull * rollDt;
     p.x += v.x * rollDt;
     p.y += v.y * rollDt;
     p.z = gz;

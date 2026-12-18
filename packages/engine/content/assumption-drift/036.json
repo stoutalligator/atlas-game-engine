@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-036",
+  "packId": "ad-036-assumption-drift-medium",
+  "title": "Assumption Drift — Level Term: Early Lapses Rise",
+  "meta": {
+    "difficulty": "medium",
+    "tags": [
+      "lapse",
+      "term life",
+      "acquisition expense",
+      "profitability",
+      "pricing"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An insurer sells 20-year level-premium term life with no cash values. First-year acquisition costs (commission and underwriting) are 120% of the first-year premium and are recovered from the profit margins in policy years 2–6. Pricing assumes 5% annual lapses in years 1–3.",
+        "drift": "Actual lapses in years 1–3 run at 9%. Mortality, expenses and premiums are unchanged.",
+        "prompt": "What is the impact on the product's expected profitability (PV of profits)?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "The insurer spends heavily up front and earns that money back from future premiums. A policy that lapses in year 2 or 3 stops paying premiums before its acquisition costs are recovered, so the insurer keeps the loss. Higher early lapses mean more unrecovered acquisition costs and fewer profitable later years, so the PV of profits falls. (Products that are \"lapse-supported\", where late lapses fund benefits, can behave the other way, but this one is not.)"
+        }
+      }
+    ]
+  }
+}

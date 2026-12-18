@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-049",
+  "packId": "ad-049-assumption-drift-hard",
+  "title": "Assumption Drift — ALM: Duration Mismatch When Rates Rise",
+  "meta": {
+    "difficulty": "hard",
+    "tags": [
+      "asset-liability management",
+      "duration gap",
+      "surplus",
+      "interest rate risk",
+      "ALM"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An insurer holds $110M of assets with a modified duration of 6 against $100M of liabilities with a modified duration of 9, for $10M of economic surplus. Both are valued at market discount rates.",
+        "drift": "Interest rates rise by 1% across the curve.",
+        "prompt": "What is the impact on the insurer's economic surplus (first-order approximation)?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "Assets change by about −6 × 1% × $110M = −$6.6M, and liabilities by about −9 × 1% × $100M = −$9.0M. Surplus changes by −6.6 − (−9.0) = +$2.4M, so it increases. Liabilities are longer than assets, so the insurer is short duration on net, and rising rates shrink its obligations faster than its assets. It would lose if rates fell."
+        }
+      }
+    ]
+  }
+}

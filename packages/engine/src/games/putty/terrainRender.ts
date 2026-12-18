@@ -13,6 +13,8 @@ import {
   deckHalf,
   fairwayHalfAt,
   groundZ,
+  inPatch,
+  islesOf,
   pastShore,
   pointAlong,
   seaOn,
@@ -41,6 +43,17 @@ interface Mesh {
   rgb: [number, number, number][];
   /** Colours that are open water: they haze towards the sky, not the land. */
   wet: Set<number>;
+  /**
+   * A wall's outward normal, x y z per quad (zeros for ground, which is seen
+   * from above): a wall facing away from the camera isn't drawn, so the
+   * underside of a deck's rim never shows through its grass.
+   */
+  n: Float32Array;
+  /**
+   * Under a pond or trench (set once the mesh is built): 1 where a face dips
+   * below the water's surface, 2 where it's wholly under it.
+   */
+  under?: Uint8Array;
 }
 
 const ROW = 5.5;
@@ -89,12 +102,20 @@ const jitter = (i: number, j: number) => {
 };
 
 /** On a side with sea, the index of the column at the water's edge. */
-const SHORE_COL = 5;
+const SHORE_COL = 6;
+/** Width of the first cut: a lighter strip of rough framing the fairway, metres. */
+const FIRST_CUT = 2.2;
+/** Width of a mowing stripe across the fairway, metres: two rows of faces. */
+const STRIPE = ROW * 2;
+
+/** The first cut's outer edge, short of the next column out. */
+const cutEdge = (fw: number, next: number) => fw + Math.min(FIRST_CUT, (next - fw) * 0.45);
 
 /**
  * Offsets of the mesh's columns from the centre line on one side, inner to
- * outer: the fairway's edge, the boundary, and past it; a canyon's walls; or
- * the top of the bluff and the water's edge on the side the sea is on.
+ * outer: the fairway's edge, the first cut, the boundary, and past it; a
+ * canyon's walls; or the top of the bluff and the water's edge on the side
+ * the sea is on. Every hole has the same number of columns on each side.
  */
 function columns(h: GolfHole, s: number, side: 1 | -1): number[] {
   const c = h.corridor;
@@ -102,14 +123,31 @@ function columns(h: GolfHole, s: number, side: 1 | -1): number[] {
     const shore = shoreAt(h, s, side);
     const top = shore - BLUFF;
     const fw = Math.min(fairwayHalfAt(h, s), top - 2);
+    const mid = (fw + top) / 2;
     // Not far out: wider faces fold over on the inside of a bend. The
     // backdrop carries the sea on to the horizon.
-    return [0, fw * 0.5, fw, (fw + top) / 2, top, shore, shore + 30, shore + 110];
+    return [0, fw * 0.5, fw, cutEdge(fw, mid), mid, top, shore, shore + 30, shore + 110];
   }
   const fw = Math.min(fairwayHalfAt(h, s), c - 4);
-  if (h.terrain.wall)
-    return [0, fw * 0.5, fw, (fw + c) / 2, c, c + 4, c + 9, c + 15, c + 22, c + 50];
-  return [0, fw * 0.5, fw, c - (c - fw) * (2 / 3), c - (c - fw) / 3, c, c + 30, c + 75];
+  if (h.terrain.wall) {
+    const mid = (fw + c) / 2;
+    return [0, fw * 0.5, fw, cutEdge(fw, mid), mid, c, c + 4, c + 9, c + 15, c + 22, c + 50];
+  }
+  const inner = c - (c - fw) * (2 / 3);
+  return [0, fw * 0.5, fw, cutEdge(fw, inner), inner, c - (c - fw) / 3, c, c + 30, c + 75];
+}
+
+/**
+ * Sunlight on smooth ground at (x, y): from the slope over a few metres, so
+ * neighbouring faces shade alike and hills read as soft shapes, not a
+ * patchwork of tiles.
+ */
+function smoothLit(h: GolfHole, x: number, y: number): number {
+  const e = 2.5;
+  const nx = -(groundZ(h, x + e, y) - groundZ(h, x - e, y)) / (2 * e);
+  const ny = -(groundZ(h, x, y + e) - groundZ(h, x, y - e)) / (2 * e);
+  const l = Math.hypot(nx, ny, 1);
+  return (nx * SUN[0] + ny * SUN[1] + SUN[2]) / l;
 }
 
 function buildMesh(h: GolfHole): Mesh {
@@ -158,9 +196,18 @@ function buildMesh(h: GolfHole): Mesh {
   let zMid = 0;
   for (let r = 0; r < rows; r++) zMid += v[(r * cols + (cols - 1) / 2) * 3 + 2];
   zMid /= rows;
+  // Smooth light at every vertex; a grassy face takes the mean of its corners.
+  const vLit = new Float64Array(rows * cols);
+  for (let i = 0; i < rows * cols; i++) vLit[i] = smoothLit(h, v[i * 3], v[i * 3 + 1]);
   for (let r = 0; r + 1 < rows; r++) {
     const s = from + (r + 0.5) * ROW;
     const fw = fairwayHalfAt(h, s);
+    // The fairway takes one light right across each row, so its stripes run
+    // clean from edge to edge instead of breaking into a checkerboard.
+    let rowLit = 0;
+    for (let k = -2; k <= 2; k++)
+      rowLit += vLit[r * cols + mid + k] + vLit[(r + 1) * cols + mid + k];
+    rowLit /= 10;
     for (let c = 0; c + 1 < cols; c++) {
       const i0 = r * cols + c;
       const quad = [i0, i0 + 1, i0 + cols + 1, i0 + cols];
@@ -186,6 +233,14 @@ function buildMesh(h: GolfHole): Mesh {
         outer <= Math.min(fw, h.corridor - 4) + 0.01 &&
         s >= h.fairwayFrom &&
         s <= h.length;
+      // The strip just outside the fairway: the column past its edge.
+      const firstCut =
+        !fairway &&
+        !bluff &&
+        j === 2 &&
+        s >= h.fairwayFrom - FIRST_CUT &&
+        s <= h.length + FIRST_CUT &&
+        inner < h.corridor - 0.01;
       // Sunlight on the face, from the normal of its diagonals.
       const P = (i: number) => [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]];
       const A = P(quad[0]);
@@ -219,16 +274,29 @@ function buildMesh(h: GolfHole): Mesh {
                 : fairway
                   ? "fairway"
                   : "rough";
-      const lit = (nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) / len;
-      let amt = isSea ? 0 : Math.max(-0.4, Math.min(0.3, (lit - SUN[2]) * 4.2));
+      const grassy = zone === "fairway" || zone === "rough" || zone === "out";
+      // Grass is lit smoothly from its corners; rock, beach and bluff keep
+      // their crisp facets so cliffs stay sharp.
+      const lit = fairway
+        ? rowLit
+        : grassy
+          ? (vLit[quad[0]] + vLit[quad[1]] + vLit[quad[2]] + vLit[quad[3]]) / 4
+          : (nx * SUN[0] + ny * SUN[1] + nz * SUN[2]) / len;
+      let amt = isSea
+        ? 0
+        : Math.max(
+            -0.4,
+            Math.min(0.3, (lit - SUN[2]) * (zone === "rough" ? 2.5 : grassy ? 3.4 : 4.2)),
+          );
       // Rock takes the light more softly, so a dark stone stays dark.
       if (zone === "rock") amt *= 0.55;
       const zq = (A[2] + B[2] + Cq[2] + D[2]) / 4;
       if (!isSea) amt += Math.max(-0.07, Math.min(0.07, (zq - zMid) * 0.012));
-      if (zone === "fairway") amt += Math.floor(s / (ROW * 2)) % 2 ? -0.035 : 0.02;
-      else if (zone === "rough")
-        // Fainter, wider mowing stripes: they bunch and spread over the slopes.
-        amt += (Math.floor(s / (ROW * 3)) % 2 ? -0.03 : 0.015) + (jitter(r, c) - 0.5) * 0.02;
+      if (zone === "fairway")
+        // Bold mowing stripes across the hole, light and dark, with crisp edges
+        // (each band is whole rows of faces).
+        amt += Math.floor((s - h.fairwayFrom) / STRIPE) % 2 ? -0.06 : 0.055;
+      else if (zone === "rough") amt += firstCut ? 0.06 : -0.02;
       else if (zone === "rock")
         // Bands of strata across the rock.
         amt += (Math.floor(zq / 3.2) % 2 ? -0.07 : 0.05) + (jitter(r, c) - 0.5) * 0.05;
@@ -248,13 +316,42 @@ function buildMesh(h: GolfHole): Mesh {
       n++;
     }
   }
-  return { v, q, color, rgb, wet };
+  // All ground, seen from above: no walls to turn away.
+  return { v, q, color, rgb, wet, n: new Float32Array(color.length * 3) };
+}
+
+/**
+ * Which faces go under a pond's surface. The water is one flat sheet sorted
+ * among the faces by distance, so a bank face reaching down under it could
+ * land on either side of it as the view turns, and show through the water
+ * or not from one frame to the next. Faces wholly under the water are hidden
+ * by it and never drawn; faces crossing the waterline are drawn before it,
+ * so the water's own edge makes the shoreline.
+ */
+function underWater(h: GolfHole, m: Mesh): Uint8Array {
+  const nq = m.q.length / 4;
+  const out = new Uint8Array(nq);
+  const pools = h.water.filter((w) => w.z !== undefined);
+  if (!pools.length) return out;
+  for (let k = 0; k < nq; k++) {
+    let below = 0;
+    for (let c = 0; c < 4; c++) {
+      const i = m.q[k * 4 + c];
+      const x = m.v[i * 3];
+      const y = m.v[i * 3 + 1];
+      const z = m.v[i * 3 + 2];
+      if (pools.some((w) => z < (w.z ?? 0) - 0.02 && inPatch(w, x, y, 0.5))) below++;
+    }
+    out[k] = below === 4 ? 2 : below ? 1 : 0;
+  }
+  return out;
 }
 
 function meshFor(h: GolfHole): Mesh {
   let m = meshes.get(h);
   if (!m) {
     m = h.decks ? buildDeckMesh(h, h.decks) : buildMesh(h);
+    m.under = underWater(h, m);
     meshes.set(h, m);
   }
   return m;
@@ -267,6 +364,7 @@ function meshBuilder() {
   const V: number[] = [];
   const Q: number[] = [];
   const COL: number[] = [];
+  const N: number[] = [];
   const rgb: [number, number, number][] = [];
   const index = new Map<string, number>();
   const vert = (x: number, y: number, z: number) => {
@@ -328,11 +426,14 @@ function meshBuilder() {
     }
     Q.push(...ids);
     COL.push(ci);
+    if (out) N.push(nx, ny, nz);
+    else N.push(0, 0, 0);
   };
   const done = (): Mesh => ({
     v: Float64Array.from(V),
     q: Uint32Array.from(Q),
     color: Uint16Array.from(COL),
+    n: Float32Array.from(N),
     rgb,
     wet: new Set(),
   });
@@ -348,7 +449,7 @@ function meshBuilder() {
 function buildDeckMesh(h: GolfHole, decks: Deck[]): Mesh {
   const theme = THEMES[h.theme];
   const C = groundColors(theme);
-  const isles = h.feature === "skyIslands";
+  const isles = islesOf(h);
   const floor = h.floor ?? -40;
   const B = meshBuilder();
   const earth = hexToRgb(theme.rock);
@@ -386,11 +487,7 @@ function buildDeckMesh(h: GolfHole, decks: Deck[]): Mesh {
       for (let k = 0; k + 1 < 7; k++) {
         const fair = d.play && mown[r] && mown[r + 1] && k >= 1 && k <= 4;
         const base = fair ? C.fairway : C.rough;
-        const stripe = fair
-          ? Math.floor(us[r] / 10) % 2
-            ? -0.035
-            : 0.02
-          : (jitter(r, k) - 0.5) * 0.03;
+        const stripe = fair ? (r % 2 ? -0.06 : 0.055) : (jitter(r, k) - 0.5) * 0.02;
         B.face([grid[r][k], grid[r][k + 1], grid[r + 1][k + 1], grid[r + 1][k]], base, stripe);
       }
     }
@@ -506,6 +603,8 @@ function buildDeckMesh(h: GolfHole, decks: Deck[]): Mesh {
 }
 
 const HAZE_STEPS = 12;
+/** Pushes a face crossing a pond's waterline behind everything else, so the water is drawn over it. */
+const WATERLINE = 1e4;
 const fills = new WeakMap<Mesh, Map<number, string>>();
 
 /**
@@ -554,6 +653,18 @@ export function terrainItems(ctx: CanvasRenderingContext2D, P: Projector, h: Gol
     const d = M.q[k * 4 + 3];
     const far = Math.max(cz[a], cz[b], cz[c], cz[d]);
     if (far < NEAR || far > 1400) continue;
+    const wet = M.under?.[k] ?? 0;
+    if (wet === 2) continue;
+    const nx = M.n[k * 3];
+    const ny = M.n[k * 3 + 1];
+    const nz = M.n[k * 3 + 2];
+    if (nx || ny || nz) {
+      // A wall turned away from the camera: hidden behind what's in front of it.
+      const ex = P.cam.x - (M.v[a * 3] + M.v[c * 3]) / 2;
+      const ey = P.cam.y - (M.v[a * 3 + 1] + M.v[c * 3 + 1]) / 2;
+      const ez = P.cam.z - (M.v[a * 3 + 2] + M.v[c * 3 + 2]) / 2;
+      if (nx * ex + ny * ey + nz * ez < 0) continue;
+    }
     const near = Math.min(cz[a], cz[b], cz[c], cz[d]);
     const step = Math.min(HAZE_STEPS, Math.max(0, Math.round(((far - 80) / 560) * HAZE_STEPS)));
     const color = fill(M.color[k], step);
@@ -572,7 +683,7 @@ export function terrainItems(ctx: CanvasRenderingContext2D, P: Projector, h: Gol
       if (Math.max(xa, xb, xc, xd) < 0 || Math.min(xa, xb, xc, xd) > w) continue;
       if (Math.max(ya, yb, yc, yd) < 0 || Math.min(ya, yb, yc, yd) > vh) continue;
       items.push({
-        depth: far,
+        depth: wet ? far + WATERLINE : far,
         draw: () => {
           ctx.fillStyle = color;
           ctx.strokeStyle = color;
@@ -591,7 +702,7 @@ export function terrainItems(ctx: CanvasRenderingContext2D, P: Projector, h: Gol
     } else {
       const pts: V3[] = [a, b, c, d].map((i) => [M.v[i * 3], M.v[i * 3 + 1], M.v[i * 3 + 2]]);
       items.push({
-        depth: far,
+        depth: wet ? far + WATERLINE : far,
         draw: () => {
           if (!tracePoly(ctx, P, pts)) return;
           ctx.fillStyle = color;

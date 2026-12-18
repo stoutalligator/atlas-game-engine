@@ -1,0 +1,552 @@
+[
+  {
+    "id": "trees",
+    "category": "Trees",
+    "group": "nature",
+    "breadth": 0.45,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Oak",
+        "fit": "A tree that grows acorns.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pine",
+        "fit": "An evergreen with needles and cones.",
+        "familiarity": 5
+      },
+      {
+        "display": "Maple",
+        "fit": "A tree with syrup-yielding sap.",
+        "familiarity": 5
+      },
+      {
+        "display": "Palm",
+        "fit": "A tropical tree with fronds.",
+        "familiarity": 5
+      },
+      {
+        "display": "Willow",
+        "fit": "A tree with drooping branches.",
+        "familiarity": 5
+      },
+      {
+        "display": "Birch",
+        "fit": "A tree with papery white bark.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cedar",
+        "fit": "A fragrant evergreen.",
+        "familiarity": 4
+      },
+      {
+        "display": "Spruce",
+        "fit": "An evergreen often used as a holiday tree.",
+        "familiarity": 4
+      },
+      {
+        "display": "Elm",
+        "fit": "A tall shade tree.",
+        "familiarity": 4
+      },
+      {
+        "display": "Redwood",
+        "fit": "A giant, long-lived conifer.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cypress",
+        "fit": "An evergreen of swamps and coasts.",
+        "familiarity": 3
+      },
+      {
+        "display": "Sycamore",
+        "fit": "A shade tree with mottled bark.",
+        "familiarity": 3
+      },
+      {
+        "display": "Poplar",
+        "fit": "A fast-growing tree.",
+        "familiarity": 3
+      },
+      {
+        "display": "Fir",
+        "fit": "An evergreen with flat needles.",
+        "familiarity": 4
+      },
+      {
+        "display": "Beech",
+        "fit": "A smooth-barked hardwood tree.",
+        "familiarity": 3
+      },
+      {
+        "display": "Aspen",
+        "fit": "A tree with trembling leaves.",
+        "familiarity": 4
+      },
+      {
+        "display": "Magnolia",
+        "fit": "A tree with large showy blossoms.",
+        "familiarity": 4
+      },
+      {
+        "display": "Chestnut",
+        "fit": "A tree that grows edible nuts.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Ash",
+      "Walnut",
+      "Hickory",
+      "Hemlock",
+      "Larch",
+      "Juniper",
+      "Alder",
+      "Cherry",
+      "Apple",
+      "Olive",
+      "Baobab",
+      "Yew",
+      "Linden",
+      "Dogwood"
+    ]
+  },
+  {
+    "id": "flowers",
+    "category": "Flowers",
+    "group": "nature",
+    "breadth": 0.4,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Rose",
+        "fit": "A thorny flower, often red.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tulip",
+        "fit": "A cup-shaped spring flower.",
+        "familiarity": 5
+      },
+      {
+        "display": "Daisy",
+        "fit": "A white flower with a yellow center.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sunflower",
+        "fit": "A tall flower that follows the sun.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lily",
+        "fit": "A large trumpet-shaped flower.",
+        "familiarity": 5
+      },
+      {
+        "display": "Daffodil",
+        "fit": "A yellow spring trumpet flower.",
+        "familiarity": 5
+      },
+      {
+        "display": "Orchid",
+        "fit": "An exotic flower grown indoors.",
+        "familiarity": 5
+      },
+      {
+        "display": "Violet",
+        "fit": "A small purple flower.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lavender",
+        "fit": "A fragrant purple flower.",
+        "familiarity": 4
+      },
+      {
+        "display": "Iris",
+        "fit": "A flower with upright and drooping petals.",
+        "familiarity": 4
+      },
+      {
+        "display": "Poppy",
+        "fit": "A red flower with a dark center.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lilac",
+        "fit": "A fragrant shrub flower in purple clusters.",
+        "familiarity": 4
+      },
+      {
+        "display": "Peony",
+        "fit": "A big, ruffled spring flower.",
+        "familiarity": 4
+      },
+      {
+        "display": "Marigold",
+        "fit": "An orange garden flower.",
+        "familiarity": 4
+      },
+      {
+        "display": "Carnation",
+        "fit": "A frilly flower worn in buttonholes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pansy",
+        "fit": "A flower with a face-like pattern.",
+        "familiarity": 4
+      },
+      {
+        "display": "Dahlia",
+        "fit": "A showy late-summer flower.",
+        "familiarity": 3
+      },
+      {
+        "display": "Jasmine",
+        "fit": "A sweet-scented white flower.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Aster",
+      "Begonia",
+      "Camellia",
+      "Crocus",
+      "Gardenia",
+      "Hibiscus",
+      "Hyacinth",
+      "Lotus",
+      "Petunia",
+      "Zinnia",
+      "Bluebell",
+      "Clover",
+      "Gerbera"
+    ]
+  },
+  {
+    "id": "landforms",
+    "category": "Landforms",
+    "group": "nature",
+    "breadth": 0.6,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Mountain",
+        "fit": "A tall natural rise in the land.",
+        "familiarity": 5
+      },
+      {
+        "display": "Valley",
+        "fit": "Low land between hills.",
+        "familiarity": 5
+      },
+      {
+        "display": "River",
+        "fit": "Flowing fresh water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lake",
+        "fit": "A large inland body of water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Canyon",
+        "fit": "A deep, steep-sided gorge.",
+        "familiarity": 5
+      },
+      {
+        "display": "Desert",
+        "fit": "Dry land with little rain.",
+        "familiarity": 5
+      },
+      {
+        "display": "Island",
+        "fit": "Land surrounded by water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hill",
+        "fit": "A gentle rise in the land.",
+        "familiarity": 5
+      },
+      {
+        "display": "Plateau",
+        "fit": "A raised flat area.",
+        "familiarity": 4
+      },
+      {
+        "display": "Glacier",
+        "fit": "A slow river of ice.",
+        "familiarity": 4
+      },
+      {
+        "display": "Volcano",
+        "fit": "A mountain that can erupt.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cliff",
+        "fit": "A steep rock face.",
+        "familiarity": 5
+      },
+      {
+        "display": "Cave",
+        "fit": "A hollow in rock or a hillside.",
+        "familiarity": 5
+      },
+      {
+        "display": "Delta",
+        "fit": "Land built up where a river meets the sea.",
+        "familiarity": 4
+      },
+      {
+        "display": "Bay",
+        "fit": "Water curving into the coastline.",
+        "familiarity": 4
+      },
+      {
+        "display": "Prairie",
+        "fit": "Wide, flat grassland.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lagoon",
+        "fit": "Shallow water cut off from the sea.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mesa",
+        "fit": "A flat-topped hill with steep sides.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Ocean",
+      "Peninsula",
+      "Gorge",
+      "Fjord",
+      "Butte",
+      "Ridge",
+      "Basin",
+      "Marsh",
+      "Swamp",
+      "Reef",
+      "Strait",
+      "Isthmus",
+      "Atoll",
+      "Tundra"
+    ]
+  },
+  {
+    "id": "bodies-of-water",
+    "category": "Bodies of water",
+    "group": "nature",
+    "breadth": 0.5,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Ocean",
+        "fit": "The largest body of salt water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Sea",
+        "fit": "A large body of salt water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Lake",
+        "fit": "A body of fresh water surrounded by land.",
+        "familiarity": 5
+      },
+      {
+        "display": "River",
+        "fit": "Flowing fresh water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pond",
+        "fit": "A small body of still water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Creek",
+        "fit": "A small stream.",
+        "familiarity": 5
+      },
+      {
+        "display": "Stream",
+        "fit": "A narrow flowing body of water.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bay",
+        "fit": "Water curving into the shore.",
+        "familiarity": 4
+      },
+      {
+        "display": "Lagoon",
+        "fit": "Shallow water behind a reef or sandbar.",
+        "familiarity": 4
+      },
+      {
+        "display": "Gulf",
+        "fit": "A large bay.",
+        "familiarity": 4
+      },
+      {
+        "display": "Canal",
+        "fit": "A man-made waterway.",
+        "familiarity": 4
+      },
+      {
+        "display": "Waterfall",
+        "fit": "Water dropping over a cliff.",
+        "familiarity": 5
+      },
+      {
+        "display": "Reservoir",
+        "fit": "A man-made lake for storing water.",
+        "familiarity": 4
+      },
+      {
+        "display": "Brook",
+        "fit": "A small, gentle stream.",
+        "familiarity": 4
+      },
+      {
+        "display": "Harbor",
+        "fit": "Sheltered water where ships dock.",
+        "familiarity": 4
+      },
+      {
+        "display": "Strait",
+        "fit": "A narrow channel between two seas.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Marsh",
+      "Swamp",
+      "Spring",
+      "Fjord",
+      "Inlet",
+      "Estuary",
+      "Sound",
+      "Puddle",
+      "Bayou",
+      "Pool",
+      "Rapids",
+      "Delta"
+    ]
+  },
+  {
+    "id": "forest-things",
+    "category": "Things in a forest",
+    "group": "nature",
+    "breadth": 0.6,
+    "ambiguity": 0.6,
+    "answers": [
+      {
+        "display": "Tree",
+        "fit": "The main thing in a forest.",
+        "familiarity": 5
+      },
+      {
+        "display": "Moss",
+        "fit": "A soft green plant on rocks and logs.",
+        "familiarity": 4
+      },
+      {
+        "display": "Fern",
+        "fit": "A feathery plant of the forest floor.",
+        "familiarity": 4
+      },
+      {
+        "display": "Mushroom",
+        "fit": "A fungus that grows in damp woods.",
+        "familiarity": 5
+      },
+      {
+        "display": "Log",
+        "fit": "A fallen tree trunk.",
+        "familiarity": 5
+      },
+      {
+        "display": "Deer",
+        "fit": "A forest animal with antlers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Owl",
+        "fit": "A night bird of the woods.",
+        "familiarity": 5
+      },
+      {
+        "display": "Squirrel",
+        "fit": "Scampers up forest trees.",
+        "familiarity": 5
+      },
+      {
+        "display": "Trail",
+        "fit": "A path through the woods.",
+        "familiarity": 4
+      },
+      {
+        "display": "Pinecone",
+        "fit": "Falls from pine trees.",
+        "familiarity": 5
+      },
+      {
+        "display": "Bark",
+        "fit": "The outer layer of a tree.",
+        "familiarity": 4
+      },
+      {
+        "display": "Leaves",
+        "fit": "Cover the forest floor.",
+        "familiarity": 4
+      },
+      {
+        "display": "Fox",
+        "fit": "A clever forest animal.",
+        "familiarity": 4
+      },
+      {
+        "display": "Stump",
+        "fit": "What's left of a cut tree.",
+        "familiarity": 4
+      },
+      {
+        "display": "Berry",
+        "fit": "Wild fruit on forest bushes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Woodpecker",
+        "fit": "Taps on trees for insects.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Bear",
+      "Acorn",
+      "Stream",
+      "Branch",
+      "Twig",
+      "Wolf",
+      "Rabbit",
+      "Raccoon",
+      "Moose",
+      "Vine",
+      "Canopy",
+      "Lichen"
+    ]
+  }
+]

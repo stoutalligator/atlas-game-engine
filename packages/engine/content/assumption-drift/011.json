@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-011",
+  "packId": "gh101-011-assumption-drift-easy",
+  "title": "Assumption Drift — Group Size Increase: Credibility Weighting",
+  "meta": {
+    "difficulty": "easy",
+    "tags": ["credibility", "group size", "experience rating", "manual rate"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An actuary is experience-rating a group health plan. The renewal rate is a blend of the group's own experience and the insurer's manual rate: Rate = Z × Experience Rate + (1 − Z) × Manual Rate, where Z is the credibility factor. The group currently has 200 employees, producing a credibility factor of Z = 0.60. The group's own experience is worse than the manual rate.",
+        "drift": "The employer acquires a subsidiary, increasing group size from 200 to 500 employees, which raises the credibility factor Z from 0.60 to 0.85.",
+        "prompt": "What is the impact on the experience-rated renewal premium, assuming group experience remains worse than the manual rate?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "Higher credibility assigns more weight to the group's own adverse experience and less to the more favorable manual rate. When the group's experience is worse than manual, increasing Z from 0.60 to 0.85 pulls the blended rate closer to the higher experience-based rate, raising the renewal premium. This reflects the actuarial principle that larger groups provide more statistically reliable data and should bear more of their own risk."
+        }
+      }
+    ]
+  }
+}

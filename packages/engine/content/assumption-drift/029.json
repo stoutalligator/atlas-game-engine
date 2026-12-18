@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-029",
+  "packId": "gh101-029-assumption-drift-hard",
+  "title": "Assumption Drift — Specialty Pharmacy Trend Offset by Formulary Exclusion",
+  "meta": {
+    "difficulty": "hard",
+    "tags": ["specialty pharmacy", "formulary exclusion", "trend", "net trend", "PMPM", "drug management"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group health plan projects specialty drug PMPM at $95 using a gross specialty trend of +18% annually, composed of +10% utilization and +8% unit cost. Two specialty drugs account for 30% of specialty spend ($28.50 PMPM combined). The plan is evaluating a formulary exclusion of these two drugs, which would shift utilization to lower-cost therapeutic alternatives at an average cost reduction of 60% per claim.",
+        "drift": "The formulary exclusion is implemented. The 30% of specialty spend subject to exclusion is redirected to alternatives at 40% of the original cost (60% reduction), while the remaining 70% of specialty spend is unchanged. The gross trend of 18% still applies to all spend going forward.",
+        "prompt": "What is the impact on the specialty drug PMPM in the first year after the formulary exclusion is implemented (before trend is applied to the new base)?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "The formulary exclusion immediately reduces the cost of the 30% segment from $28.50 PMPM to $28.50 × 0.40 = $11.40 PMPM, a one-time reduction of $17.10 PMPM. The remaining 70% of specialty spend ($66.50 PMPM) is unchanged. The new specialty PMPM base is $66.50 + $11.40 = $77.90, down from $95 — a reduction of $17.10 PMPM (18%). This one-time base reduction must be applied before projecting forward with the ongoing 18% trend, and the actuary should model the exclusion as a plan design change adjustment separate from the underlying trend."
+        }
+      }
+    ]
+  }
+}

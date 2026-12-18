@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-019",
+  "packId": "gh101-019-assumption-drift-medium",
+  "title": "Assumption Drift — Step Therapy Adoption: Specialty Drug Rerouting",
+  "meta": {
+    "difficulty": "medium",
+    "tags": ["step therapy", "specialty drugs", "formulary", "pharmacy management", "cost management"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group pharmacy benefit covers a specialty biologic drug used for rheumatoid arthritis at $4,500 per month. There are several lower-cost conventional disease-modifying antirheumatic drugs (DMARDs) in the same therapeutic class that are clinically appropriate as first-line therapy. Currently the plan has no step therapy requirement for this drug class.",
+        "drift": "The plan implements a step therapy protocol requiring new specialty biologic users to first try and fail at least one preferred conventional DMARD (average cost $200/month) before the specialty biologic is covered.",
+        "prompt": "What is the impact on the plan's specialty drug PMPM cost for newly diagnosed rheumatoid arthritis patients?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "Step therapy forces new patients through a less costly first-line treatment before the expensive specialty biologic is authorized, with a portion of patients achieving adequate clinical response on the conventional therapy and never escalating to the specialty drug. For those who do eventually require the biologic, the start date is delayed, reducing utilization in the measurement period. Both effects lower specialty drug PMPM, though the plan must monitor prior authorization adherence and account for the small cost of the required conventional drug trial."
+        }
+      }
+    ]
+  }
+}

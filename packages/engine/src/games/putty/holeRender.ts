@@ -16,10 +16,12 @@ import {
   groundAt,
   groundZ,
   inPatch,
+  islesOf,
   pointAlong,
   seaOn,
   shoreAt,
 } from "./hole.js";
+import { type Holiday, drawHolidayMarker, drawHolidayOverlay } from "./holiday.js";
 import { type ItemId, type ShotResult, frameAt, sticks } from "./items.js";
 import {
   type Item,
@@ -39,13 +41,19 @@ import { type Mat3, apply } from "./spin3d.js";
 import {
   drawArrow,
   drawBag,
+  drawBaseball,
+  drawBoomerang,
   drawCroquetBall,
   drawDisc,
-  drawFootball,
+  drawFootball3d,
   drawGolfBall,
   drawJavelin,
+  drawLacrosseBall,
+  drawPlane,
+  drawPuck,
   drawSoccerBall,
   drawSoftball,
+  drawTennisBall,
 } from "./sprites.js";
 import { SUN, groundColors, terrainItems } from "./terrainRender.js";
 import { THEMES, type Theme } from "./themes.js";
@@ -65,6 +73,8 @@ export interface ItemPose {
   orient?: Mat3;
   /** An arrow stuck in the ground. */
   stuck: boolean;
+  /** Picked and waiting at our feet: drawn close up, at `HELD_SCALE`. */
+  held?: boolean;
   /** Recent path through the air, oldest first: drawn as a fading streak. */
   tracer?: V3[];
 }
@@ -97,56 +107,63 @@ export interface HoleScene {
   guide: { from: Vec2; angle: number; length: number } | null;
   /** Spots played from so far. */
   trail: Vec2[];
+  /** The day's holiday dressing, if any. */
+  holiday?: Holiday | null;
 }
 
-const BALL_COLORS: Record<ItemId, string> = {
-  driver: "#ffffff",
-  softball: "#e6f24a",
-  frisbee: "#f97316",
-  football: "#8b4a26",
-  soccer: "#ffffff",
-  bow: "#d4a24c",
-  javelin: "#cbd5e1",
-  cornhole: "#dc2626",
-  croquet: "#2563eb",
-};
-const SIZES: Record<ItemId, number> = {
-  driver: 0.021,
-  softball: 0.048,
-  frisbee: 0.13,
-  football: 0.14,
-  soccer: 0.11,
-  bow: 0.4,
-  javelin: 1.3,
-  cornhole: 0.08,
-  croquet: 0.045,
-};
-
-/** How far the middle of a resting item's sprite is above the ground, in sprite radii. */
-const REST_LIFT: Record<ItemId, number> = {
-  driver: 0.9,
-  softball: 0.9,
-  frisbee: 0.22,
-  football: 0.55,
-  soccer: 0.9,
-  bow: 0,
-  javelin: 0,
-  cornhole: 0.4,
-  croquet: 0.9,
+/**
+ * How each item looks in the world: its colour (for its dot on the map and
+ * its tracer), its true size (radius, or half its length, in metres), how
+ * far the middle of its sprite sits above the ground at rest and how wide
+ * its contact shadow is (both in sprite radii).
+ */
+const LOOK: Record<ItemId, { color: string; size: number; lift: number; shadow: number }> = {
+  driver: { color: "#ffffff", size: 0.021, lift: 0.9, shadow: 0.8 },
+  softball: { color: "#e6f24a", size: 0.048, lift: 0.9, shadow: 0.8 },
+  baseball: { color: "#f8f6ef", size: 0.037, lift: 0.9, shadow: 0.8 },
+  tennis: { color: "#dcf03a", size: 0.034, lift: 0.9, shadow: 0.8 },
+  frisbee: { color: "#f97316", size: 0.137, lift: 0.22, shadow: 1.05 },
+  football: { color: "#8b4a26", size: 0.14, lift: 0.6, shadow: 0.95 },
+  soccer: { color: "#ffffff", size: 0.11, lift: 0.9, shadow: 0.8 },
+  bow: { color: "#d4a24c", size: 0.4, lift: 0, shadow: 0 },
+  javelin: { color: "#cbd5e1", size: 1.3, lift: 0, shadow: 0 },
+  cornhole: { color: "#dc2626", size: 0.076, lift: 0.4, shadow: 1 },
+  croquet: { color: "#2563eb", size: 0.046, lift: 0.9, shadow: 0.8 },
+  lacrosse: { color: "#f97316", size: 0.032, lift: 0.9, shadow: 0.8 },
+  boomerang: { color: "#d39a5c", size: 0.2, lift: 0.15, shadow: 1.05 },
+  puck: { color: "#111111", size: 0.038, lift: 0.2, shadow: 1.05 },
+  plane: { color: "#ffffff", size: 0.12, lift: 0.3, shadow: 0.9 },
 };
 
-/** Half-width of a resting item's contact shadow, in sprite radii. */
-const REST_SHADOW: Record<ItemId, number> = {
-  driver: 0.8,
-  softball: 0.8,
-  frisbee: 1.05,
-  football: 0.95,
-  soccer: 0.8,
-  bow: 0,
-  javelin: 0,
-  cornhole: 1,
-  croquet: 0.8,
-};
+/**
+ * Pixels per metre for an item seen close up as it's played (the ball in
+ * your hand, the one at your feet): one scale for all, so each looks its
+ * true size against the others. Real sizes (radius, or half the length):
+ * golf ball 2.1 cm, tennis 3.35, baseball 3.7, softball 4.85 (a 12″
+ * fastpitch ball), soccer ball 11, puck 3.8 (3″ across),
+ * frisbee 13.7 (a 27 cm disc), football 14 (28 cm long), cornhole bag 7.6
+ * (6″ square), croquet ball 4.6.
+ */
+export const HELD_SCALE = 280;
+
+/** An item's radius close up, in pixels. */
+export const heldRadius = (item: ItemId) => HELD_SCALE * LOOK[item].size;
+
+/**
+ * Everything but the golf ball (kept just big enough to follow) and the
+ * arrow and javelin (drawn as shafts): their smallest drawn size follows
+ * their true size, so they stay in proportion however far away they are.
+ */
+const TRUE_SIZE: ReadonlySet<ItemId> = new Set(
+  (Object.keys(LOOK) as ItemId[]).filter((i) => i !== "driver" && i !== "bow" && i !== "javelin"),
+);
+
+/**
+ * An item's smallest drawn size against a 3 cm ball's (a little under a
+ * tennis ball, a little over a golf ball): a soccer ball about 2.8×, a
+ * frisbee about 3×, a boomerang about 4.5×.
+ */
+const trueScale = (size: number) => Math.min(5, Math.max(0.8, (size / 0.03) ** 0.8));
 
 const css = (c: number[]) => `rgb(${c.map(Math.round).join(",")})`;
 const fairColor = (t: Theme) => css(groundColors(t).fairway);
@@ -403,11 +420,11 @@ export function drawHole(
   lavaSmoke(ctx, P, h, st.now, items);
   // Objects, far to near, among the ground.
   for (const d of h.decor) {
-    const it = decorItem(ctx, P, d, theme, st.now);
+    const it = decorItem(ctx, P, d, theme, st.now, h.wind.speed);
     if (it) items.push(it);
   }
   for (const t of h.trees) {
-    const it = decorItem(ctx, P, t, theme, st.now);
+    const it = decorItem(ctx, P, t, theme, st.now, h.wind.speed);
     if (!it) continue;
     // (Over an oasis it stands on.)
     if (h.oases) above(it, t.x, t.y);
@@ -438,12 +455,15 @@ export function drawHole(
         if (!c) return;
         const r = Math.max(2, (P.view.focal / c[2]) * 0.12);
         groundShadow(ctx, P, x, y, 0.1, 0, z);
-        drawCroquetBall(ctx, c[0], c[1], r, theme.flag);
+        const foot = st.holiday && P.project([x, y, z]);
+        if (st.holiday && foot) drawHolidayMarker(ctx, st.holiday, foot[0], foot[1], r * 1.6);
+        else drawCroquetBall(ctx, c[0], c[1], r, theme.flag);
       },
     };
     items.push(above(marker, x, y));
   }
-  items.push(above(flagItem(ctx, P, h, theme, st.now), h.pin.x, h.pin.y));
+  const flagTheme = st.holiday ? { ...theme, flag: st.holiday.flag } : theme;
+  items.push(above(flagItem(ctx, P, h, flagTheme, st.now), h.pin.x, h.pin.y));
   if (st.obj) items.push(above(objItem(ctx, P, h, st.obj), st.obj.x, st.obj.y));
   items.sort((a, b) => b.depth - a.depth);
   for (const it of items) it.draw();
@@ -505,6 +525,35 @@ export function drawHole(
       st.obj ? (P.project([st.obj.x, st.obj.y, st.obj.z])?.slice(0, 2) as [number, number]) : null,
     );
   drawWeatherOverlay(ctx, P, lookOf(h), st.now);
+  if (h.weather === "night") nightLights(ctx, P, h, st);
+  if (st.holiday)
+    drawHolidayOverlay(ctx, P, st.holiday, st.now, h.weather === "snow" || h.weather === "rain");
+}
+
+/**
+ * Night golf: the pin, the cup and the ball glow, drawn over the dark so
+ * they can be followed (the ball's glow brightest while it flies).
+ */
+function nightLights(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, st: HoleScene) {
+  const glow = (x: number, y: number, z: number, size: number, color: string, a: number) => {
+    const c = P.project([x, y, z]);
+    if (!c) return;
+    const r = Math.max(6, (P.view.focal * size) / c[2]);
+    const g = ctx.createRadialGradient(c[0], c[1], 0, c[0], c[1], r);
+    g.addColorStop(0, color.replace("A", String(a)));
+    g.addColorStop(1, color.replace("A", "0"));
+    ctx.fillStyle = g;
+    ctx.fillRect(c[0] - r, c[1] - r, r * 2, r * 2);
+  };
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const pz = groundZ(h, h.pin.x, h.pin.y);
+  const pulse = 0.75 + 0.25 * Math.sin(st.now * 2.4);
+  glow(h.pin.x, h.pin.y, pz + 2.2, 1.6, "rgba(34,211,238,A)", 0.55 * pulse);
+  glow(h.pin.x, h.pin.y, pz + 0.05, 0.9, "rgba(190,255,255,A)", 0.5);
+  const o = st.obj;
+  if (o) glow(o.x, o.y, o.z + 0.05, 0.55, "rgba(180,255,140,A)", 0.85);
+  ctx.restore();
 }
 
 /** The hole's look for the backdrop: its park, its weather, and which way the sea lies. */
@@ -614,36 +663,56 @@ function lavaSmoke(
   });
 }
 
-/** The green's shading: small quads lit by their slope, worked out once per detail level. */
+/** Width of a mowing stripe on the green, metres. */
+const GREEN_STRIPE = 2.2;
+
+/**
+ * The green's shading: mowing stripes running across the line of play, light
+ * and dark with crisp edges, each cut into short pieces along its length that
+ * follow the slope and take its light, so the contours read without tiling.
+ * Worked out once per detail level.
+ */
 function greenQuads(h: GolfHole, theme: Theme, step: number): { pts: V3[]; color: string }[] {
   return once(h, `greenQuads${step}`, () => {
     const g = h.green;
     const zAt = (x: number, y: number) => groundZ(h, x, y) + 0.012;
     const R = Math.max(g.rx, g.ry) + 0.5;
-    const c = Math.cos(g.rot);
-    const s = Math.sin(g.rot);
+    // Stripes cross the way the hole comes into the green.
+    const a = pointAlong(h, h.length).a;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const at = (t: number, n: number): V3 => {
+      const x = g.x + t * ca - n * sa;
+      const y = g.y + t * sa + n * ca;
+      return [x, y, zAt(x, y)];
+    };
+    const inside = (t: number, n: number, pad: number) => {
+      const x = t * ca - n * sa;
+      const y = t * sa + n * ca;
+      const u = x * Math.cos(g.rot) + y * Math.sin(g.rot);
+      const v = -x * Math.sin(g.rot) + y * Math.cos(g.rot);
+      return (u / (g.rx + pad)) ** 2 + (v / (g.ry + pad)) ** 2 <= 1;
+    };
     const out: { pts: V3[]; color: string }[] = [];
-    for (let u = -R; u < R; u += step) {
-      for (let v = -R; v < R; v += step) {
-        const um = u + step / 2;
-        const vm = v + step / 2;
-        if ((um / (g.rx + step)) ** 2 + (vm / (g.ry + step)) ** 2 > 1) continue;
+    const t0 = -Math.ceil(R / GREEN_STRIPE) * GREEN_STRIPE;
+    for (let k = 0, t = t0; t < R; k++, t += GREEN_STRIPE) {
+      const stripe = k % 2 ? -0.05 : 0.06;
+      for (let n = -R; n < R; n += step) {
+        const tm = t + GREEN_STRIPE / 2;
+        const nm = n + step / 2;
+        if (!inside(tm, nm, GREEN_STRIPE + step)) continue;
         const pts = [
-          [u, v],
-          [u + step, v],
-          [u + step, v + step],
-          [u, v + step],
-        ].map(([a, b]) => {
-          const x = g.x + a * c - b * s;
-          const y = g.y + a * s + b * c;
-          return [x, y, zAt(x, y)] as V3;
-        });
-        const [, gx, gy] = groundAt(h, g.x + um * c - vm * s, g.y + um * s + vm * c);
-        // Lit when facing the sun (from the upper left), with mown stripes.
+          at(t, n),
+          at(t, n + step),
+          at(t + GREEN_STRIPE, n + step),
+          at(t + GREEN_STRIPE, n),
+        ];
+        const c = at(tm, nm);
+        const [, gx, gy] = groundAt(h, c[0], c[1]);
+        // Lit when facing the sun (from the upper left).
         const light = (gx * 0.45 + gy * 0.35) * 4;
-        const stripe = Math.floor((um + R) / 2.4) % 2 ? -0.02 : 0.016;
-        const amt = Math.max(-0.13, Math.min(0.13, light)) + stripe;
-        out.push({ pts, color: shade(theme.felt, amt) });
+        const amt = Math.max(-0.1, Math.min(0.1, light)) + stripe;
+        out.push({ pts, color: shade(theme.felt, Math.round(amt * 50) / 50) });
       }
     }
     return out;
@@ -806,7 +875,7 @@ function flagItem(
 /** The item itself: a ball, disc, football, arrow or bag, with its shadow and tracer. */
 function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: ItemPose): Item {
   const gz = groundZ(h, o.x, o.y);
-  const size = SIZES[o.item];
+  const size = LOOK[o.item].size;
   return {
     depth: depthOf(P, o.x, o.y, o.z) - 0.05,
     draw: () => {
@@ -819,8 +888,13 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
       const air = Math.min(1, Math.max(0, (height - 0.05) / 0.6));
       // In the air it's drawn a little larger than life, as on TV, so it
       // can be followed; it eases back to true size as it lands.
-      const minR = o.item === "driver" ? 2.4 + 1.6 * air : 3.5 + 3 * air;
-      const r = Math.max(minR, px * size * (1 + 0.6 * air));
+      // Balls keep their sizes true to each other even at that size: a
+      // soccer ball well over three times a tennis ball's.
+      const minR =
+        o.item === "driver"
+          ? 3.3 + 1.2 * air
+          : (3.5 + 3 * air) * (TRUE_SIZE.has(o.item) ? trueScale(size) : 1);
+      const r = Math.max(minR, px * size * (1 + 0.6 * air), o.held ? HELD_SCALE * size : 0);
       if (!sticks(o.item)) {
         // On the ground the sprite sits on the turf with a tight contact
         // shadow under it (drawn a little larger than life it would otherwise
@@ -829,12 +903,12 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
         const g = P.project([o.x, o.y, gz]);
         if (g) {
           const cx = g[0] + (c[0] - g[0]) * air;
-          c[1] = g[1] - r * REST_LIFT[o.item] + (c[1] - (g[1] - r * REST_LIFT[o.item])) * air;
+          c[1] = g[1] - r * LOOK[o.item].lift + (c[1] - (g[1] - r * LOOK[o.item].lift)) * air;
           c[0] = cx;
           if (air < 1) {
             ctx.fillStyle = `rgba(0,0,0,${(0.24 * (1 - air)).toFixed(3)})`;
             ctx.beginPath();
-            ctx.ellipse(g[0], g[1], r * REST_SHADOW[o.item], r * 0.3, 0, 0, Math.PI * 2);
+            ctx.ellipse(g[0], g[1], r * LOOK[o.item].shadow, r * 0.3, 0, 0, Math.PI * 2);
             ctx.fill();
           }
         }
@@ -848,14 +922,23 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
       if (o.tracer && o.tracer.length > 1) drawTracer(ctx, P, o.tracer);
       // Heading relative to the view: 0 going straight away from us.
       const rel = o.h - P.cam.yaw;
+      // A ball's markings: body → camera space (right, up, forward), the
+      // world turn then the view's, so they roll the way the ball moves.
+      const m = o.orient;
+      const view = m
+        ? (q: V3) => {
+            const w = apply(m, q);
+            return P.toCam([P.cam.x + w[0], P.cam.y + w[1], P.cam.z + w[2]]);
+          }
+        : undefined;
       ctx.save();
       switch (o.item) {
         case "bow": {
           // A shaft along the direction of travel (or stuck at an angle in the ground).
           const pitch = o.stuck ? 0.9 : o.pitch;
-          const dx = Math.cos(o.h) * Math.cos(pitch) * 0.7;
-          const dy = Math.sin(o.h) * Math.cos(pitch) * 0.7;
-          const dz = Math.sin(pitch) * 0.7;
+          const dx = Math.cos(o.h) * Math.cos(pitch) * 0.8;
+          const dy = Math.sin(o.h) * Math.cos(pitch) * 0.8;
+          const dz = Math.sin(pitch) * 0.8;
           const tail = P.project([o.x - dx, o.y - dy, o.z - dz + (o.stuck ? 0.55 : 0)]);
           const head = P.project([o.x, o.y, o.z + (o.stuck ? 0.02 : 0)]);
           if (!tail || !head) break;
@@ -863,12 +946,12 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
           let ty = tail[1];
           // Keep it visible far away (and when it flies straight away from us).
           const L = Math.hypot(tx - head[0], ty - head[1]);
-          if (L < 16) {
+          if (L < 26) {
             if (L < 1) {
-              tx = head[0] - 2;
-              ty = head[1] + 14;
+              tx = head[0] - 3;
+              ty = head[1] + 24;
             } else {
-              const k = 16 / L;
+              const k = 26 / L;
               tx = head[0] + (tx - head[0]) * k;
               ty = head[1] + (ty - head[1]) * k;
             }
@@ -904,21 +987,30 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
           break;
         }
         case "frisbee": {
-          drawDisc(ctx, c[0], c[1], r * 1.1, Math.sin(rel) * 0.5 * air, 0.26 + 0.08 * air);
+          drawDisc(ctx, c[0], c[1], r * 1.1, Math.sin(rel) * 0.5 * air, 0.26 + 0.08 * air, o.spin);
           break;
         }
         case "football": {
-          const along = Math.abs(Math.sin(rel));
-          // In the air it points along its flight; at rest it lies on its side.
-          const tilt = -o.pitch * 0.7 * Math.sign(Math.cos(rel) || 1) * air + 0.15 * (1 - air);
-          drawFootball(
+          // Nose along its flight in the air (a spiral turns round that);
+          // lying on its side once it's down.
+          // Down on the grass it lies across the line, laces up, turning
+          // nose-first as it takes off.
+          const pitch = o.pitch * air;
+          const yaw = o.h + (Math.PI / 2) * (1 - air);
+          const d: V3 = [
+            Math.cos(yaw) * Math.cos(pitch),
+            Math.sin(yaw) * Math.cos(pitch),
+            Math.sin(pitch),
+          ];
+          const cam = (w: V3) => P.toCam([P.cam.x + w[0], P.cam.y + w[1], P.cam.z + w[2]]);
+          drawFootball3d(
             ctx,
             c[0],
             c[1],
             r,
-            along + (Math.max(0.6, along) - along) * (1 - air),
-            tilt,
-            o.spin,
+            cam(d),
+            cam([0, 0, 1]),
+            o.spin * air - 0.35 * (1 - air),
           );
           break;
         }
@@ -927,25 +1019,35 @@ function objItem(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, o: It
           break;
         }
         case "soccer":
-          drawSoccerBall(ctx, c[0], c[1], r, o.spin);
+          drawSoccerBall(ctx, c[0], c[1], r, o.spin, view);
           break;
-        case "softball": {
-          const m = o.orient;
-          // Body → camera space (right, up, forward): the world turn, then the view's.
-          const view = m
-            ? (q: V3) => {
-                const w = apply(m, q);
-                return P.toCam([P.cam.x + w[0], P.cam.y + w[1], P.cam.z + w[2]]);
-              }
-            : undefined;
+        case "softball":
           drawSoftball(ctx, c[0], c[1], r, o.spin, view);
           break;
-        }
         case "croquet":
-          drawCroquetBall(ctx, c[0], c[1], r, BALL_COLORS.croquet);
+          drawCroquetBall(ctx, c[0], c[1], r, LOOK.croquet.color, view);
+          break;
+        case "baseball":
+          drawBaseball(ctx, c[0], c[1], r, o.spin, view);
+          break;
+        case "tennis":
+          drawTennisBall(ctx, c[0], c[1], r, o.spin, view);
+          break;
+        case "lacrosse":
+          drawLacrosseBall(ctx, c[0], c[1], r);
+          break;
+        case "boomerang":
+          drawBoomerang(ctx, c[0], c[1], r * 1.1, o.spin, 0.35 + 0.2 * air);
+          break;
+        case "puck":
+          // A slap shot tips and wobbles in the air; on the ice (grass) it lies flat.
+          drawPuck(ctx, c[0], c[1], r * 1.1, 0.42 + 0.4 * air * Math.abs(Math.sin(o.spin * 2)));
+          break;
+        case "plane":
+          drawPlane(ctx, c[0], c[1], r * 1.2, rel, Math.sin(o.spin * 0.7) * 0.4 * air);
           break;
         default:
-          drawGolfBall(ctx, c[0], c[1], r);
+          drawGolfBall(ctx, c[0], c[1], r, view);
       }
       ctx.restore();
     },
@@ -982,14 +1084,17 @@ export interface PlanOpts {
   compact?: boolean;
 }
 
-/** The whole hole from above, tee at the bottom. */
+/** Where a point of the hole lands on a plan: screen x and y. */
+export type PlanMap = (p: Vec2) => [number, number];
+
+/** The whole hole from above, tee at the bottom. Returns where it put the hole's points. */
 export function drawPlan(
   ctx: CanvasRenderingContext2D,
   h: GolfHole,
   w: number,
   hh: number,
   o: PlanOpts,
-): void {
+): PlanMap {
   const theme = THEMES[h.theme];
   ctx.fillStyle = shade(theme.ground, -0.32);
   ctx.fillRect(0, 0, w, hh);
@@ -1068,7 +1173,7 @@ export function drawPlan(
       ring.forEach((p, i) => (i ? decks.lineTo(X(p), Y(p)) : decks.moveTo(X(p), Y(p))));
       decks.closePath();
     }
-    ctx.fillStyle = h.feature === "skyIslands" ? shade(theme.rock, 0.1) : shade(theme.rock, -0.2);
+    ctx.fillStyle = islesOf(h) ? shade(theme.rock, 0.1) : shade(theme.rock, -0.2);
     ctx.save();
     ctx.translate(0, 2);
     ctx.fill(decks);
@@ -1179,10 +1284,12 @@ export function drawPlan(
     ctx.fill();
     ctx.stroke();
   }
-  if (small) return;
+  const map: PlanMap = (p) => [X(p), Y(p)];
+  if (small) return map;
   // Distance.
   ctx.fillStyle = "rgba(255,255,255,0.95)";
   ctx.font = "700 12px system-ui, sans-serif";
   ctx.textAlign = "left";
   ctx.fillText(`Par ${h.par} · ${Math.round(h.length)} m`, 10, 18);
+  return map;
 }

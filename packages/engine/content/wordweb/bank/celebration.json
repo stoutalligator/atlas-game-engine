@@ -1,0 +1,200 @@
+[
+  {
+    "id": "birthday-party",
+    "category": "Things at a birthday party",
+    "group": "celebration",
+    "breadth": 0.65,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Cake",
+        "fit": "The center of a birthday party.",
+        "familiarity": 5
+      },
+      {
+        "display": "Candles",
+        "fit": "Blown out on the cake.",
+        "familiarity": 5
+      },
+      {
+        "display": "Balloon",
+        "fit": "Floats as party decoration.",
+        "familiarity": 5
+      },
+      {
+        "display": "Presents",
+        "fit": "Wrapped gifts for the birthday person.",
+        "familiarity": 5
+      },
+      {
+        "display": "Card",
+        "fit": "Holds a birthday message.",
+        "familiarity": 4
+      },
+      {
+        "display": "Streamers",
+        "fit": "Paper ribbons hung as decoration.",
+        "familiarity": 4
+      },
+      {
+        "display": "Confetti",
+        "fit": "Tossed in celebration.",
+        "familiarity": 5
+      },
+      {
+        "display": "Pinata",
+        "fit": "Filled with candy and broken open.",
+        "familiarity": 4
+      },
+      {
+        "display": "Party hat",
+        "fit": "A cone-shaped hat worn by guests.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Cupcake",
+        "fit": "A small single-serving cake.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ice cream",
+        "fit": "Served with the cake.",
+        "familiarity": 5,
+        "kind": "multiword"
+      },
+      {
+        "display": "Banner",
+        "fit": "Spells out a birthday message.",
+        "familiarity": 4
+      },
+      {
+        "display": "Goody bag",
+        "fit": "Treats guests take home.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Games",
+        "fit": "Played by the guests.",
+        "familiarity": 4
+      },
+      {
+        "display": "Wrapping",
+        "fit": "Paper around the presents.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Gift",
+      "Candy",
+      "Music",
+      "Noisemaker",
+      "Clown",
+      "Magician",
+      "Juice",
+      "Pizza",
+      "Song",
+      "Friends",
+      "Invitation",
+      "Bounce house"
+    ]
+  },
+  {
+    "id": "circus",
+    "category": "At the circus",
+    "group": "celebration",
+    "breadth": 0.6,
+    "ambiguity": 0.55,
+    "answers": [
+      {
+        "display": "Clown",
+        "fit": "A funny performer with a painted face.",
+        "familiarity": 5
+      },
+      {
+        "display": "Acrobat",
+        "fit": "Performs flips and balancing acts.",
+        "familiarity": 5
+      },
+      {
+        "display": "Juggler",
+        "fit": "Keeps several objects in the air.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tent",
+        "fit": "The big top where the show happens.",
+        "familiarity": 5
+      },
+      {
+        "display": "Ringmaster",
+        "fit": "Announces the acts.",
+        "familiarity": 5
+      },
+      {
+        "display": "Trapeze",
+        "fit": "A high swinging bar for aerial acts.",
+        "familiarity": 5
+      },
+      {
+        "display": "Tightrope",
+        "fit": "A thin wire walked high above the ring.",
+        "familiarity": 5
+      },
+      {
+        "display": "Unicycle",
+        "fit": "A one-wheeled cycle for tricks.",
+        "familiarity": 4
+      },
+      {
+        "display": "Stilts",
+        "fit": "Long poles that make performers tall.",
+        "familiarity": 4
+      },
+      {
+        "display": "Popcorn",
+        "fit": "A classic circus snack.",
+        "familiarity": 5
+      },
+      {
+        "display": "Magician",
+        "fit": "Performs tricks and illusions.",
+        "familiarity": 4
+      },
+      {
+        "display": "Ticket",
+        "fit": "Gets you into the show.",
+        "familiarity": 4
+      },
+      {
+        "display": "Ring",
+        "fit": "The circle where acts perform.",
+        "familiarity": 4
+      },
+      {
+        "display": "Big top",
+        "fit": "The main circus tent.",
+        "familiarity": 4,
+        "kind": "multiword"
+      },
+      {
+        "display": "Peanuts",
+        "fit": "A traditional circus snack.",
+        "familiarity": 3
+      }
+    ],
+    "alsoValid": [
+      "Spotlight",
+      "Costume",
+      "Drumroll",
+      "Trampoline",
+      "Cannon",
+      "Balloon",
+      "Parade",
+      "Audience",
+      "Seal",
+      "Horse"
+    ]
+  }
+]

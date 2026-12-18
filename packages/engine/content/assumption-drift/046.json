@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-046",
+  "packId": "ad-046-assumption-drift-hard",
+  "title": "Assumption Drift — Pension: Expected Return on Assets Raised",
+  "meta": {
+    "difficulty": "hard",
+    "tags": [
+      "pensions",
+      "expected return on assets",
+      "PBO",
+      "pension expense",
+      "discount rate"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A company's pension plan has a PBO of $800M (5% discount rate) and plan assets of $700M. The expected long-term return on assets (EROA) assumption is 6%.",
+        "drift": "After an asset-allocation review, the company raises its EROA assumption to 7%. The discount rate, benefits and demographic assumptions are unchanged.",
+        "prompt": "What is the impact on the PBO?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "same",
+        "solution": {
+          "text": "The PBO is the present value of benefits, discounted at the discount rate (here tied to bond yields), not at the expected asset return. Raising the EROA lowers reported pension expense (the expected return on $700M rises by $7M), but the obligation doesn't change at all. Confusing the asset return with the liability discount rate is a classic error."
+        }
+      }
+    ]
+  }
+}

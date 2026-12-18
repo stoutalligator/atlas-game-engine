@@ -1,0 +1,31 @@
+{
+  "id": "rocket",
+  "picture": {
+    "name": "Rocket",
+    "palette": {
+      "W": "#e2e8f0",
+      "R": "#dc2626",
+      "B": "#38bdf8",
+      "O": "#f97316",
+      "Y": "#facc15"
+    },
+    "rows": [
+      "  ...RR...  ",
+      "  ..RRRR..  ",
+      "  ..WWWW..  ",
+      "  .WWBBWW.  ",
+      "  .WBBBBW.  ",
+      "  .WWBBWW.  ",
+      "...WWWWWW...",
+      "..RWWWWWWR..",
+      ".RRWWWWWWRR.",
+      ".RR.OOOO.RR.",
+      ".....YY.....",
+      "....Y..Y...."
+    ]
+  },
+  "provenance": {
+    "by": "Claude (draft)",
+    "note": "First shaped boards, drawn with the shaped-board work in the engine."
+  }
+}

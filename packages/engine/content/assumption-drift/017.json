@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-017",
+  "packId": "gh101-017-assumption-drift-medium",
+  "title": "Assumption Drift — Specific Stop-Loss Attachment Point Increase",
+  "meta": {
+    "difficulty": "medium",
+    "tags": ["stop-loss", "specific stop-loss", "attachment point", "reinsurance", "self-funded"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A self-funded employer group purchases specific stop-loss coverage that reimburses the plan for any individual member's claims exceeding a specific attachment point (deductible) of $100,000 per member per year. The stop-loss carrier covers claims above the attachment point.",
+        "drift": "The specific stop-loss attachment point increases from $100,000 to $150,000 per member per year, with all other plan terms unchanged.",
+        "prompt": "What is the impact on the employer's expected net claims cost (the amount the employer retains after stop-loss reimbursement)?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "A higher specific attachment point means the employer must absorb more of each high-cost claimant's costs before stop-loss coverage is triggered, increasing the employer's retained liability. For any member with claims between $100,000 and $150,000, the employer now bears the entire cost rather than sharing it with the stop-loss carrier. While the stop-loss premium should decrease (the insurer takes on less risk), the employer's net retained claims cost increases unless the premium savings more than offset the additional retention — which it generally does not for plans with frequent high-cost claimants."
+        }
+      }
+    ]
+  }
+}

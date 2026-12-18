@@ -23,6 +23,36 @@
     }
   },
   "files": {
-    "ignore": ["node_modules", "dist", "*.d.ts", "apps/playground/src/packs/doodle_bank.json"]
-  }
+    "ignore": [
+      "node_modules",
+      "**/.next",
+      "**/*.tsbuildinfo",
+      "dist",
+      "*.d.ts",
+      "apps/playground/src/packs/doodle_bank.json",
+      "packages/engine/src/db/generated",
+      "packages/engine/content"
+    ]
+  },
+  "overrides": [
+    {
+      "include": [
+        "packages/engine/scripts/outlier/**",
+        "packages/engine/src/games/black-swan/content/outlier/**"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noNonNullAssertion": "off",
+            "noCommaOperator": "off",
+            "useTemplate": "off"
+          },
+          "suspicious": {
+            "noAssignInExpressions": "off",
+            "noExplicitAny": "off"
+          }
+        }
+      }
+    }
+  ]
 }

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-007",
+  "packId": "gh101-007-assumption-drift-easy",
+  "title": "Assumption Drift — Out-of-Pocket Maximum Decrease: Insurer Liability",
+  "meta": {
+    "difficulty": "easy",
+    "tags": ["out-of-pocket maximum", "OOP max", "cost sharing", "insurer liability", "catastrophic claims"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group medical plan currently has an individual annual out-of-pocket (OOP) maximum of $6,000. Beyond this limit, the insurer pays 100% of covered expenses. The distribution of member claims is unchanged.",
+        "drift": "The individual annual out-of-pocket maximum decreases from $6,000 to $4,000.",
+        "prompt": "What is the impact on the insurer's expected claims liability?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "A lower OOP maximum means members reach the catastrophic threshold sooner, after which the insurer covers 100% of remaining costs. For members with claims between $4,000 and $6,000 in cost-sharing, the insurer absorbs costs that were previously the member's responsibility, increasing the insurer's total liability. This change particularly affects high-utilization members and raises the plan's expected PMPM cost."
+        }
+      }
+    ]
+  }
+}

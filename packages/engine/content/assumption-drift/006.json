@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-006",
+  "packId": "gh101-006-assumption-drift-easy",
+  "title": "Assumption Drift — Generic Dispensing Rate: Pharmacy Cost",
+  "meta": {
+    "difficulty": "easy",
+    "tags": ["pharmacy", "generic dispensing rate", "GDR", "PMPM", "drug cost"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group health plan's pharmacy benefit has a generic dispensing rate (GDR) of 70%. Generic drugs cost significantly less than brand-name equivalents. Total prescription volume is assumed unchanged.",
+        "drift": "The generic dispensing rate increases from 70% to 80% due to a new generic equivalent becoming available for a high-volume brand drug.",
+        "prompt": "What is the impact on the plan's total pharmacy PMPM cost?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "A higher GDR means a greater proportion of prescriptions are filled with lower-cost generics and a smaller proportion with higher-cost brand drugs, reducing the average cost per prescription and thus total pharmacy PMPM. Because generic drugs typically cost 80–85% less than their brand equivalents, even a modest GDR improvement produces a meaningful reduction in pharmacy spend. This savings is realized by both the plan (lower claims) and members (lower cost-sharing where copays differ by tier)."
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-042",
+  "packId": "ad-042-assumption-drift-hard",
+  "title": "Assumption Drift — Bornhuetter-Ferguson: Reported Losses Come In High",
+  "meta": {
+    "difficulty": "hard",
+    "tags": [
+      "Bornhuetter-Ferguson",
+      "IBNR",
+      "reserving",
+      "expected loss ratio",
+      "development"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An actuary reserves the latest accident year with the Bornhuetter-Ferguson method: earned premium $10M, a priori expected loss ratio 65%, and a cumulative development factor of 2.5 (so 40% of ultimate is expected to be reported by now).",
+        "drift": "Reported losses come in at $3.5M, well above the $2.6M expected. The premium, expected loss ratio and development pattern are not revised.",
+        "prompt": "What is the impact on the BF IBNR estimate?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "same",
+        "solution": {
+          "text": "BF IBNR = premium × ELR × (1 − 1/CDF) = $10M × 0.65 × 0.6 = $3.9M, whatever has been reported. Higher reported losses raise the BF ultimate dollar for dollar ($3.5M + $3.9M = $7.4M) but leave IBNR unchanged. Chain ladder would instead scale IBNR up with the reported losses. That stability is BF's point: an immature year's noise doesn't swing the reserve."
+        }
+      }
+    ]
+  }
+}

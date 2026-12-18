@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-005",
+  "packId": "gh101-005-assumption-drift-easy",
+  "title": "Assumption Drift — Deductible Increase: Insurer Paid Claims",
+  "meta": {
+    "difficulty": "easy",
+    "tags": ["deductible", "cost sharing", "insurer liability", "claims"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group medical plan has an individual annual deductible of $500. The employer is considering redesigning the plan for the next contract year. Total allowed claims per member are expected to remain constant.",
+        "drift": "The individual annual deductible increases from $500 to $1,500.",
+        "prompt": "What is the impact on the insurer's expected paid claims PMPM (after the deductible is applied)?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "A higher deductible shifts more first-dollar costs from the insurer to the member, reducing the insurer's share of allowed claims. For any member whose total claims fall between the old and new deductible, the insurer now pays nothing where it previously paid a positive amount. Across the group, insurer-paid claims PMPM decrease even though total allowed claims are unchanged."
+        }
+      }
+    ]
+  }
+}

@@ -2,12 +2,14 @@ import {
   AtlasGame,
   BOX_PLOT_SHAPED_SAMPLES,
   GAME_CATALOG,
+  GAME_PACKS,
   GameIcon,
   type GameId,
   type GameResult,
   getGameInfo,
   isGameId,
   localDateKey,
+  unpackagedGames,
 } from "@stoutalligator/engine";
 import { useEffect, useState } from "react";
 import { SeafarerPlayground } from "./SeafarerPlayground";
@@ -34,6 +36,14 @@ export function App() {
   const [game, setGame] = useState<GameId>(
     (params.get("game") as GameId) ?? (isGameId(hashGame) ? hashGame : "risk-pool"),
   );
+  // Which pack's games the list shows: ?pack=pack-1, "all", or "none" (games in no pack yet).
+  // Drafts are shown too: the playground is where a pack is tried before it goes live.
+  const [packId, setPackId] = useState(params.get("pack") ?? "all");
+  const shown = GAME_CATALOG.filter((g) => {
+    if (packId === "all") return true;
+    if (packId === "none") return unpackagedGames().includes(g.id);
+    return GAME_PACKS.find((p) => p.id === packId)?.games.includes(g.id) ?? true;
+  });
   const [date, setDate] = useState(params.get("date") ?? localDateKey());
   const [nonce, setNonce] = useState(0);
   const [last, setLast] = useState<GameResult | null>(null);
@@ -68,7 +78,7 @@ export function App() {
   const resetDay = () => {
     try {
       for (const key of Object.keys(localStorage))
-        if (key.startsWith(`atlas-games:v2:${game}:`) && !key.endsWith(":help-seen"))
+        if (key.startsWith(`atlas-games:v3:${game}:`) && !key.endsWith(":help-seen"))
           localStorage.removeItem(key);
     } catch {
       // storage unavailable (e.g. a sandboxed frame)
@@ -120,8 +130,30 @@ export function App() {
             Reset {info.title} progress
           </button>
         </div>
+        <div className="pg-packs" role="tablist" aria-label="Game packs">
+          {[
+            { id: "all", label: "All games" },
+            ...GAME_PACKS.map((p) => ({
+              id: p.id,
+              label: `${p.title}${p.status === "draft" ? " (draft)" : ""}`,
+            })),
+            { id: "none", label: "No pack yet" },
+          ].map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={t.id === packId}
+              className="pg-pack"
+              data-active={t.id === packId}
+              onClick={() => setPackId(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
         <nav className="pg-games">
-          {GAME_CATALOG.map((g) => (
+          {shown.map((g) => (
             <button
               key={g.id}
               type="button"

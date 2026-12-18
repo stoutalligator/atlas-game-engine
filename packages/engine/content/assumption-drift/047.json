@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-047",
+  "packId": "ad-047-assumption-drift-easy",
+  "title": "Assumption Drift — Bond Duration: Higher Coupon",
+  "meta": {
+    "difficulty": "easy",
+    "tags": [
+      "duration",
+      "bonds",
+      "coupon",
+      "interest rate risk",
+      "Macaulay duration"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An investment actuary compares two 10-year option-free bonds that both yield 5%. Bond A pays a 2% annual coupon.",
+        "drift": "Replace Bond A with Bond B: identical except for an 8% annual coupon.",
+        "prompt": "What is the impact on Macaulay duration?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "Duration is the PV-weighted average time of the cash flows. A higher coupon puts more value into the early payments, pulling the weighted average earlier. Bond A's duration is about 9.0 years; Bond B's is about 7.4. Higher coupons mean lower duration and less interest rate sensitivity."
+        }
+      }
+    ]
+  }
+}

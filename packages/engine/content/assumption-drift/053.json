@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-053",
+  "packId": "ad-053-assumption-drift-medium",
+  "title": "Assumption Drift — Group Term Life: Two Demographic Shifts at Once",
+  "meta": {
+    "difficulty": "medium",
+    "tags": [
+      "group life",
+      "mortality",
+      "demographics",
+      "age",
+      "gender mix"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group term life plan covers 2,000 employees at a flat $50,000 each. The expected death claim rate is based on the group's age and gender mix.",
+        "drift": "At renewal, the workforce's average age rises by 4 years (raising expected mortality), and the share of women rises from 30% to 55% (women have materially lower mortality at working ages). No figures are given for either effect's size.",
+        "prompt": "What is the impact on expected death claims?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "uncertain",
+        "solution": {
+          "text": "The two shifts push in opposite directions: older ages raise mortality, and a more female workforce lowers it. Without the mortality table and the exact age distribution, the net effect can't be signed. It could easily go either way at these magnitudes. The lesson is to quantify offsetting drivers rather than assume one dominates."
+        }
+      }
+    ]
+  }
+}

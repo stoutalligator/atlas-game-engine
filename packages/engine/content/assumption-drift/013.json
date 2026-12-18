@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-013",
+  "packId": "gh101-013-assumption-drift-easy",
+  "title": "Assumption Drift — Plan Year Deductible Reset: Claims Timing and IBNR",
+  "meta": {
+    "difficulty": "easy",
+    "tags": ["deductible reset", "plan year", "IBNR", "claims timing", "seasonality"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group health plan operates on a calendar year (January–December) deductible. Members accumulate toward their deductible throughout the year, so utilization of services above the deductible tends to increase in the second half of the year as more members satisfy their deductible. The insurer is valuing IBNR at December 31.",
+        "drift": "The plan sponsor switches from a calendar year deductible to a non-calendar plan year deductible (July 1 – June 30). Members now reset their deductible on July 1.",
+        "prompt": "How does the deductible reset date change affect the insurer's expected claims liability and IBNR in the October–December period under the new plan year?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase (higher liability / IBNR in Oct–Dec)" },
+          { "id": "dec", "label": "Decrease (lower liability / IBNR in Oct–Dec)" },
+          { "id": "same", "label": "No material change" }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "Under a calendar year deductible, members accumulate toward their deductible all year and many satisfy it by the fall, causing a surge in insurer-paid claims in Q4 and a corresponding increase in IBNR at December 31. Under a July 1 plan year, the deductible resets mid-year; by October members have only been accumulating for three months and fewer have met their deductible, so the insurer pays a smaller share of services in Q4. This reduces both actual paid claims and IBNR at year-end."
+        }
+      }
+    ]
+  }
+}

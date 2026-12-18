@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-052",
+  "packId": "ad-052-assumption-drift-easy",
+  "title": "Assumption Drift — Disability Income: Elimination Period Lengthened",
+  "meta": {
+    "difficulty": "easy",
+    "tags": [
+      "disability income",
+      "elimination period",
+      "claim cost",
+      "benefit design"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group long-term disability plan pays 60% of salary after a 30-day elimination period (waiting period). Benefits continue while the claimant remains disabled.",
+        "drift": "The employer moves to a 90-day elimination period. Benefit level and the definition of disability are unchanged.",
+        "prompt": "What is the impact on the expected claim cost?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "Benefits start only after the elimination period. With 90 days, disabilities that resolve between day 30 and day 90 no longer pay at all, and every longer claim pays two fewer months. Most disabilities are short, so lengthening the waiting period cuts both claim frequency and duration. That's why longer elimination periods are the cheapest lever for lowering DI premiums."
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,108 @@
+[
+  {
+    "id": "hobbies",
+    "category": "Hobbies",
+    "group": "hobbies",
+    "breadth": 0.7,
+    "ambiguity": 0.65,
+    "answers": [
+      {
+        "display": "Reading",
+        "fit": "Enjoying books in your free time.",
+        "familiarity": 5
+      },
+      {
+        "display": "Hiking",
+        "fit": "Walking trails for fun.",
+        "familiarity": 5
+      },
+      {
+        "display": "Gardening",
+        "fit": "Growing plants and flowers.",
+        "familiarity": 5
+      },
+      {
+        "display": "Painting",
+        "fit": "Making pictures with paint.",
+        "familiarity": 5
+      },
+      {
+        "display": "Knitting",
+        "fit": "Making things from yarn.",
+        "familiarity": 4
+      },
+      {
+        "display": "Cooking",
+        "fit": "Making meals for fun.",
+        "familiarity": 5
+      },
+      {
+        "display": "Baking",
+        "fit": "Making breads and treats.",
+        "familiarity": 5
+      },
+      {
+        "display": "Fishing",
+        "fit": "Catching fish for sport.",
+        "familiarity": 5
+      },
+      {
+        "display": "Camping",
+        "fit": "Sleeping outdoors for fun.",
+        "familiarity": 5
+      },
+      {
+        "display": "Dancing",
+        "fit": "Moving to music.",
+        "familiarity": 5
+      },
+      {
+        "display": "Singing",
+        "fit": "Making music with your voice.",
+        "familiarity": 5
+      },
+      {
+        "display": "Puzzles",
+        "fit": "Solving jigsaws and crosswords.",
+        "familiarity": 4
+      },
+      {
+        "display": "Writing",
+        "fit": "Creating stories or journals.",
+        "familiarity": 4
+      },
+      {
+        "display": "Sewing",
+        "fit": "Making and mending clothes.",
+        "familiarity": 4
+      },
+      {
+        "display": "Birding",
+        "fit": "Watching and identifying birds.",
+        "familiarity": 3
+      },
+      {
+        "display": "Yoga",
+        "fit": "Stretching and breathing practice.",
+        "familiarity": 4
+      },
+      {
+        "display": "Running",
+        "fit": "Jogging for fitness and fun.",
+        "familiarity": 4
+      }
+    ],
+    "alsoValid": [
+      "Chess",
+      "Drawing",
+      "Cycling",
+      "Crafts",
+      "Pottery",
+      "Quilting",
+      "Skating",
+      "Surfing",
+      "Gaming",
+      "Origami"
+    ]
+  }
+]

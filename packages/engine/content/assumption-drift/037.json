@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "ad-037",
+  "packId": "ad-037-assumption-drift-medium",
+  "title": "Assumption Drift — Fixed Deferred Annuity: Portfolio Yield Falls Toward the Guarantee",
+  "meta": {
+    "difficulty": "medium",
+    "tags": [
+      "fixed annuity",
+      "minimum guarantee",
+      "spread",
+      "interest rate risk",
+      "crediting rate"
+    ]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "An insurer's fixed deferred annuity guarantees a minimum crediting rate of 3%. Its supporting bond portfolio yields 5%, and it credits policyholders 4%, earning a 1% spread.",
+        "drift": "New money yields fall and the portfolio yield drifts down to 3.4%. Policyholders cannot be credited less than the 3% guarantee.",
+        "prompt": "What is the impact on the insurer's spread earnings on this block?",
+        "choiceStyle": "directional",
+        "choices": [
+          {
+            "id": "inc",
+            "label": "Increase"
+          },
+          {
+            "id": "dec",
+            "label": "Decrease"
+          },
+          {
+            "id": "same",
+            "label": "No material change"
+          },
+          {
+            "id": "uncertain",
+            "label": "Cannot be determined"
+          }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "The insurer can cut the crediting rate, but not below 3%. With the portfolio at 3.4%, the most it can keep is 3.4% − 3.0% = 0.4%, down from 1%. Spread compression is the classic cost of a minimum crediting guarantee: the floor protects policyholders, so the insurer absorbs falling yields once rates approach the guarantee."
+        }
+      }
+    ]
+  }
+}

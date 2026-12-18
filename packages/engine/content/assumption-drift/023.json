@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-023",
+  "packId": "gh101-023-assumption-drift-medium",
+  "title": "Assumption Drift — Biosimilar Substitution Rate Increases",
+  "meta": {
+    "difficulty": "medium",
+    "tags": ["biosimilars", "specialty pharmacy", "substitution rate", "drug cost", "PMPM"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group health plan covers a high-volume biologic drug (reference product) at an average net cost of $3,200/month after rebates. Multiple FDA-approved biosimilar products are available at an average net cost of $2,300/month. Currently only 20% of eligible patients are dispensed biosimilars, with 80% still receiving the reference biologic. Total biologic utilization volume is stable.",
+        "drift": "A formulary change makes biosimilars preferred tier and requires non-medical switching for stable patients, increasing the biosimilar substitution rate from 20% to 65%.",
+        "prompt": "What is the impact on the plan's net specialty drug PMPM cost for this drug class?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "Shifting 45 percentage points of utilization from the $3,200 reference biologic to the $2,300 biosimilar reduces the weighted-average cost per claim. Before: 0.20 × $2,300 + 0.80 × $3,200 = $3,020; after: 0.65 × $2,300 + 0.35 × $3,200 = $2,615 — a reduction of $405 per claim, or about 13.4%. With stable utilization volume, this directly lowers specialty drug PMPM, and the manufacturer of the reference product may also increase rebates to defend market share, potentially producing additional savings."
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-022",
+  "packId": "gh101-022-assumption-drift-medium",
+  "title": "Assumption Drift — Prior Authorization Denial Rate Increases",
+  "meta": {
+    "difficulty": "medium",
+    "tags": ["prior authorization", "utilization management", "denial rate", "claims", "PMPM"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group health plan uses prior authorization (PA) for certain high-cost procedures including elective surgeries, advanced imaging (MRI, CT), and specialty referrals. Currently 8% of PA requests are denied as medically unnecessary. Approved services proceed to claims payment. The total PA request volume is unchanged.",
+        "drift": "The insurer tightens its medical necessity criteria, increasing the PA denial rate from 8% to 14% for elective imaging and elective surgeries.",
+        "prompt": "What is the impact on paid claims PMPM for the affected service categories?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "dec",
+        "solution": {
+          "text": "A higher PA denial rate means fewer services are approved and subsequently performed and billed, directly reducing the number of claims paid by the insurer. The 6-percentage-point increase in denial rates translates to an approximately 6.5% relative reduction in approved requests ((14−8)/(100−8)), lowering paid claims PMPM for elective imaging and surgeries. However, the actuary should also consider downstream costs: denied services may be appealed and overturned, or may be replaced by alternative services, partially offsetting the initial reduction."
+        }
+      }
+    ]
+  }
+}

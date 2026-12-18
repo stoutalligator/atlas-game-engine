@@ -1,0 +1,31 @@
+{
+  "id": "giraffe",
+  "picture": {
+    "name": "Giraffe",
+    "palette": {
+      "Y": "#f59e0b",
+      "K": "#0f172a",
+      "B": "#92400e"
+    },
+    "rows": [
+      "     ..Y.Y  ",
+      "     .YYYYY.",
+      "     .YKYYYY",
+      "     .YYY...",
+      "     .YYY...",
+      "     .YBY...",
+      "     .YYY...",
+      "...YYYBYY...",
+      ".YYBYYYYB...",
+      "YYYYYYBYY...",
+      "Y.YYBYYYY...",
+      "..Y.Y..Y.Y..",
+      "..Y.Y..Y.Y..",
+      "..B.B..B.B.."
+    ]
+  },
+  "provenance": {
+    "by": "Claude (draft)",
+    "note": "First shaped boards, drawn with the shaped-board work in the engine."
+  }
+}

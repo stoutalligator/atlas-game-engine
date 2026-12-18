@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "gameType": "assumption_drift",
+  "gameId": "gh101-020",
+  "packId": "gh101-020-assumption-drift-medium",
+  "title": "Assumption Drift — Age Factor Shift: Group Ages Up by 2 Years",
+  "meta": {
+    "difficulty": "medium",
+    "tags": ["age factors", "demographic adjustment", "morbidity", "PMPM", "experience rating"]
+  },
+  "payload": {
+    "instructions": "A single assumption changes. Predict the impact.",
+    "questions": [
+      {
+        "id": "q1",
+        "scenario": "A group health plan's members have an average age of 38 years. The insurer uses an age-sex factor table where health care costs increase approximately 3–4% per year of age in the 35–50 range, reflecting higher morbidity in older age bands. The current age-adjusted manual rate PMPM is $420. No other demographic changes are expected.",
+        "drift": "Due to no new younger hires and natural aging of the workforce, the average member age increases from 38 to 40 over the two-year contract period.",
+        "prompt": "What is the impact on the age-adjusted expected claims PMPM?",
+        "choiceStyle": "directional",
+        "choices": [
+          { "id": "inc", "label": "Increase" },
+          { "id": "dec", "label": "Decrease" },
+          { "id": "same", "label": "No material change" },
+          { "id": "uncertain", "label": "Cannot be determined" }
+        ],
+        "answer": "inc",
+        "solution": {
+          "text": "As the workforce ages, each member's expected claims increase according to the age-cost curve, which is upward-sloping throughout the working-age range. At approximately 3.5% cost increase per year of age, a two-year average age increase implies roughly a 7% increase in age-adjusted claims PMPM, pushing the manual rate from $420 to approximately $449. Actuaries must apply prospective age factors when projecting renewal rates to capture this demographic drift."
+        }
+      }
+    ]
+  }
+}
