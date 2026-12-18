@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   CONTENT_TABLES,
   PLAYER_TABLES,
-  SCHEDULE_TABLES,
   type Row,
+  SCHEDULE_TABLES,
   type Table,
   type TableDiff,
   type TableMeta,
