@@ -29,7 +29,7 @@ import type {
 } from "@stoutalligator/engine/server";
 
 import { gamesDb } from "@/lib/db";
-import { engineContent, isTodaysGame } from "@/lib/games";
+import { engineContent, mayPlayGame } from "@/lib/games";
 import { signedInUserId } from "@/lib/session";
 
 // Every action runs for the signed-in player; a guest gets null/false and the game keeps its own
@@ -118,7 +118,7 @@ export async function getGameLeaderboard(
   game: string,
   date: string,
 ): Promise<LeaderboardData | null> {
-  if (!isGameId(game) || !isTodaysGame(game) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  if (!isGameId(game) || !mayPlayGame(game, true) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
   const viewer = (await signedInUserId()) ?? "";
   const audience = { view: "global" as const, circle: viewer ? [viewer] : [] };
   switch (game) {

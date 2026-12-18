@@ -71,12 +71,15 @@ export async function guestServerRound(
   db: GamesDb,
   secret: string,
   game: string,
+  /** A specific earlier day (Games Premium replays). Without it, the most recent day open for practice. */
+  day?: string,
 ): Promise<{ start: GuestStart; pass: string } | null> {
-  const cutoff = practiceCutoff(game);
+  const cutoff = day ?? practiceCutoff(game);
+  if (!isPracticeDate(cutoff, game)) return null;
   let start: GuestStart | null = null;
   if (game === "doodle") {
     const row = await db.doodleSchedule.findFirst({
-      where: { puzzleDate: { lte: cutoff } },
+      where: { puzzleDate: day ? day : { lte: cutoff } },
       orderBy: { puzzleDate: "desc" },
       select: { puzzleDate: true },
     });
