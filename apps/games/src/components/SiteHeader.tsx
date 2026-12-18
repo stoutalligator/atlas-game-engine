@@ -14,7 +14,10 @@ export async function SiteHeader() {
       <nav>
         {session?.user.role === "ADMIN" && <Link href="/admin">Admin</Link>}
         {session ? (
-          <SignOutButton />
+          <>
+            <Link href="/account">Account</Link>
+            <SignOutButton />
+          </>
         ) : (
           <>
             <Link href="/login">Sign in</Link>
