@@ -30,14 +30,8 @@
       "require": "./dist/db.cjs"
     }
   },
-  "sideEffects": [
-    "**/*.css"
-  ],
-  "files": [
-    "dist",
-    "content/assumption-drift",
-    "content/wordweb"
-  ],
+  "sideEffects": ["**/*.css"],
+  "files": ["dist", "content/assumption-drift", "content/wordweb"],
   "scripts": {
     "build": "prisma generate && tsc --noEmit && vite build",
     "test": "prisma generate && vitest run",
