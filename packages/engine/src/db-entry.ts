@@ -192,3 +192,39 @@ export {
   openOutlierSlot,
   outlierDistribution,
 } from "./db/outlierPlay.js";
+
+// A guest's one practice round of Doodle or Outlier: scored on the server, never saved.
+export {
+  type GuestStart,
+  guestPass,
+  guestRoundKey,
+  guestServerRound,
+  isGuestPass,
+  practiceCutoff,
+  practiceDoodleDay,
+  practiceDoodleScore,
+  practiceOutlierCheck,
+  practiceOutlierLock,
+  practiceOutlierOpen,
+  practiceOutlierRound,
+} from "./db/guestPlay.js";
+
+// Games Premium: who may switch packs and play earlier days.
+export {
+  type GamesPremiumSource,
+  type GamesPremiumStatus,
+  gamesEntitlement,
+} from "./db/entitlement.js";
+
+// Doodle's review vocabulary, for the games site's admin area.
+export { DOODLE_REJECT_REASONS, isDoodleRejectReason } from "./games/doodle/content/constants.js";
+
+// Games Pass purchases (the games site's Stripe checkout and webhook call these).
+export {
+  GAMES_PASS,
+  createGamesPassPurchase,
+  findGamesPassPurchaseByPaymentIntent,
+  formatPrice,
+  fulfillGamesPassPurchase,
+  revokeGamesPassPurchase,
+} from "./db/gamesPass.js";
