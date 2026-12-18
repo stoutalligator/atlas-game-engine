@@ -35,14 +35,15 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # Built before the typecheck: apps/games reads the engine's dist types.
+      - name: Build
+        run: pnpm --filter "@stoutalligator/engine" build
+
       - name: Typecheck
         run: pnpm typecheck
 
       - name: Test
         run: pnpm test
-
-      - name: Build
-        run: pnpm --filter "@stoutalligator/engine" build
 
   # ── Databases ────────────────────────────────────────────────────────────────────────────────
   # The engine owns the "games" schema in the same Neon database as the study site. Each branch
