@@ -22,9 +22,14 @@ run twice; none drops data.
 
 **Content** (the rows) is copied by `pnpm --filter @stoutalligator/engine promote -- <from> <to>`:
 
-- It compares only the content tables (`CONTENT_TABLES` in `scripts/lib/promote.ts`): Putty holes,
-  Box Plot and Doodle sources and variants, Outlier banks, entities, questions and answers, and the
-  schedules. Plays, saves, guesses, voyages, passes and purchases are never read or written.
+- It compares only the content tables (`CONTENT_TABLES` in `scripts/lib/promote.ts`): Putty holes and
+  admins' hole reports, Box Plot and Doodle sources and variants, Outlier banks, entities, questions and
+  answers, Word Web days and evergreens, and the schedules.
+- Player and account data (`PLAYER_TABLES`: plays, saves, Doodle submissions, Outlier guesses, Seafarer
+  voyages, settings, Games Passes and purchases) is never read or written. The study site's `public`
+  tables (users included) are outside the `games` schema and never touched.
+- A test (`scripts/lib/promote.test.ts`) reads `prisma/schema.prisma` and fails if any table is in
+  neither list, or in both. A new table must be classified before CI passes.
 - Rows match by primary key. The target ends up with the source's rows: new inserted, changed updated,
   missing deleted.
 - A dry run (the default) writes the SQL to `content-releases/` and changes nothing. `--apply` runs it as

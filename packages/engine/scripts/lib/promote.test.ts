@@ -1,6 +1,10 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
+  CONTENT_TABLES,
+  PLAYER_TABLES,
+  SCHEDULE_TABLES,
   type Row,
   type Table,
   type TableDiff,
@@ -22,6 +26,39 @@ const row = (key: string, json: Record<string, unknown>, hash = key): Row => ({
 });
 const map = (...rows: Row[]) => new Map(rows.map((r) => [r.key, r]));
 const now = new Date("2026-12-17T10:00:00Z");
+
+describe("what promotion may touch", () => {
+  const schema = readFileSync(new URL("../../prisma/schema.prisma", import.meta.url), "utf8");
+  const models = [...schema.matchAll(/^model (\w+) \{/gm)].map((m) => m[1]);
+  const content: readonly string[] = CONTENT_TABLES;
+  const player: readonly string[] = PLAYER_TABLES;
+
+  it("every games table is either content (promoted) or player data (never promoted)", () => {
+    const unclassified = models.filter((m) => !content.includes(m) && !player.includes(m));
+    expect(unclassified, "add each new table to CONTENT_TABLES or PLAYER_TABLES").toEqual([]);
+  });
+
+  it("no table is in both lists, and both lists name real tables", () => {
+    expect(content.filter((t) => player.includes(t))).toEqual([]);
+    expect([...content, ...player].filter((t) => !models.includes(t))).toEqual([]);
+  });
+
+  it("player, account and payment tables are never promoted", () => {
+    for (const t of [
+      "DailyGamePlay",
+      "DailyGameSave",
+      "GamesPass",
+      "GamesPassPurchase",
+      "BlackSwanGuess",
+      "DoodleSubmission",
+    ])
+      expect(content).not.toContain(t);
+  });
+
+  it("schedule tables are content tables", () => {
+    for (const t of SCHEDULE_TABLES) expect(content).toContain(t);
+  });
+});
 
 describe("diffRows", () => {
   it("finds new, changed and removed rows", () => {

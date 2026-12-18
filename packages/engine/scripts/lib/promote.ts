@@ -23,6 +23,23 @@ export const CONTENT_TABLES = [
 ] as const;
 export type Table = (typeof CONTENT_TABLES)[number];
 
+/**
+ * The games schema's player and account data: plays, saves, submissions, guesses, voyages, settings,
+ * passes and purchases. Each environment keeps its own; promotion never reads or writes these tables.
+ * Every model in prisma/schema.prisma must be in exactly one of the two lists (promote.test.ts checks),
+ * so a new table can't be promoted by accident or forgotten.
+ */
+export const PLAYER_TABLES = [
+  "DoodleSubmission",
+  "BlackSwanGuess",
+  "SeafarerVoyage",
+  "DailyGameSetting",
+  "DailyGamePlay",
+  "DailyGameSave",
+  "GamesPass",
+  "GamesPassPurchase",
+] as const;
+
 /** Tables that hold one row per puzzle day; each database owns the days that are already playable. */
 export const SCHEDULE_TABLES: readonly Table[] = [
   "PuttySchedule",
