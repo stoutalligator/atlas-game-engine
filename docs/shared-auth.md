@@ -13,7 +13,7 @@ only work together while they agree on everything below. This file is mirrored i
 | Library | NextAuth v4, `session.strategy: "jwt"` |
 | Secret | `NEXTAUTH_SECRET`: the same value in both projects, per environment (develop, staging, production) |
 | Session length | `maxAge` 90 days |
-| Cookie | NextAuth's default name (`next-auth.session-token`, `__Secure-next-auth.session-token` over HTTPS). To be shared it must be set with `domain: ".study-atlas.com"` in both sites' `cookies` option. **ATLAS does not set this yet**; it must before the games site goes live. |
+| Cookie | **Production only**: set `AUTH_COOKIE_DOMAIN=.study-atlas.com`. ATLAS then names the session cookie `__Secure-atlas.session-token` (`src/lib/authCookies.ts`: httpOnly, secure, `sameSite: lax`, `path: /`, that domain). The games site must use the identical name and attributes. With the variable unset (develop, staging, local) NextAuth keeps its host-only default, so the dev and staging sites never share a cookie with each other or with production. The new name is deliberate: an old host-only `next-auth` cookie in a browser is ignored (people sign in once more) instead of shadowing the shared one and surviving sign-out. |
 | Token claims | `sub` (the `User.id`), `email`, `role` (`USER`, `PROFESSOR` or `ADMIN`) |
 | Role freshness | The `jwt` callback re-reads `role` and `email` from the database on every session read, so a demoted admin loses access at once. The games site must do the same. |
 | Providers | Email and password (`CredentialsProvider`). The same list on both sites, or a user could sign in on one and not the other. |
@@ -32,8 +32,6 @@ only work together while they agree on everything below. This file is mirrored i
 
 ## Before the games site goes live
 
-1. Add `cookies.sessionToken` with `domain: ".study-atlas.com"` (and the matching `__Secure-` name and
-   `secure: true` in production) to ATLAS's `authOptions`, and test it on a staging subdomain first. Users
-   signed in with the old host-only cookie stay signed in; they get the shared one on their next sign-in.
+1. In the production Vercel project set `AUTH_COOKIE_DOMAIN=.study-atlas.com` (the code is in ATLAS already). After that deploy everyone signs in once more. Leave it unset on develop and staging.
 2. Confirm both sites use the same `NEXTAUTH_SECRET` per environment.
-3. Add a test in the engine repo that decodes a session token made with ATLAS's configuration.
+3. ~~Add a test in the engine repo that decodes a session token made with ATLAS's configuration.~~ Done: `packages/engine/src/auth/sharedSession.test.ts` (it also holds the cookie name and attributes the games site copies, `sharedSession.ts`).
