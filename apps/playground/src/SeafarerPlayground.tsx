@@ -98,7 +98,7 @@ function PlayPack({ pack }: { pack: SeafarerPack }) {
   const reset = () => {
     localStorage.removeItem(keyFor(pack));
     for (const k of Object.keys(localStorage))
-      if (k.startsWith(`atlas-games:v2:seafarer:${pack.id}-`)) localStorage.removeItem(k);
+      if (k.startsWith(`atlas-games:v3:seafarer:${pack.id}-`)) localStorage.removeItem(k);
     setFinished({});
     setChallenge(1);
     setNonce((n) => n + 1);

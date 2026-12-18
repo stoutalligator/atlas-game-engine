@@ -26,7 +26,7 @@ export function Button({
   );
 }
 
-const helpSeenKey = (game: GameId) => `atlas-games:v2:${game}:help-seen`;
+const helpSeenKey = (game: GameId) => `atlas-games:v3:${game}:help-seen`;
 
 interface GameShellProps {
   game: GameId;

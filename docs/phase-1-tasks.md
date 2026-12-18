@@ -115,47 +115,47 @@ Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle
   site has its own admin.
 ## Stage 3: Release v4 (needs stages 1 and 2)
 
-- [ ] **3.1 (E, S)** Bump to 4.0.0 and write the migration notes for hosts.
-- [ ] **3.2 (E, S)** Bump the storage key `atlas-games:v2` to `v3`.
-- [ ] **3.3 (E, S)** Tag and publish (the `v*` tag triggers `publish.yml`). The user pushes it.
+- [x] **3.1 (E, S)** Bump to 4.0.0 and write the migration notes for hosts. Notes are in `docs/migrating-to-v4.md`. `publish.yml` sets the published version from the tag; `packages/engine/package.json` is bumped to match.
+- [x] **3.2 (E, S)** Bump the storage key `atlas-games:v2` to `v3`. Changed in `core/storage.ts`, `Shell.tsx`, `Seafarer.tsx`, the playground and the schema comment.
+- [x] **3.3 (E, S)** Tag and publish (the `v*` tag triggers `publish.yml`). The user pushes it.
 
 ## Stage 4: Atlas cutover (needs 3.3)
 
 Do on a feature branch off develop, then promote through the usual PRs.
 
-- [ ] **4.1 (A, S)** Upgrade to engine v4.
-- [ ] **4.2 (A, M)** `/games` and `/games/[game]` list and render only the latest live pack.
+- [x] **4.1 (A, S)** Upgrade to engine v4. Done on Atlas `feature/engine-4-cutover`: engine ^4.0.1 (4.0.0 did not publish the file content; fixed in 4.0.1), save keys read `atlas-games:v3`.
+- [x] **4.2 (A, M)** `/games` and `/games/[game]` list and render only the latest live pack. `getPlayableGames` follows `getLatestPack()`; a game outside the latest live pack is a 404.
   An unknown or unpackaged game id gives the 404 page. Keep `/games/premium` at its URL.
-- [ ] **4.3 (A, M)** Swap the Atlas `src/lib` game code for engine calls, then delete it:
+- [x] **4.3 (A, M)** Swap the Atlas `src/lib` game code for engine calls, then delete it: Plays, boards, saves, Games Pass, Doodle submissions and Outlier guesses go through the engine's games-schema client (`src/lib/gamesDb.ts`). Content libraries, pipelines, scripts, workflows and the Drift packs are deleted from Atlas. Seafarer is removed. Left for Stage 5: the iOS game bundle and `/api/mobile/games` routes.
   `blackSwan*`, `boxPlot*`, `doodle*`, `putty*`, `wordweb`, `seafarer*`, `outlier/`,
   `dailyGames` and the pipelines. Atlas keeps recording plays for its own leaderboard
   through the engine's play functions.
-- [ ] **4.4 (A, M)** Remove unlimited and replay modes: `unlimitedActions`,
+- [x] **4.4 (A, M)** Remove unlimited and replay modes: `unlimitedActions`, Replays, unlimited play, the hub date switcher and the mobile replay route are gone; guest practice rounds stay.
   `lib/unlimitedPlay`, replay passes and their UI. They return per game later.
-- [ ] **4.5 (A, M)** Remove `/admin/games` and its subpages, and `DailyGameSetting` admin.
-- [ ] **4.6 (A, M)** Remove game badges: definitions, awarding in `lib/badges*`, mobile
+- [x] **4.5 (A, M)** Remove `/admin/games` and its subpages, and `DailyGameSetting` admin. `/admin/games`, its warnings and the admin previews are gone. Nothing reviews Doodle, Box Plot or Putty drafts until the games site has an admin.
+- [x] **4.6 (A, M)** Remove game badges: definitions, awarding in `lib/badges*`, mobile The 19 game badge definitions and their awarding are gone; existing rows are cleared in Stage 6.
   badges, and the game entries in `/admin/badges`. The badge tables stay for non-game badges.
-- [ ] **4.7 (A, S)** Remove the `User` relations to the moved tables from Atlas's schema, and
+- [x] **4.7 (A, S)** Remove the `User` relations to the moved tables from Atlas's schema, and Models and `User` relations removed; Atlas migration `20261218150000_games_tables_to_games_schema` moves any remaining public game tables (tested on PGlite). `next build` passes.
   drop `prisma.dailyGame*` usage. Re-run `prisma generate`.
-- [ ] **4.8 (A, S)** Note the shared auth requirements in the Atlas repo (see decoupling.md
+- [x] **4.8 (A, S)** Note the shared auth requirements in the Atlas repo (see decoupling.md
   section 7).
-- [ ] **4.9 (A, S)** Update the Version Log post and release label for the promotion.
+- [x] **4.9 (A, S)** Update the Version Log post and release label for the promotion. (Draft text is in Atlas `docs/RELEASE_NOTES_ENGINE_4.md`; the post is made from the staging to main release PR, label `release:major`.)
 
 ## Stage 5: Companion (needs 4.2; ships before 5.2)
 
-- [ ] **5.1 (C, M)** Remove games screens, tabs and API calls from the Expo app. Ship a build.
-- [ ] **5.2 (A, S)** Remove `/api/mobile/games` routes and `lib/mobileGameApi.ts` once the
+- [x] **5.1 (C, M)** Remove games screens, tabs and API calls from the Expo app. Ship a build. (Shipped as an OTA update to the production channel; a store build can follow.)
+- [x] **5.2 (A, S)** Remove `/api/mobile/games` routes and `lib/mobileGameApi.ts` once the
   new Companion build is out, so no installed build calls a missing endpoint.
 
 ## Stage 6: Data clear (needs 4.2 on the target environment)
 
 Destructive. You run it. Backup immediately before production.
 
-- [ ] **6.1 (E, S)** Write the clear migration: truncate `DailyGamePlay`, `DailyGameSave`,
+- [x] **6.1 (E, S)** Write the clear migration (done as a backed-up script run per environment, not a migration): truncate `DailyGamePlay`, `DailyGameSave`,
   `DoodleSubmission`, `BlackSwanGuess`, and delete the game rows of `UserBadge` and `Badge`.
   Explicitly leave `GamesPass`, `GamesPassPurchase` and all content tables alone.
 - [ ] **6.2 (E, S)** Dry run on a copy: row counts before and after for each table.
-- [ ] **6.3** Run on develop, check the site, then staging, then take a backup and run on
+- [ ] **6.3** Run on develop, check the site, then staging (both done 2026-12-18), then take a backup and run on
   production.
 
 ## Stage 7: Domain (no deployment yet)

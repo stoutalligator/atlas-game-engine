@@ -1,12 +1,13 @@
 {
   "name": "@stoutalligator/engine",
-  "version": "3.18.0",
+  "version": "4.0.1",
   "description": "ATLAS daily games — Assumption Drift, Cube Rush, Box Plot, Risk Pool, Black Swan, Word Web, Doodle, Seafarer and Putty as themed React components, plus the database layer for their content (/db)",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
+    "./package.json": "./package.json",
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
@@ -30,7 +31,7 @@
     }
   },
   "sideEffects": ["**/*.css"],
-  "files": ["dist"],
+  "files": ["dist", "content/assumption-drift", "content/wordweb"],
   "scripts": {
     "build": "prisma generate && tsc --noEmit && vite build",
     "test": "prisma generate && vitest run",

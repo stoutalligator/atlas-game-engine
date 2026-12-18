@@ -78,7 +78,7 @@ export function App() {
   const resetDay = () => {
     try {
       for (const key of Object.keys(localStorage))
-        if (key.startsWith(`atlas-games:v2:${game}:`) && !key.endsWith(":help-seen"))
+        if (key.startsWith(`atlas-games:v3:${game}:`) && !key.endsWith(":help-seen"))
           localStorage.removeItem(key);
     } catch {
       // storage unavailable (e.g. a sandboxed frame)

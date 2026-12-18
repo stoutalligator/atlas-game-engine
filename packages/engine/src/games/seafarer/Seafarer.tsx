@@ -166,7 +166,7 @@ function SeafarerGame({
   const theme = themeFor(pack.theme);
   const board = useMemo(() => buildBoard(puzzle), [puzzle]);
   const harbor = harborOf(puzzle).cell;
-  const storeKey = `atlas-games:v2:seafarer:${puzzle.id}`;
+  const storeKey = `atlas-games:v3:seafarer:${puzzle.id}`;
   const prior = finished[puzzle.number];
   const isFinished = !!prior;
   /** Seconds spent sailing (a tie-break only). Saved with moves, never on its own. */
