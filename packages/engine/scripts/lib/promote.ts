@@ -18,6 +18,8 @@ export const CONTENT_TABLES = [
   "BlackSwanQuestion",
   "BlackSwanQuestionAnswer",
   "BlackSwanSchedule",
+  "WordWebDay",
+  "WordWebEvergreen",
 ] as const;
 export type Table = (typeof CONTENT_TABLES)[number];
 
@@ -27,6 +29,7 @@ export const SCHEDULE_TABLES: readonly Table[] = [
   "BoxPlotSchedule",
   "DoodleSchedule",
   "BlackSwanSchedule",
+  "WordWebDay",
 ];
 
 export const SCHEMA = "games";

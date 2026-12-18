@@ -8,7 +8,8 @@
  * unlock tree → difficulty → every hard validator → recurrence) for each date
  * that has no puzzle yet. Dates that already have one are never changed, so
  * running it twice is safe. Also keeps one validated evergreen fallback per
- * weekday. The generator is the local bank (content/wordweb/bank/); see
+ * weekday. The queue is read from and added to in the database (DATABASE_URL, `--env develop`).
+ * The generator is the local bank (content/wordweb/bank/); see
  * content/README.md for plugging in another one.
  */
 import {
@@ -22,7 +23,8 @@ import {
   toEvergreen,
 } from "../../src/games/wordweb/logic.js";
 
-import { WORDWEB_RECURRENCE, arg, readBank, readQueue, todayKey, writeQueue } from "./content";
+import { saveWordWebQueue } from "../../src/games/wordweb/content/db.js";
+import { WORDWEB_RECURRENCE, arg, openQueue, readBank, todayKey } from "./content";
 
 async function main() {
   // Players behind UTC are still on yesterday, so start there (it's kept if already queued).
@@ -31,9 +33,10 @@ async function main() {
   const maxAttempts = Number(arg("attempts") ?? 12);
   const generator = createBankGenerator(readBank());
 
-  const { queue, errors } = readQueue();
+  const { db, envName, host, queue, errors } = await openQueue();
+  console.log(`Word Web queue: ${envName} (${host})`);
   if (errors.length) {
-    console.error("queue.json has invalid days; fix or remove them first:");
+    console.error("The queue has invalid days; fix or remove them first:");
     for (const e of errors) console.error(`  ${e}`);
     process.exit(1);
   }
@@ -83,7 +86,9 @@ async function main() {
     if (record) next.evergreen.push(toEvergreen(record));
   }
 
-  writeQueue(next);
+  // Adds only what is missing: a date that already has a puzzle is never changed.
+  const saved = await saveWordWebQueue(db, next);
+  console.log(`Saved ${saved.daysAdded} day(s) and ${saved.evergreenAdded} evergreen puzzle(s).`);
   for (const d of res.added) {
     const p = next.days[d].puzzle;
     console.log(
