@@ -12,6 +12,7 @@ export async function SiteHeader() {
         ATLAS Games
       </Link>
       <nav>
+        {session?.user.role === "ADMIN" && <Link href="/admin">Admin</Link>}
         {session ? (
           <SignOutButton />
         ) : (

@@ -215,3 +215,6 @@ export {
   type GamesPremiumStatus,
   gamesEntitlement,
 } from "./db/entitlement.js";
+
+// Doodle's review vocabulary, for the games site's admin area.
+export { DOODLE_REJECT_REASONS, isDoodleRejectReason } from "./games/doodle/content/constants.js";
