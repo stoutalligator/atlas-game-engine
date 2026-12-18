@@ -4,8 +4,8 @@
 // through here. Used by every site that plays the games.
 
 import { isGameId } from "../catalog.js";
-import type { Prisma } from "./generated/client.js";
 import type { GamesDb } from "./client.js";
+import type { Prisma } from "./generated/client.js";
 import { LEADERBOARD_SCOPE } from "./play.js";
 
 const KEY = /^atlas-games:v3:([a-z][a-z-]{0,39}):(\d{4}-\d{2}-\d{2}|history)$/;
@@ -118,8 +118,11 @@ export async function playMarks(
     take: 2000,
   });
   const out: Record<string, Record<string, PlayMark>> = {};
-  for (const r of rows)
-    (out[r.gameId] ??= {})[r.puzzleDate] = !r.completedAt ? "p" : r.solved ? "s" : "f";
+  for (const r of rows) {
+    const days = out[r.gameId] ?? {};
+    days[r.puzzleDate] = !r.completedAt ? "p" : r.solved ? "s" : "f";
+    out[r.gameId] = days;
+  }
   return out;
 }
 

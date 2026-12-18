@@ -1,9 +1,9 @@
 import type { BlackSwanDay, BlackSwanSlotState } from "../games/black-swan/BlackSwan.js";
 import {
+  type PlayableQuestion,
   blackSwanQuestion,
   blackSwanQuestionIdsFor,
   blackSwanQuestionsFor,
-  type PlayableQuestion,
 } from "../games/black-swan/content/rules.js";
 import {
   BLACK_SWAN_PROMPTS,
