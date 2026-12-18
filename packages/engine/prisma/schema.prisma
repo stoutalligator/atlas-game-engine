@@ -528,3 +528,25 @@ model GamesPassPurchase {
   @@index([userId])
   @@schema("games")
 }
+
+/// One scheduled Word Web day: the validated puzzle record (the puzzle plus how it was made and
+/// checked). A date is never reassigned once written. Kept filled ahead by the Word Web pipeline
+/// (`pnpm wordweb:plan`); days without a row play a validated evergreen puzzle. Promoted like the
+/// other schedules.
+model WordWebDay {
+  puzzleDate String   @id
+  record     Json
+  createdAt  DateTime @default(now())
+
+  @@schema("games")
+}
+
+/// A validated Word Web puzzle for days the schedule doesn't cover (one per weekday, plus the
+/// built-in fixture's id). `id` is the puzzle id.
+model WordWebEvergreen {
+  id        String   @id
+  record    Json
+  createdAt DateTime @default(now())
+
+  @@schema("games")
+}

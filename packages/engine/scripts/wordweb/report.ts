@@ -13,10 +13,10 @@ import {
   recordForDate,
 } from "../../src/games/wordweb/logic.js";
 
-import { readQueue, todayKey } from "./content";
+import { openQueue, todayKey } from "./content";
 
 const which = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? todayKey();
-const { queue } = readQueue();
+const { queue } = await openQueue();
 
 function print(record: WordWebRecord, source: string) {
   const p = record.puzzle;

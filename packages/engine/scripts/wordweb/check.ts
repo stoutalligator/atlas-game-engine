@@ -15,6 +15,7 @@ import {
   answerPolicyProblem,
   checkCategorySafety,
   checkRecurrence,
+  emptyQueue,
   failures,
   futureDays,
   historyFromQueue,
@@ -25,7 +26,7 @@ import {
   validateUnlockGraph,
 } from "../../src/games/wordweb/logic.js";
 
-import { WORDWEB_RECURRENCE, readBankFiles, readQueue, todayKey } from "./content";
+import { WORDWEB_RECURRENCE, openQueue, readBankFiles, todayKey } from "./content";
 
 const problems: string[] = [];
 const notes: string[] = [];
@@ -66,7 +67,12 @@ try {
 }
 
 // ── Queue ───────────────────────────────────────────────────────────────
-const { queue, errors } = readQueue();
+// The queue lives in the database: checked when DATABASE_URL is set, otherwise only the bank is.
+const withQueue = !!process.env.DATABASE_URL;
+const { queue, errors } = withQueue
+  ? await openQueue()
+  : { queue: emptyQueue(), errors: [] as string[] };
+if (!withQueue) console.log("No DATABASE_URL: checked the bank only.");
 for (const e of errors) warn(`queue: ${e}`);
 const history = historyFromQueue(queue);
 for (const [date, r] of Object.entries(queue.days)) {
@@ -100,7 +106,7 @@ const ahead = futureDays(queue, todayKey());
 console.log(
   `Queue: ${Object.keys(queue.days).length} day(s), ${ahead.length} from today (through ${ahead.at(-1) ?? "—"}), ${queue.evergreen.length} evergreen.`,
 );
-if (ahead.length < QUEUE_DEFAULTS.minFutureDays)
+if (withQueue && ahead.length < QUEUE_DEFAULTS.minFutureDays)
   warn(
     `queue: only ${ahead.length} validated day(s) ahead; run pnpm --filter @stoutalligator/engine wordweb:plan`,
   );

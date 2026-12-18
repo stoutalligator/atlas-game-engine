@@ -83,6 +83,8 @@ describe("buildStatements", () => {
     "BlackSwanQuestion",
     "BlackSwanQuestionAnswer",
     "BlackSwanSchedule",
+    "WordWebDay",
+    "WordWebEvergreen",
   ] as Table[]) {
     metas.set(t, { keyColumns: ["id"], columns: ["id", "label"], parkColumns: [] });
     diff.set(t, none);

@@ -30,13 +30,15 @@ More features come later. This is the base.
 
 ## Stage A: Word Web queue in the database (engine only, no site needed)
 
-- [ ] **A.1 (E)** Tables in `games`: one row per scheduled day (date, validated puzzle JSON, category,
+- [x] **A.1 (E)** Tables in `games`: one row per scheduled day (date, validated puzzle JSON, category,
   group, actuarial flag) and one per evergreen puzzle. Idempotent migration like the others.
-- [ ] **A.2 (E)** `/db` reads the queue from the tables instead of `content/wordweb`
+- [x] **A.2 (E)** `/db` reads the queue from the tables instead of `content/wordweb`
   (`packsFor("wordweb")`, `wordWebPuzzlesFor`). The built-in fixture stays the last fallback.
 - [ ] **A.3 (E)** One-off import: load the shipped `content/wordweb` queue into the tables, per
   environment (develop, then staging, then production). Dry run first; never overwrites a date that has a puzzle.
-- [ ] **A.4 (E)** The refill pipeline writes to the tables (`scheduler` still never touches a date that
+  `pnpm wordweb:import -- --env <env> [--apply]`. Develop done 2026-12-18 (89 days, 8 evergreen); staging and
+  production go before Atlas upgrades to 4.1.0, so no environment is ever served from an empty table.
+- [x] **A.4 (E)** The refill pipeline writes to the tables (`scheduler` still never touches a date that
   has a puzzle). Runs as a workflow behind `GAMES_DB_AUTOMATION`, like the other pipelines.
 - [ ] **A.5 (E)** Stop shipping `content/wordweb` in the package (`files`). Release engine 4.1.0 (minor:
   hosts need the tables, which the migration creates).
