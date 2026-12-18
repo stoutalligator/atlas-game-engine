@@ -192,3 +192,19 @@ export {
   openOutlierSlot,
   outlierDistribution,
 } from "./db/outlierPlay.js";
+
+// A guest's one practice round of Doodle or Outlier: scored on the server, never saved.
+export {
+  type GuestStart,
+  guestPass,
+  guestRoundKey,
+  guestServerRound,
+  isGuestPass,
+  practiceCutoff,
+  practiceDoodleDay,
+  practiceDoodleScore,
+  practiceOutlierCheck,
+  practiceOutlierLock,
+  practiceOutlierOpen,
+  practiceOutlierRound,
+} from "./db/guestPlay.js";

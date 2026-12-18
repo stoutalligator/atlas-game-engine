@@ -4,7 +4,9 @@ import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { guestRound } from "@/app/play/guestActions";
 import { GamePlayer } from "@/components/GamePlayer";
+import { GuestRoundPlayer } from "@/components/GuestRoundPlayer";
 import { Leaderboard } from "@/components/Leaderboard";
 import { DoodlePlayer, OutlierPlayer } from "@/components/ServerScoredPlayers";
 import { authOptions } from "@/lib/auth";
@@ -21,8 +23,8 @@ export async function generateMetadata({
   return { title: `${info.title}: free daily puzzle | ATLAS Games`, description: info.tagline };
 }
 
-// Doodle and Outlier are scored on the server and need an account for now; the others play as a guest.
-const NEEDS_ACCOUNT = new Set(["doodle", "black-swan"]);
+// Doodle and Outlier are scored on the server: a guest gets one practice round of an earlier day.
+const SERVER_SCORED = new Set(["doodle", "black-swan"]);
 
 export default async function PlayPage({ params }: { params: Promise<{ game: string }> }) {
   const { game } = await params;
@@ -30,8 +32,9 @@ export default async function PlayPage({ params }: { params: Promise<{ game: str
   const info = getGameInfo(game);
   const session = await getServerSession(authOptions);
   const signedIn = !!session;
-  const blocked = !signedIn && NEEDS_ACCOUNT.has(game);
-  const packs = blocked ? [] : await packsFor(game);
+  const guestPractice = !signedIn && SERVER_SCORED.has(game) ? await guestRound(game) : null;
+  const guestBlocked = !signedIn && SERVER_SCORED.has(game) && !guestPractice;
+  const packs = SERVER_SCORED.has(game) ? [] : await packsFor(game);
 
   return (
     <>
@@ -42,12 +45,20 @@ export default async function PlayPage({ params }: { params: Promise<{ game: str
         <GameIcon game={game} /> {info.title}
       </h1>
       <p className="lede">{info.description}</p>
-      {blocked ? (
+      {guestPractice && (
         <div className="notice">
-          <strong>{info.title} needs a free account</strong> so your answer can be scored fairly.{" "}
+          You are playing an earlier day&apos;s puzzle as a guest, and nothing is saved.{" "}
           <Link href={`/login?next=/play/${game}`}>Sign in</Link> or{" "}
-          <Link href="/signup">sign up free</Link>.
+          <Link href="/signup">sign up free</Link> to play today&apos;s and get on the leaderboard.
         </div>
+      )}
+      {guestBlocked ? (
+        <div className="notice">
+          <strong>{info.title}</strong> has no puzzle ready for guests yet.{" "}
+          <Link href={`/login?next=/play/${game}`}>Sign in</Link> to play today&apos;s.
+        </div>
+      ) : guestPractice ? (
+        <GuestRoundPlayer start={guestPractice.start} pass={guestPractice.pass} />
       ) : game === "doodle" ? (
         <DoodlePlayer />
       ) : game === "black-swan" ? (
