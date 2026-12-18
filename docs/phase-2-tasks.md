@@ -87,10 +87,10 @@ Assumption Drift's packs are static content and stay in the package.
 
 ## Stage F: admin (approving games)
 
-- [ ] **F.1 (E)** `/admin` (role `ADMIN`): lists draft Doodle variants, Box Plot boards and Putty holes.
-- [ ] **F.2 (E)** Play a draft in place, then approve or reject it. Putty bug reports against a hole.
-- [ ] **F.3 (E)** Schedule view: what plays on each upcoming day per game, and which days are open.
-- [ ] **F.4 (E)** Word Web queue view: days filled, days short, evergreen stock.
+- [x] **F.1 (E)** `/admin` (role `ADMIN`): lists draft Doodle variants, Box Plot boards and Putty holes.
+- [x] **F.2 (E)** Play a draft in place, then approve or reject it. Putty bug reports against a hole.
+- [x] **F.3 (E)** Schedule view: what plays on each upcoming day per game, and which days are open.
+- [x] **F.4 (E)** Word Web queue view: days filled, days short, evergreen stock.
 - [ ] **F.5 (E)** Pipeline status and, later, run buttons (the pipelines run as scripts and workflows today).
 
 ## Stage G: go live
