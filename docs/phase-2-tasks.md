@@ -62,7 +62,7 @@ Assumption Drift's packs are static content and stay in the package.
 - [x] **C.1 (E)** `/`: the latest live pack's games and today's status. Guest play allowed (nothing saved).
 - [x] **C.2 (E)** `/[game]`: today's game, one play row per user, game and day across both sites
   (`recordGameStart` / `recordGameFinish`; the proof is re-checked on the server).
-- [ ] **C.3 (E)** Leaderboards, streaks and the "show my scores to" setting (the games site gets its own).
+- [x] **C.3 (E)** Leaderboards, streaks and the "show my scores to" setting (global only for now: `/account` has a show/hide toggle; streaks show as result tags).
 - [x] **C.4 (E)** Copy and layout for a general audience, not actuaries.
 
 ## Stage D: premium play
