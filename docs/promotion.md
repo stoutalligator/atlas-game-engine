@@ -60,11 +60,12 @@ run twice; none drops data.
 Repository secrets: `DATABASE_URL_DEVELOP`, `DATABASE_URL_STAGING`, `DATABASE_URL_PROD` (the pooled app
 URLs are fine; the workflows swap in the direct host for migrations and promotion).
 
-**Every database workflow is off until the repository variable `GAMES_DB_AUTOMATION` is `on`.** As of
-2026-12-18 it is still unset: the split's migrations, data clears and Word Web imports were run by hand on
-develop, staging and production. So for now migrations, promotion, the daily pipelines and the Word Web
-refill do not run by themselves. Run them by hand (scripts above), or set the variable to `on` to hand
-them to the workflows. The history: it was kept off until the study site's matching release was ready: the first `games` migration on an environment moves the
+**Every database workflow is off unless the repository variable `GAMES_DB_AUTOMATION` is `on`.** It has
+been `on` since 2026-12-18. The `production` environment requires an approval from the repo owner, so a push
+to `main` waits at the migrate step until someone approves it in the Actions tab. Set the variable to
+anything else to pause every database workflow at once.
+
+History: during the split it was kept off until the study site's matching release was ready: the first `games` migration on an environment moves the
 games' tables out of `public`, which the previous study-site release still reads. Turn it on per release,
 develop first, as that environment's study-site release goes out. (Develop's database already has Putty in
 `games`, from the Stage 0 prototype.)
