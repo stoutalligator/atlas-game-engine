@@ -117,7 +117,7 @@ Same shape as the prototype for each game. Order from simplest: Box Plot, Doodle
 
 - [x] **3.1 (E, S)** Bump to 4.0.0 and write the migration notes for hosts. Notes are in `docs/migrating-to-v4.md`. `publish.yml` sets the published version from the tag; `packages/engine/package.json` is bumped to match.
 - [x] **3.2 (E, S)** Bump the storage key `atlas-games:v2` to `v3`. Changed in `core/storage.ts`, `Shell.tsx`, `Seafarer.tsx`, the playground and the schema comment.
-- [ ] **3.3 (E, S)** Tag and publish (the `v*` tag triggers `publish.yml`). The user pushes it.
+- [x] **3.3 (E, S)** Tag and publish (the `v*` tag triggers `publish.yml`). The user pushes it.
 
 ## Stage 4: Atlas cutover (needs 3.3)
 
@@ -137,25 +137,25 @@ Do on a feature branch off develop, then promote through the usual PRs.
   badges, and the game entries in `/admin/badges`. The badge tables stay for non-game badges.
 - [x] **4.7 (A, S)** Remove the `User` relations to the moved tables from Atlas's schema, and Models and `User` relations removed; Atlas migration `20261218150000_games_tables_to_games_schema` moves any remaining public game tables (tested on PGlite). `next build` passes.
   drop `prisma.dailyGame*` usage. Re-run `prisma generate`.
-- [ ] **4.8 (A, S)** Note the shared auth requirements in the Atlas repo (see decoupling.md
+- [x] **4.8 (A, S)** Note the shared auth requirements in the Atlas repo (see decoupling.md
   section 7).
-- [ ] **4.9 (A, S)** Update the Version Log post and release label for the promotion.
+- [x] **4.9 (A, S)** Update the Version Log post and release label for the promotion. (Draft text is in Atlas `docs/RELEASE_NOTES_ENGINE_4.md`; the post is made from the staging to main release PR, label `release:major`.)
 
 ## Stage 5: Companion (needs 4.2; ships before 5.2)
 
-- [ ] **5.1 (C, M)** Remove games screens, tabs and API calls from the Expo app. Ship a build.
-- [ ] **5.2 (A, S)** Remove `/api/mobile/games` routes and `lib/mobileGameApi.ts` once the
+- [x] **5.1 (C, M)** Remove games screens, tabs and API calls from the Expo app. Ship a build. (Shipped as an OTA update to the production channel; a store build can follow.)
+- [x] **5.2 (A, S)** Remove `/api/mobile/games` routes and `lib/mobileGameApi.ts` once the
   new Companion build is out, so no installed build calls a missing endpoint.
 
 ## Stage 6: Data clear (needs 4.2 on the target environment)
 
 Destructive. You run it. Backup immediately before production.
 
-- [ ] **6.1 (E, S)** Write the clear migration: truncate `DailyGamePlay`, `DailyGameSave`,
+- [x] **6.1 (E, S)** Write the clear migration (done as a backed-up script run per environment, not a migration): truncate `DailyGamePlay`, `DailyGameSave`,
   `DoodleSubmission`, `BlackSwanGuess`, and delete the game rows of `UserBadge` and `Badge`.
   Explicitly leave `GamesPass`, `GamesPassPurchase` and all content tables alone.
 - [ ] **6.2 (E, S)** Dry run on a copy: row counts before and after for each table.
-- [ ] **6.3** Run on develop, check the site, then staging, then take a backup and run on
+- [ ] **6.3** Run on develop, check the site, then staging (both done 2026-12-18), then take a backup and run on
   production.
 
 ## Stage 7: Domain (no deployment yet)
