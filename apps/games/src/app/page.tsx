@@ -2,19 +2,24 @@ import { getLatestPack } from "@stoutalligator/engine/catalog";
 import Link from "next/link";
 
 import { DailyProgress } from "@/components/DailyProgress";
+import { EventTile } from "@/components/EventTile";
 import { GameCard } from "@/components/GameCard";
 import { ArrowIcon, LayersIcon } from "@/components/Icons";
 import { PackCover } from "@/components/PackCover";
 import { PlayTodayButton } from "@/components/PlayTodayButton";
+import { EVENTS, eventState } from "@/lib/events";
 import { gamesOf } from "@/lib/games";
 
 const COUNT_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
+
+export const dynamic = "force-dynamic";
 
 /** Today's games: the latest live pack, one puzzle per game per day, for everyone. */
 export default function HomePage() {
   const pack = getLatestPack();
   const games = gamesOf(pack);
   const lineup = games.map((g) => g.id);
+  const events = EVENTS.filter((e) => eventState(e) !== "ended");
 
   return (
     <>
@@ -55,6 +60,17 @@ export default function HomePage() {
           ))}
         </div>
       </section>
+
+      {events.length > 0 && (
+        <section className="g-section" aria-labelledby="events-heading">
+          <h2 id="events-heading" className="g-today-title">
+            Events
+          </h2>
+          {events.map((e) => (
+            <EventTile key={e.id} event={e} />
+          ))}
+        </section>
+      )}
 
       <div className="g-archive">
         <Link href="/packs" className="g-btn g-btn-outline">

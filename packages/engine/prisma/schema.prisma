@@ -463,6 +463,8 @@ model DailyGamePlay {
   /// Black Swan: points (out of 700) and mean rarity position, the tie-break.
   score       Int?
   rarity      Float?
+  /// Putty: metres the first shot travelled, for long drive events.
+  firstShot   Float?
 
   @@unique([userId, gameId, scope, puzzleDate])
   @@index([gameId, scope, puzzleDate])
