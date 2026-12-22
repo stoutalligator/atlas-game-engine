@@ -98,6 +98,8 @@ public/brand, public/art    logo, hero, game card art, pack covers
 - Layouts: a pack's cards share one row on wide screens. Up to 1100px, five become three over two. Up to
   700px they are horizontal cards in one column. A menu button replaces the navigation under 860px.
   Nothing may overflow at 320px.
+- Buttons are "stamps": an ink border and a solid offset shadow they press into. See the end of
+  `globals.css`. A game card is one stamp button as a whole, with no button inside it.
 - Accessibility: keep the skip link, landmarks, `aria-current` on navigation, visible focus, and
   `prefers-reduced-motion`. Status is never shown by colour alone.
 - **Art** (`public/art`). To replace a file, use the same path. To add one, also add it to `siteArt.ts`.

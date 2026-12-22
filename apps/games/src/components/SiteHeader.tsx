@@ -3,7 +3,24 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { authOptions } from "@/lib/auth";
+import { avatarHex, initials } from "@/lib/avatar";
+import { gamesDb } from "@/lib/db";
 import { AccountMenu, MainNav, MobileMenu } from "./SiteNav";
+
+/** The signed-in player's initials and colour for the profile button. The header never fails over it. */
+async function badgeOf(userId: string, fallback: string) {
+  let row: { name: string | null; color: string | null } | undefined;
+  try {
+    [row] = await gamesDb.$queryRaw<{ name: string | null; color: string | null }[]>`
+      SELECT "name", "avatarColor" AS "color" FROM public."User" WHERE "id" = ${userId} LIMIT 1`;
+  } catch (err) {
+    console.error("[header] profile lookup failed", err);
+  }
+  return {
+    initials: initials(row?.name || fallback),
+    color: avatarHex(row?.color, userId),
+  };
+}
 
 /** The site header: brand at left, sections and account at right (one menu on phones). */
 export async function SiteHeader() {
@@ -11,6 +28,9 @@ export async function SiteHeader() {
   const account = session
     ? { signedIn: true, admin: session.user.role === "ADMIN" }
     : { signedIn: false, admin: false };
+  const badge = session
+    ? await badgeOf(session.user.id, session.user.name || session.user.email || "Player")
+    : null;
   return (
     <header className="g-header">
       <div className="g-header-inner">
@@ -26,7 +46,7 @@ export async function SiteHeader() {
           <span className="g-brand-word">ATLAS Games</span>
         </Link>
         <MainNav />
-        <AccountMenu {...account} />
+        <AccountMenu {...account} badge={badge} />
         <MobileMenu {...account} />
       </div>
     </header>
