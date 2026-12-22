@@ -4,7 +4,7 @@
 // rough estimate of what the rest of the bag can still do from there.
 
 import { type Rng, mulberry32 } from "../../core/rng.js";
-import { approachFor } from "./assist.js";
+import { WOBBLE, approachFor, powerFor } from "./assist.js";
 import {
   type GolfHole,
   HOLE_RADIUS,
@@ -71,8 +71,16 @@ export function bestShot(h: GolfHole, from: Vec2, bag: ItemId[], dt = 1 / 60): P
     targets.push(Math.atan2(p.y - from.y, p.x - from.x));
   }
   let best: Plan | null = null;
+  /** The least a shot could cost that went `far` metres straight at the pin and stopped on the fairway. */
+  const hope = (far: number, rest: ItemId[]) => {
+    const left = Math.max(0, d - far) / Math.max(1, d);
+    const at = { x: h.pin.x + (from.x - h.pin.x) * left, y: h.pin.y + (from.y - h.pin.y) * left };
+    return 1 + estimate(h, at, rest, "fairway");
+  };
   const seen = new Set<ItemId>();
-  for (const item of bag) {
+  // Longest first: once there's a good shot, most of the rest can be passed over unplayed.
+  const order = [...bag].sort((a, b) => reach(b, lie, h) - reach(a, lie, h));
+  for (const item of order) {
     if (seen.has(item)) continue;
     seen.add(item);
     const rest = bag.filter((_, k) => k !== bag.indexOf(item));
@@ -99,9 +107,17 @@ export function bestShot(h: GolfHole, from: Vec2, bag: ItemId[], dt = 1 / 60): P
           : [0];
     for (const [ti, base] of targets.entries()) {
       for (const off of ti === 0 ? [-0.03, 0, 0.03] : [-0.06, 0, 0.06]) {
-        for (const power of powers) {
+        // With real physics, near the pin: the power a player's assisted shot gets.
+        const near =
+          h.kit === 3 && !batted && ti === 0 && approachFor(h, from, item, base + off, lie);
+        const tries = near
+          ? [0.75, 1, powerFor(h, from, item, swing(base + off, 0.5, {}), near.full, dt)]
+          : powers;
+        for (const power of tries) {
           if (item === "croquet" && d > 40) continue;
           if (groundOnly(item) && r < d * 0.25) continue;
+          // (Wind, slopes and roll can take a shot half as far again as its reach.)
+          if (best && hope((batted ? 1 : power) * r * 1.5 + 8, rest) >= best.cost - 1e-9) continue;
           for (const loft of lofts) {
             for (const curve of curves) {
               const sw = swing(base + off, power, { loft, curve, bendsBack: curve !== 0 });
@@ -128,25 +144,6 @@ export interface BotRound {
   spots: Vec2[];
 }
 
-/** How far off a person's swing usually is with each item: aim (radians), power (share) and curve. */
-export const WOBBLE: Record<ItemId, { aim: number; power: number; curve: number }> = {
-  driver: { aim: 0.035, power: 0.06, curve: 0.25 },
-  softball: { aim: 0.04, power: 0.05, curve: 0.2 },
-  baseball: { aim: 0.06, power: 0.06, curve: 0.3 },
-  tennis: { aim: 0.05, power: 0.05, curve: 0.25 },
-  frisbee: { aim: 0.04, power: 0.08, curve: 0.15 },
-  football: { aim: 0.05, power: 0.08, curve: 0 },
-  soccer: { aim: 0.04, power: 0.1, curve: 0.15 },
-  bow: { aim: 0.025, power: 0.06, curve: 0 },
-  javelin: { aim: 0.035, power: 0.08, curve: 0 },
-  cornhole: { aim: 0.04, power: 0.1, curve: 0 },
-  croquet: { aim: 0.025, power: 0.1, curve: 0 },
-  lacrosse: { aim: 0.05, power: 0.08, curve: 0 },
-  boomerang: { aim: 0.05, power: 0.1, curve: 0.2 },
-  puck: { aim: 0.035, power: 0.1, curve: 0 },
-  plane: { aim: 0.06, power: 0.1, curve: 0.1 },
-};
-
 /** Gaussian-ish noise. */
 const gauss = (rng: Rng) => (rng() + rng() + rng() + rng() - 2) * 0.866;
 
@@ -171,7 +168,10 @@ export function playHole(h: GolfHole, noise = 0, seed = 1): BotRound {
       const sw = {
         ...plan.swing,
         aim: plan.swing.aim + gauss(rng) * w.aim * noise,
-        power: Math.max(0.02, plan.swing.power * (1 + gauss(rng) * w.power * near * noise)),
+        power: Math.max(
+          h.kit === 3 ? 0.0005 : 0.02,
+          plan.swing.power * (1 + gauss(rng) * w.power * near * noise),
+        ),
         curve: Math.max(-1, Math.min(1, plan.swing.curve + gauss(rng) * w.curve * noise)),
         spiral: plan.item === "football" ? Math.max(0, 1 - Math.abs(gauss(rng)) * 0.3 * noise) : 1,
       };

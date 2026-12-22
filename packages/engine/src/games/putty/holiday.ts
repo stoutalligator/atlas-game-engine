@@ -50,80 +50,12 @@ const rnd = (i: number) => {
   return n - Math.floor(n);
 };
 
-/** A tee marker for the holiday, standing on the ground at (x, y) with radius r. */
-export function drawHolidayMarker(ctx: Ctx, hol: Holiday, x: number, y: number, r: number): void {
-  ctx.save();
-  switch (hol.marker) {
-    case "present": {
-      const s = r * 1.1;
-      ctx.fillStyle = "#16a34a";
-      ctx.fillRect(x - s, y - s * 1.6, s * 2, s * 1.6);
-      ctx.fillStyle = "#15803d";
-      ctx.fillRect(x + s * 0.2, y - s * 1.6, s * 0.8, s * 1.6);
-      ctx.fillStyle = "#fde047";
-      ctx.fillRect(x - s * 0.18, y - s * 1.6, s * 0.36, s * 1.6);
-      ctx.beginPath();
-      ctx.ellipse(x - s * 0.35, y - s * 1.75, s * 0.35, s * 0.2, -0.5, 0, Math.PI * 2);
-      ctx.ellipse(x + s * 0.35, y - s * 1.75, s * 0.35, s * 0.2, 0.5, 0, Math.PI * 2);
-      ctx.fill();
-      break;
-    }
-    case "pumpkin": {
-      const s = r * 1.15;
-      ctx.fillStyle = "#c2410c";
-      ctx.beginPath();
-      ctx.ellipse(x, y - s * 0.8, s * 1.2, s * 0.85, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#f97316";
-      ctx.beginPath();
-      ctx.ellipse(x - s * 0.15, y - s * 0.85, s * 0.75, s * 0.75, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#3f6212";
-      ctx.fillRect(x - s * 0.1, y - s * 1.85, s * 0.2, s * 0.4);
-      if (s > 4) {
-        ctx.fillStyle = "#fde047";
-        ctx.beginPath();
-        ctx.moveTo(x - s * 0.5, y - s * 0.95);
-        ctx.lineTo(x - s * 0.25, y - s * 1.2);
-        ctx.lineTo(x - s * 0.05, y - s * 0.95);
-        ctx.moveTo(x + s * 0.05, y - s * 0.95);
-        ctx.lineTo(x + s * 0.3, y - s * 1.2);
-        ctx.lineTo(x + s * 0.5, y - s * 0.95);
-        ctx.fill();
-      }
-      break;
-    }
-    case "heart":
-      heart(ctx, x, y - r * 1.1, r * 1.2, "#ec4899");
-      break;
-    case "star":
-      star(ctx, x, y - r * 1.1, r * 1.25, hol.flag);
-      break;
-  }
-  ctx.restore();
-}
-
 function heart(ctx: Ctx, x: number, y: number, s: number, color: string) {
   ctx.fillStyle = color;
   ctx.beginPath();
   ctx.moveTo(x, y + s * 0.9);
   ctx.bezierCurveTo(x - s * 1.4, y - s * 0.1, x - s * 0.6, y - s * 1.1, x, y - s * 0.35);
   ctx.bezierCurveTo(x + s * 0.6, y - s * 1.1, x + s * 1.4, y - s * 0.1, x, y + s * 0.9);
-  ctx.fill();
-}
-
-function star(ctx: Ctx, x: number, y: number, s: number, color: string) {
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  for (let k = 0; k < 10; k++) {
-    const a = -Math.PI / 2 + (k * Math.PI) / 5;
-    const rr = k % 2 ? s * 0.45 : s;
-    const px = x + Math.cos(a) * rr;
-    const py = y + Math.sin(a) * rr;
-    if (k) ctx.lineTo(px, py);
-    else ctx.moveTo(px, py);
-  }
-  ctx.closePath();
   ctx.fill();
 }
 

@@ -12,6 +12,7 @@
 
 import { type Rng, mulberry32 } from "../../core/rng.js";
 import type { ItemId } from "./items.js";
+import { fairwayShape, greenOutline, pondShape, route, sandShape } from "./layout.js";
 import {
   type DayLook,
   type DecorKind,
@@ -46,7 +47,20 @@ export interface Tree extends Decor {
   kind: "tree" | "pine" | "palm";
 }
 
-/** An ellipse on the ground. */
+/**
+ * What an outline is besides an ellipse: bent along its long axis (a kidney, a
+ * boomerang), and swelling and pinching `n` times round (a peanut, a clover).
+ */
+export interface Shape {
+  /** How far the ends curl to its left, as a share of its half width. */
+  bend: number;
+  /** How deep the lobes are, how many, and where the first one points. */
+  amp: number;
+  n: number;
+  ph: number;
+}
+
+/** An ellipse on the ground, or a shape made from one. */
 export interface Patch {
   x: number;
   y: number;
@@ -57,6 +71,10 @@ export interface Patch {
   z?: number;
   /** Water: dry land standing in it (an island). */
   isle?: Patch;
+  /** Water: how wide its banks are, when not the usual (a big lake's are gentler). */
+  bank?: number;
+  /** Its outline, when it isn't a plain ellipse. */
+  shape?: Shape;
 }
 
 /** A bump on the green. */
@@ -74,6 +92,22 @@ export interface Green extends Patch {
   /** A tier: the green steps up by `rise` across a line `at` metres along `dir` from its centre. */
   tier: { dir: number; at: number; rise: number } | null;
   bumps: Bump[];
+  /** A trough right across it, `w` metres either side of a line `at` metres along `dir` (a Biarritz). */
+  swale?: { dir: number; at: number; w: number; deep: number };
+}
+
+/** A fairway with a shape of its own (the plain ones only wobble a little in width). */
+export interface FairwayShape {
+  /** How far it wanders either side of the centre line, and over what distance. */
+  sway: number;
+  wave: number;
+  /** How much it widens and pinches, slowly and quickly. */
+  slow: number;
+  fast: number;
+  /** Split in two round an island of rough: where, and the island's half width. */
+  split?: { from: number; to: number; half: number };
+  /** Stretches with no fairway at all. */
+  gaps?: [number, number][];
 }
 
 /** The lie of the land: rolling hills, a tilt from tee to green, banks along the boundary. */
@@ -160,7 +194,16 @@ export type HoleFeature =
   | "churchPews"
   // Rare holes added later (in the weekend draw from `RARE_V2_EPOCH`).
   | "nightGolf"
-  | "underwater";
+  | "underwater"
+  // Joined the weekly draw from `NEW_KINDS_EPOCH`.
+  | "cape"
+  | "horseshoe"
+  | "elbow"
+  | "switchback"
+  | "splitFairway"
+  | "steppingStones"
+  | "redan"
+  | "biarritz";
 
 export interface FeatureSpec {
   name: string;
@@ -175,12 +218,15 @@ export interface FeatureSpec {
   inspiredBy?: string;
   /** Its own length range, metres (otherwise by par and day). */
   length?: [number, number];
-  /** A rare hole first drawn in weeks from this Monday on (so earlier weeks stay as they were). */
+  /** First drawn in weeks from this Monday on (so earlier weeks stay as they were). */
   since?: string;
 }
 
 /** The Monday the later rare holes join the weekend draw. */
 export const RARE_V2_EPOCH = "2027-01-11";
+
+/** The Monday the newer kinds of hole join the weekly draw. */
+export const NEW_KINDS_EPOCH = "2026-12-28";
 
 export const FEATURES: Record<HoleFeature, FeatureSpec> = {
   classic: { name: "Parkland", pars: [3, 4, 5] },
@@ -247,6 +293,14 @@ export const FEATURES: Record<HoleFeature, FeatureSpec> = {
     theme: "reef",
     since: RARE_V2_EPOCH,
   },
+  cape: { name: "The Cape", pars: [4, 5], since: NEW_KINDS_EPOCH },
+  horseshoe: { name: "Horseshoe Lake", pars: [5], since: NEW_KINDS_EPOCH },
+  elbow: { name: "The Elbow", pars: [4], since: NEW_KINDS_EPOCH },
+  switchback: { name: "Switchback", pars: [5], since: NEW_KINDS_EPOCH },
+  splitFairway: { name: "Split Fairway", pars: [4, 5], since: NEW_KINDS_EPOCH },
+  steppingStones: { name: "Stepping Stones", pars: [4, 5], since: NEW_KINDS_EPOCH },
+  redan: { name: "The Redan", pars: [3], since: NEW_KINDS_EPOCH },
+  biarritz: { name: "Biarritz", pars: [3, 4], since: NEW_KINDS_EPOCH },
 };
 
 /**
@@ -361,6 +415,8 @@ export interface GolfHole {
   fairwayHalf: number;
   /** Phase of the fairway's wobble. */
   wobble: number;
+  /** The fairway's own shape (holes laid out from `COURSE_EPOCH`). */
+  fairway?: FairwayShape;
   /** Half width of the playing corridor: past this from the line is out of bounds. */
   corridor: number;
   green: Green;
@@ -447,16 +503,54 @@ function patchLocal(p: Patch, x: number, y: number): [number, number] {
   return [dx * c + dy * s, -dx * s + dy * c];
 }
 
+/** Where a shaped patch's middle line runs, `u` along it. */
+const bendAt = (p: Patch, S: Shape, u: number) =>
+  S.bend * p.ry * (Math.min(2.2, (u / p.rx) ** 2) - 0.4);
+/** How far out a shape's edge is at an angle, against the plain ellipse's. */
+const lobes = (S: Shape, t: number) =>
+  1 + S.amp * (Math.cos(S.n * t + S.ph) + 0.35 * Math.cos((S.n + 1) * t + S.ph * 2.3));
+
+/** Normalised radius: 1 on the patch's edge. */
+export const patchRadius = (p: Patch, x: number, y: number, grow = 0): number => {
+  const [u, v0] = patchLocal(p, x, y);
+  const S = p.shape;
+  const v = S ? v0 - bendAt(p, S, u) : v0;
+  const k = Math.hypot(u / (p.rx + grow), v / (p.ry + grow));
+  // (Far from the edge its lobes make no difference.)
+  if (!S || !S.amp || k > 4) return k;
+  return k / lobes(S, Math.atan2(v / (p.ry + grow), u / (p.rx + grow)));
+};
+
 export const inPatch = (p: Patch, x: number, y: number, grow = 0): boolean => {
+  if (p.shape) return patchRadius(p, x, y, grow) <= 1;
   const [u, v] = patchLocal(p, x, y);
   return (u / (p.rx + grow)) ** 2 + (v / (p.ry + grow)) ** 2 <= 1;
 };
 
-/** Normalised ellipse radius: 1 on the patch's edge. */
-export const patchRadius = (p: Patch, x: number, y: number, grow = 0): number => {
-  const [u, v] = patchLocal(p, x, y);
-  return Math.hypot(u / (p.rx + grow), v / (p.ry + grow));
-};
+/** The point at angle `t` round a patch, `k` of the way out to its edge. */
+export function patchEdge(p: Patch, t: number, grow = 0, k = 1): Vec2 {
+  const S = p.shape;
+  const f = S ? k * lobes(S, t) : k;
+  const u = Math.cos(t) * (p.rx + grow) * f;
+  const v = Math.sin(t) * (p.ry + grow) * f + (S ? bendAt(p, S, u) : 0);
+  return {
+    x: p.x + u * Math.cos(p.rot) - v * Math.sin(p.rot),
+    y: p.y + u * Math.sin(p.rot) + v * Math.cos(p.rot),
+  };
+}
+
+/** Each segment of a line's length, worked out once: every shot asks for them thousands of times. */
+const lengths = new WeakMap<Vec2[], Float64Array>();
+function segmentLengths(L: Vec2[]): Float64Array {
+  let out = lengths.get(L);
+  if (!out || out.length !== L.length - 1) {
+    out = Float64Array.from({ length: L.length - 1 }, (_, i) =>
+      Math.hypot(L[i + 1].x - L[i].x, L[i + 1].y - L[i].y),
+    );
+    lengths.set(L, out);
+  }
+  return out;
+}
 
 /** Where a point sits against the centre line: distance along it and signed offset (left positive). */
 export function alongLine(
@@ -465,26 +559,33 @@ export function alongLine(
   y: number,
 ): { s: number; d: number } {
   const L = h.line;
-  let best = { s: 0, d: Number.POSITIVE_INFINITY, ad: Number.POSITIVE_INFINITY };
+  const lens = segmentLengths(L);
+  let s = 0;
+  let d = Number.POSITIVE_INFINITY;
+  let near = Number.POSITIVE_INFINITY;
   let s0 = 0;
-  for (let i = 0; i + 1 < L.length; i++) {
+  const last = L.length - 2;
+  for (let i = 0; i <= last; i++) {
     const a = L[i];
     const b = L[i + 1];
     const ex = b.x - a.x;
     const ey = b.y - a.y;
-    const len = Math.hypot(ex, ey) || 1;
+    const len = lens[i] || 1;
     // The first and last segments run on past their ends.
     let t = ((x - a.x) * ex + (y - a.y) * ey) / (len * len);
-    if (i > 0) t = Math.max(0, t);
-    if (i + 2 < L.length) t = Math.min(1, t);
-    const px = a.x + ex * t;
-    const py = a.y + ey * t;
-    const side = (ex * (y - a.y) - ey * (x - a.x)) / len;
-    const ad = Math.hypot(x - px, y - py);
-    if (ad < best.ad) best = { s: s0 + t * len, d: side, ad };
+    if (i > 0 && t < 0) t = 0;
+    if (i < last && t > 1) t = 1;
+    const dx = x - (a.x + ex * t);
+    const dy = y - (a.y + ey * t);
+    const q = dx * dx + dy * dy;
+    if (q < near) {
+      near = q;
+      s = s0 + t * len;
+      d = (ex * (y - a.y) - ey * (x - a.x)) / len;
+    }
     s0 += len;
   }
-  return { s: best.s, d: best.d };
+  return { s, d };
 }
 
 /** A point on the centre line, and the line's heading there. */
@@ -508,9 +609,39 @@ export function pointAlong(h: Pick<GolfHole, "line">, s: number): { p: Vec2; a: 
   return { p: L[0], a: Math.PI / 2 };
 }
 
-/** The fairway's half width at a distance along the line. */
-export const fairwayHalfAt = (h: GolfHole, s: number) =>
-  h.fairwayHalf * (1 + 0.14 * Math.sin(s / 31 + h.wobble) + 0.06 * Math.sin(s / 13 + h.wobble * 2));
+/** Half the width of the island of rough a split fairway goes round, at a distance along the line. */
+export function splitAt(h: GolfHole, s: number): number {
+  const c = h.fairway?.split;
+  if (!c || s <= c.from || s >= c.to) return 0;
+  return c.half * Math.sin((Math.PI * (s - c.from)) / (c.to - c.from)) ** 0.7;
+}
+
+/** The fairway's half width at a distance along the line (a split one's, out to its far edges). */
+export const fairwayHalfAt = (h: GolfHole, s: number) => {
+  const F = h.fairway;
+  const slow = Math.sin(s / (F ? 43 : 31) + h.wobble);
+  const fast = Math.sin(s / (F ? 17 : 13) + h.wobble * 2);
+  return h.fairwayHalf * (1 + (F?.slow ?? 0.14) * slow + (F?.fast ?? 0.06) * fast) + splitAt(h, s);
+};
+
+/** How far left of the centre line the middle of the fairway is. */
+export function fairwayMidAt(h: GolfHole, s: number): number {
+  const F = h.fairway;
+  if (!F?.sway) return 0;
+  // Straight out from the tee, and back on line at the green.
+  const ends = smooth((s - 20) / 70) * smooth((h.length - 15 - s) / 70);
+  return F.sway * Math.sin(s / F.wave + h.wobble * 3) * ends;
+}
+
+/** Whether a point (s along the line, d off it) is on the fairway. */
+export function onFairway(h: GolfHole, s: number, d: number): boolean {
+  if (s < h.fairwayFrom || s > h.length) return false;
+  const off = Math.abs(d - fairwayMidAt(h, s));
+  if (off > fairwayHalfAt(h, s)) return false;
+  const isle = splitAt(h, s);
+  if (isle > 0 && off < isle) return false;
+  return !h.fairway?.gaps?.some(([a, b]) => s > a && s < b);
+}
 
 export function inBounds(h: GolfHole, x: number, y: number): boolean {
   const { s, d } = alongLine(h, x, y);
@@ -582,7 +713,7 @@ export function lieAt(h: GolfHole, x: number, y: number): Lie {
     }
     return "sand";
   }
-  if (s >= h.fairwayFrom && s <= h.length && Math.abs(d) <= fairwayHalfAt(h, s)) {
+  if (onFairway(h, s, d)) {
     // The mowing stops short of the bluff above the water.
     if (past <= -BLUFF - 2) return "fairway";
   }
@@ -636,6 +767,11 @@ function greenRaw(g: Green, x: number, y: number): number {
   for (const b of g.bumps) {
     const d = Math.hypot(x - b.x, y - b.y);
     if (d < b.r) z += (b.h * (1 + Math.cos((Math.PI * d) / b.r))) / 2;
+  }
+  if (g.swale) {
+    const w = g.swale;
+    const off = Math.abs((x - g.x) * Math.cos(w.dir) + (y - g.y) * Math.sin(w.dir) - w.at);
+    if (off < w.w) z -= (w.deep * (1 + Math.cos((Math.PI * off) / w.w))) / 2;
   }
   return z;
 }
@@ -775,7 +911,7 @@ export function groundZ(h: GolfHole, x: number, y: number): number {
   for (const w of h.water) {
     if (w.z === undefined) continue;
     const rw = patchRadius(w, x, y);
-    const out = 1 + WATER_BANK / Math.min(w.rx, w.ry);
+    const out = 1 + (w.bank ?? WATER_BANK) / Math.min(w.rx, w.ry);
     if (rw >= out) continue;
     // The shore sits just above the surface and the bed drops away under it.
     const zw =
@@ -867,6 +1003,8 @@ export interface HoleOptions {
   /** 3, 4 or 5 (5 if not given). */
   par?: number;
   feature?: HoleFeature;
+  /** 2: bends, greens and hazards of every shape (days from `COURSE_EPOCH`). Else the plainer layouts. */
+  layout?: number;
 }
 
 /** Hole lengths by par: Monday's the short end, Sunday's the long end, plus up to `spread`. */
@@ -878,7 +1016,7 @@ const LENGTHS: Record<number, { min: number; max: number; spread: number }> = {
 
 export function generateHole(
   seed: number,
-  { level, look: day, par: parIn, feature: featureIn }: HoleOptions,
+  { level, look: day, par: parIn, feature: featureIn, layout }: HoleOptions,
 ): GolfHole {
   const rng = mulberry32(seed);
   for (let k = 0; k < 4; k++) rng();
@@ -894,6 +1032,9 @@ export function generateHole(
       ? { ...look0, theme: special, weather: pickWeather(special, 0.5) }
       : look0;
   const is = (...fs: HoleFeature[]) => fs.includes(feature);
+  /** Signature holes keep the shapes of the real ones, and decks run straight. */
+  const free = layout === 2 && !FEATURES[feature].signature;
+  const winding = free && !is("skyIslands", "rooftops");
 
   // Length and shape: short and straight early in the week, long with doglegs later.
   const L = LENGTHS[par];
@@ -903,8 +1044,12 @@ export function generateHole(
     ? Math.round(lerp(own[0], own[1], rng()))
     : Math.round(
         (lerp(L.min, L.max, lv) + rng() * L.spread) *
-          (is("moon") ? MOON_LENGTH : is("underwater") ? UNDERWATER_LENGTH : 1),
+          (is("moon") ? MOON_LENGTH : is("underwater") ? UNDERWATER_LENGTH : 1) *
+          (free ? lerp(0.93, 1.08, rng()) : 1),
       );
+  const laid = winding
+    ? route(rng, feature, par, lv, length, (l, R) => roundCorners(l, R, 0.1))
+    : null;
   let doglegs = 0;
   if (is("sBend")) doglegs = 2;
   else if (is("lakeDogleg", "roadHole")) doglegs = 1;
@@ -912,9 +1057,11 @@ export function generateHole(
     doglegs = level >= 1 && rng() < 0.3 + lv * 0.5 ? 1 : 0;
   else if (par === 5 && !is("lakeCarry", "chute"))
     doglegs = level >= 2 && rng() < 0.35 + lv * 0.55 ? (level >= 5 && rng() < 0.45 ? 2 : 1) : 0;
-  const line: Vec2[] = [{ x: 0, y: 0 }];
-  let heading = Math.PI / 2;
-  if (doglegs === 0) {
+  const line: Vec2[] = laid ? laid.line : [{ x: 0, y: 0 }];
+  let heading = laid ? laid.endHeading : Math.PI / 2;
+  if (laid) {
+    // Its line is made already.
+  } else if (doglegs === 0) {
     heading += (rng() - 0.5) * 0.12;
     line.push({ x: Math.cos(heading) * length, y: Math.sin(heading) * length });
   } else {
@@ -950,8 +1097,9 @@ export function generateHole(
   const pin0 = line[line.length - 1];
   const endHeading = heading;
   // Dogleg corners as they were laid out (the line itself is rounded below).
-  const corners = line.slice(1, -1).map((c, i) => ({ c, prev: line[i], next: line[i + 2] }));
-  const rounded = roundCorners(line, 150);
+  const corners =
+    laid?.corners ?? line.slice(1, -1).map((c, i) => ({ c, prev: line[i], next: line[i + 2] }));
+  const rounded = laid ? line : roundCorners(line, 150);
 
   let fairwayHalf = lerp(22, 13, lv) + rng() * 3;
   if (is("chute")) fairwayHalf *= 0.8;
@@ -983,7 +1131,20 @@ export function generateHole(
     tier: null,
     bumps: [],
   };
-  if (level >= 1 && rng() < 0.3 + lv * 0.5) {
+  if (free) {
+    Object.assign(green, greenOutline(rng, feature, gr, endHeading));
+    if (is("redan")) {
+      // It falls away to the back, along its length.
+      green.tiltDir = green.rot;
+      green.grade = 0.022 + rng() * 0.008;
+    }
+    if (is("biarritz")) {
+      green.grade = 0.004 + rng() * 0.004;
+      green.swale = { dir: endHeading, at: (rng() - 0.5) * 5, w: 7.5, deep: 0.75 + rng() * 0.25 };
+    }
+  }
+  const plainGreen = is("biarritz", "redan");
+  if (!plainGreen && level >= 1 && rng() < 0.3 + lv * 0.5) {
     green.tier = {
       dir: endHeading + (rng() < 0.7 ? 0 : ((rng() < 0.5 ? -1 : 1) * Math.PI) / 2),
       at: (rng() - 0.5) * gr * 0.5,
@@ -1008,10 +1169,12 @@ export function generateHole(
     const r = Math.sqrt(rng()) * 0.55;
     const u = Math.cos(a) * r * green.rx;
     const v = Math.sin(a) * r * green.ry;
-    const cand = {
-      x: green.x + u * Math.cos(green.rot) - v * Math.sin(green.rot),
-      y: green.y + u * Math.sin(green.rot) + v * Math.cos(green.rot),
-    };
+    const cand = green.shape
+      ? patchEdge(green, a, 0, r * 1.35)
+      : {
+          x: green.x + u * Math.cos(green.rot) - v * Math.sin(green.rot),
+          y: green.y + u * Math.sin(green.rot) + v * Math.cos(green.rot),
+        };
     const flatEnough = () => {
       const e = 0.4;
       const z = (px: number, py: number) => greenRaw(green, px, py);
@@ -1083,6 +1246,13 @@ export function generateHole(
   if (is("underwater")) hole.murk = UNDERWATER_MURK;
   hole.length = alongLine(hole, pin.x, pin.y).s;
   const scale = hole.length / 500;
+  if (winding && !is("dunes"))
+    hole.fairway = fairwayShape(
+      rng,
+      feature,
+      hole.length,
+      hole.length - Math.max(green.rx, green.ry),
+    );
 
   const clearOfTeeAndGreen = (x: number, y: number, r: number) =>
     Math.hypot(x - hole.tee.x, y - hole.tee.y) > r + 12 && patchRadius(green, x, y, r + 3) > 1;
@@ -1097,10 +1267,7 @@ export function generateHole(
   const clearOfWalls = (w: Patch) =>
     !walled ||
     Array.from({ length: 16 }, (_, k) => (k / 16) * Math.PI * 2).every((t) => {
-      const u = Math.cos(t) * w.rx;
-      const v = Math.sin(t) * w.ry;
-      const x = w.x + u * Math.cos(w.rot) - v * Math.sin(w.rot);
-      const y = w.y + u * Math.sin(w.rot) + v * Math.cos(w.rot);
+      const { x, y } = patchEdge(w, t);
       return Math.abs(alongLine(hole, x, y).d) < corridor - 2;
     });
 
@@ -1110,14 +1277,80 @@ export function generateHole(
   if (is("island")) {
     const rim = FRINGE + 2.5;
     isle = { x: green.x, y: green.y, rx: green.rx + rim, ry: green.ry + rim, rot: green.rot };
+    let wide = 0;
+    if (green.shape) {
+      isle.shape = green.shape;
+      // Water all round whatever shape it is.
+      for (let k = 0; k < 24; k++) {
+        const c = patchEdge(isle, (k / 24) * Math.PI * 2);
+        wide = Math.max(wide, Math.hypot(c.x - green.x, c.y - green.y));
+      }
+    }
     hole.water.push({
       x: green.x,
       y: green.y,
-      rx: isle.rx + 11 + rng() * 6,
-      ry: isle.ry + 10 + rng() * 6,
+      rx: (wide || isle.rx) + 11 + rng() * 6,
+      ry: (wide || isle.ry) + 10 + rng() * 6,
       rot: green.rot,
       isle,
     });
+  } else if (laid?.sweep && is("cape", "horseshoe")) {
+    // A lake filling the inside of the curve: the more of it a shot dares to
+    // carry, the shorter the hole.
+    const { side, radius, centre } = laid.sweep;
+    const gap = fairwayHalf + 3;
+    if (is("horseshoe")) {
+      const r = radius - gap - 4;
+      hole.water.push({
+        ...centre,
+        rx: r,
+        ry: r * 0.94,
+        rot: endHeading,
+        bank: 16,
+        shape: { bend: 0, amp: 0.025, n: 3, ph: rng() * 6 },
+      });
+    } else {
+      const s = hole.length * (0.5 + (rng() - 0.5) * 0.06);
+      const rx = hole.length * (0.27 + rng() * 0.05);
+      const ry = 34 + rng() * 14;
+      const bend = (side * rx * rx) / (2 * radius * ry);
+      // (Its middle line passes 0.4 of the bend off its centre.)
+      const c = sideOffset(s, side * (gap + ry + 0.4 * Math.abs(bend) * ry));
+      hole.water.push({
+        x: c.x,
+        y: c.y,
+        rx,
+        ry,
+        rot: pointAlong(hole, s).a,
+        bank: 12,
+        shape: { bend, amp: 0.03, n: 3, ph: rng() * 6 },
+      });
+    }
+  } else if (is("steppingStones")) {
+    // A creek through every break in the fairway.
+    for (const [a, b] of hole.fairway?.gaps ?? []) {
+      const at = pointAlong(hole, (a + b) / 2);
+      hole.water.push({
+        x: at.p.x,
+        y: at.p.y,
+        rx: across,
+        ry: 5 + rng() * 4,
+        rot: at.a + Math.PI / 2 + (rng() - 0.5) * 0.3,
+      });
+    }
+  } else if (is("splitFairway")) {
+    // Water in the middle of the island, or sand and trees (below).
+    const c = hole.fairway?.split;
+    if (c && rng() < 0.5) {
+      const at = pointAlong(hole, (c.from + c.to) / 2);
+      hole.water.push({
+        x: at.p.x,
+        y: at.p.y,
+        rx: ((c.to - c.from) / 2) * 0.62,
+        ry: c.half * 0.62,
+        rot: at.a,
+      });
+    }
   } else if (is("goldenBell")) {
     // Rae's Creek: a narrow creek right across, just short of the green.
     const s = greenFront - 9 - rng() * 3;
@@ -1136,6 +1369,7 @@ export function generateHole(
       rx: corridor + 6,
       ry: (s1 - s0) / 2,
       rot: a + Math.PI / 2,
+      ...(free && { shape: { bend: (rng() - 0.5) * 0.3, amp: 0.05, n: 5, ph: rng() * 6 } }),
     });
   } else if (is("coast", "causeway")) {
     // The sea (or a big lake) all along one side, closing in round the green;
@@ -1207,17 +1441,31 @@ export function generateHole(
     const a1 = Math.atan2(next.y - corner.y, next.x - corner.x);
     const inside = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0)) > 0 ? 1 : -1;
     const sc = alongLine(hole, corner.x, corner.y).s;
+    if (free) {
+      // Tucked right into the corner, following it round.
+      const ry = 17 + rng() * 6;
+      const m = sideOffset(sc, inside * (fairwayHalf + 5 + ry));
+      hole.water.push({
+        x: m.x,
+        y: m.y,
+        rx: 34 + rng() * 12,
+        ry,
+        rot: (a0 + a1) / 2,
+        shape: { bend: -inside * 0.5, amp: 0.08, n: 3, ph: rng() * 6 },
+      });
+    }
     const c = sideOffset(sc - 10, inside * (fairwayHalf + 24 + rng() * 8));
-    hole.water.push({
-      x: c.x,
-      y: c.y,
-      rx: 34 + rng() * 12,
-      ry: 22 + rng() * 8,
-      rot: (a0 + a1) / 2 + Math.PI / 2,
-    });
+    if (!free)
+      hole.water.push({
+        x: c.x,
+        y: c.y,
+        rx: 34 + rng() * 12,
+        ry: 22 + rng() * 8,
+        rot: (a0 + a1) / 2 + Math.PI / 2,
+      });
   } else {
     const waterRoll = rng();
-    if (par >= 4 && level >= 3 && waterRoll < 0.3 + lv * 0.45) {
+    if (par >= 4 && level >= 3 && !(free && is("elbow")) && waterRoll < 0.3 + lv * 0.45) {
       const s = lerp(0.52, 0.72, rng()) * hole.length;
       const { p, a } = pointAlong(hole, s);
       hole.water.push({
@@ -1256,11 +1504,24 @@ export function generateHole(
       ry: 6 + rng() * 3,
       rot: a + Math.PI / 2,
     };
+    if (free) {
+      const c = aroundGreen(hole, a, FRINGE + pond.ry + 1.5);
+      pond.x = c.x;
+      pond.y = c.y;
+    }
     if (clearOfWalls(pond)) hole.water.push(pond);
   }
+  if (free)
+    // Ponds of every shape (creeks and islands' lakes stay as they are).
+    for (const w of hole.water)
+      if (!w.isle && !w.shape && w.ry > 4.5 && w.rx < corridor * 0.8) {
+        w.rx *= 0.92;
+        w.ry *= 0.92;
+        w.shape = pondShape(rng);
+      }
   if (is("skyIslands", "rooftops")) makeDecks(hole, rng, is("skyIslands"));
   if (is("dunes")) makeOases(hole, rng);
-  makeTerrain(hole, mulberry32(seed ^ 0x5bd1e995));
+  makeTerrain(hole, mulberry32(seed ^ 0x5bd1e995), free);
   const sea = hole.sea;
   if (sea) {
     // The water lies a little below the lowest land along the top of the bluff.
@@ -1304,7 +1565,24 @@ export function generateHole(
       ry: 3.5 + rng() * 3,
       rot: rng() * Math.PI,
     };
+    if (free) {
+      b.shape = sandShape(rng);
+      b.rx *= 0.9 + rng() * 0.5;
+      b.ry *= 1 + rng() * 0.5;
+    }
     if (!wet(b, 8)) hole.sand.push(b);
+  }
+  const split = hole.fairway?.split;
+  if (split && !hole.water.some((w) => patchRadius(w, ...mid(hole, split)) < 1)) {
+    // Sand down the island a split fairway goes round.
+    const n = 2 + Math.floor(rng() * 2);
+    for (let k = 0; k < n; k++) {
+      const s = lerp(split.from, split.to, 0.22 + (0.56 * (k + 0.5)) / n);
+      const { p, a } = pointAlong(hole, s);
+      const b: Patch = { ...p, rx: 7 + rng() * 3, ry: 3.5 + rng() * 2, rot: a + rng() - 0.5 };
+      b.shape = sandShape(rng);
+      if (!wet(b, 6)) hole.sand.push(b);
+    }
   }
   if (is("links")) {
     // Pot bunkers scattered all the way up.
@@ -1324,7 +1602,18 @@ export function generateHole(
   }
   if (is("moon")) moonDust(hole, rng);
   signatureSand(hole, rng, endHeading);
-  const gb = is("island") || !sandy ? 0 : 1 + Math.floor(rng() * (1.5 + lv * 2));
+  if (is("redan")) {
+    // The deep bunker under the near side of the green.
+    const a = endHeading + Math.PI + (green.rot > endHeading ? 0.5 : -0.5);
+    const b: Patch = { x: 0, y: 0, rx: 10, ry: 3.6, rot: green.rot, shape: sandShape(rng) };
+    for (let out = 5; out < 16; out += 0.5) {
+      Object.assign(b, aroundGreen(hole, a, out));
+      if (!overGreen(green, b)) break;
+    }
+    hole.sand.push(b);
+  }
+  if (free && sandy && !is("island")) greenSand(hole, rng, lv, endHeading, (b) => wet(b, 4));
+  const gb = is("island") || !sandy || free ? 0 : 1 + Math.floor(rng() * (1.5 + lv * 2));
   for (let k = 0; k < gb; k++) {
     const a = endHeading + Math.PI + (rng() - 0.5) * Math.PI * 1.6;
     const ux = Math.cos(a - green.rot);
@@ -1350,8 +1639,13 @@ export function generateHole(
   const treeKinds: Tree["kind"][] = kinds.length ? kinds : ["palm"];
   // Nothing grows on the Moon.
   const bare = is("moon");
-  const plant = (x: number, y: number, s: number) => {
+  const plant = (x: number, y: number, s: number, lone = false) => {
     if (bare) return;
+    if (free && !lone) {
+      // Round a sharp bend, one side's rough can be the other's fairway.
+      const q = alongLine(hole, x, y);
+      for (const side of [-3, 0, 3]) if (onFairway(hole, q.s, q.d + side)) return;
+    }
     if (!clearOfTeeAndGreen(x, y, s * 0.8)) return;
     if (hole.decks && !hole.decks.some((d) => d.play && onDeck(d, x, y, 3))) return;
     // In the dunes, palms only round the oases.
@@ -1410,9 +1704,9 @@ export function generateHole(
     const turn = Math.atan2(Math.sin(a1 - a0), Math.cos(a1 - a0));
     const inside = turn > 0 ? 1 : -1;
     const sCorner = alongLine(hole, corner.x, corner.y).s;
-    const n = Math.round(lerp(3, 8, lv));
+    const n = Math.round(lerp(3, 8, lv)) + (is("elbow") ? 9 : free ? 3 : 0);
     for (let k = 0; k < n; k++) {
-      const s = sCorner - 50 + rng() * 45;
+      const s = sCorner - (free ? 40 - rng() * 80 : 50 - rng() * 45);
       const d = inside * (fairwayHalfAt(hole, s) + 4 + rng() * 14);
       const c = sideOffset(s, d);
       plant(c.x, c.y, 4 + rng() * 2.5);
@@ -1422,8 +1716,15 @@ export function generateHole(
     // Now and then a lone tree standing in the fairway.
     const s = lerp(0.3, 0.75, rng()) * hole.length;
     const c = sideOffset(s, (rng() - 0.5) * fairwayHalf);
-    if (rng() < 0.3 + lv * 0.3) plant(c.x, c.y, 4 + rng() * 2);
+    if (rng() < 0.3 + lv * 0.3) plant(c.x, c.y, 4 + rng() * 2, true);
   }
+  if (split)
+    // Trees down the middle of a split fairway.
+    for (let k = 0; k < 9; k++) {
+      const s = lerp(split.from, split.to, 0.15 + rng() * 0.7);
+      const c = sideOffset(s, fairwayMidAt(hole, s) + (rng() - 0.5) * splitAt(hole, s) * 1.2);
+      plant(c.x, c.y, 3.5 + rng() * 2);
+    }
 
   if (hole.oases) {
     // Palms round each oasis, and a pool in some.
@@ -1443,6 +1744,8 @@ export function generateHole(
     ? deckScenery(rng, hole, treeKinds)
     : scenery(rng, hole, bare ? [] : treeKinds);
   signatureDressing(hole, rng, endHeading);
+  // (As many bunkers as the course can draw.)
+  if (free) hole.sand.splice(16);
   // Ponds lie level, just below the lowest point of their banks; an island
   // stands well clear of its water.
   for (const w of hole.water) {
@@ -1452,17 +1755,8 @@ export function generateHole(
     }
     let low = Number.POSITIVE_INFINITY;
     for (let k = 0; k < 24; k++) {
-      const a = (k / 24) * Math.PI * 2;
-      const u = Math.cos(a) * w.rx;
-      const v = Math.sin(a) * w.ry;
-      low = Math.min(
-        low,
-        landZ(
-          hole,
-          w.x + u * Math.cos(w.rot) - v * Math.sin(w.rot),
-          w.y + u * Math.sin(w.rot) + v * Math.cos(w.rot),
-        ),
-      );
+      const c = patchEdge(w, (k / 24) * Math.PI * 2);
+      low = Math.min(low, landZ(hole, c.x, c.y));
     }
     w.z = low - 0.25;
   }
@@ -1487,6 +1781,9 @@ const NO_GREEN_POND: HoleFeature[] = [
   "roadHole",
   "cliffCarry",
   "churchPews",
+  "cape",
+  "horseshoe",
+  "steppingStones",
 ];
 /** Under the sea: the hole's a little shorter, and a shot keeps this share of its carry and roll. */
 const UNDERWATER_LENGTH = 0.85;
@@ -1555,15 +1852,7 @@ function makeDecks(h: GolfHole, rng: Rng, isles: boolean) {
     }
   };
   const ring = (p: Patch, grow: number) =>
-    Array.from({ length: 24 }, (_, k) => {
-      const a = (k / 24) * Math.PI * 2;
-      const u = Math.cos(a) * (p.rx + grow);
-      const v = Math.sin(a) * (p.ry + grow);
-      return {
-        x: p.x + u * Math.cos(p.rot) - v * Math.sin(p.rot),
-        y: p.y + u * Math.sin(p.rot) + v * Math.cos(p.rot),
-      };
-    });
+    Array.from({ length: 24 }, (_, k) => patchEdge(p, (k / 24) * Math.PI * 2, grow));
   cover(decks[0], ring({ x: h.tee.x, y: h.tee.y + 1, rx: 9, ry: 10, rot: 0 }, 0));
   cover(decks[decks.length - 1], ring(g, FRINGE + 4));
   h.decks = decks;
@@ -1679,8 +1968,59 @@ function deckScenery(rng: Rng, h: GolfHole, kinds: Tree["kind"][]): Decor[] {
   return out;
 }
 
-/** A polyline with its corners turned into arcs of radius up to R, as points every few metres. */
-function roundCorners(pts: Vec2[], R: number): Vec2[] {
+/** Halfway along a split fairway's island. */
+function mid(h: GolfHole, c: { from: number; to: number }): [number, number] {
+  const { p } = pointAlong(h, (c.from + c.to) / 2);
+  return [p.x, p.y];
+}
+
+/**
+ * Bunkers round a green of any outline, tucked into its hollows: a couple of
+ * big ones, a ring of small ones, or one long one down a side.
+ */
+function greenSand(
+  h: GolfHole,
+  rng: Rng,
+  lv: number,
+  endHeading: number,
+  wet: (b: Patch) => boolean,
+) {
+  const front = endHeading + Math.PI;
+  const roll = rng();
+  const [n, rx, ry] =
+    roll < 0.45
+      ? [1 + Math.floor(rng() * (1.6 + lv)), 5.5, 3]
+      : roll < 0.75
+        ? [3 + Math.floor(rng() * (1.5 + lv * 2)), 2.9, 2.4]
+        : [1, 10, 2.8];
+  const turn = (rng() - 0.5) * 1.2;
+  for (let k = 0; k < n; k++) {
+    // Spread round the front and sides, now and then behind.
+    const a = front + turn + (n > 1 ? (k / (n - 1) - 0.5) * (n > 2 ? 4 : 2.2) : either(rng) * 0.8);
+    const b: Patch = {
+      ...aroundGreen(h, a, FRINGE + ry + 0.4 + rng() * 1.2),
+      rx: rx * (0.85 + rng() * 0.4),
+      ry: ry * (0.85 + rng() * 0.35),
+      rot: a + Math.PI / 2 + (rng() - 0.5) * 0.4,
+      shape: sandShape(rng),
+    };
+    if (overGreen(h.green, b)) continue;
+    if (!wet(b) && !h.sand.some((o) => Math.hypot(o.x - b.x, o.y - b.y) < (o.rx + b.rx) * 0.8))
+      h.sand.push(b);
+  }
+}
+/** Whether a bunker's edge comes onto the putting surface. */
+const overGreen = (g: Green, b: Patch) =>
+  Array.from({ length: 24 }, (_, i) => patchEdge(b, (i / 24) * Math.PI * 2)).some((c) =>
+    inPatch(g, c.x, c.y, 0.6),
+  );
+const either = (rng: Rng) => (rng() < 0.5 ? -1 : 1);
+
+/**
+ * A polyline with its corners turned into arcs of radius up to R, as points
+ * every few metres (one every `step` radians).
+ */
+function roundCorners(pts: Vec2[], R: number, step = 0.05): Vec2[] {
   if (pts.length < 3) return pts;
   const out: Vec2[] = [pts[0]];
   for (let i = 1; i + 1 < pts.length; i++) {
@@ -1693,7 +2033,7 @@ function roundCorners(pts: Vec2[], R: number): Vec2[] {
     const room =
       0.45 * Math.min(Math.hypot(c.x - a.x, c.y - a.y), Math.hypot(b.x - c.x, b.y - c.y));
     const T = Math.min(R * Math.tan(Math.abs(turn) / 2), room);
-    const n = Math.max(2, Math.ceil(Math.abs(turn) / 0.05));
+    const n = Math.max(2, Math.ceil(Math.abs(turn) / step));
     const start = { x: c.x - Math.cos(a0) * T, y: c.y - Math.sin(a0) * T };
     const r = T / Math.tan(Math.abs(turn) / 2 || 1e-6);
     // Centre of the arc, to the inside of the turn.
@@ -1716,7 +2056,7 @@ function roundCorners(pts: Vec2[], R: number): Vec2[] {
  * feature's own landforms. Later in the week it gets lumpier. Its own random
  * stream, so the rest of the hole is unchanged by it.
  */
-function makeTerrain(h: GolfHole, rng: Rng) {
+function makeTerrain(h: GolfHole, rng: Rng, free = false) {
   const lv = h.level / 6;
   const T = h.terrain;
   const f = h.feature;
@@ -1789,6 +2129,37 @@ function makeTerrain(h: GolfHole, rng: Rng) {
       T.forms.push({ kind: "ring", x, y, r: r * 1.05, w: r * 0.35, h: deep * 0.45 });
     }
   }
+  if (f === "cape" || f === "horseshoe") {
+    // Gentle land round a big lake, so its banks aren't cliffs.
+    for (const b of T.hills) b.h *= 0.4;
+    T.tiltX *= 0.3;
+    T.tiltY *= 0.3;
+  }
+  const open = !T.wall && !h.sea && !h.decks && !["island", "dunes", "moon"].includes(f);
+  if (
+    free &&
+    open &&
+    T.forms.length === 0 &&
+    !h.water.some((w) => patchRadius(w, g.x, g.y, 22) < 1)
+  ) {
+    // Many greens sit up on a shelf or down in a dip, and some tees stand high.
+    const roll = rng();
+    const lift = 1.1 + rng() * 1.4;
+    if (roll < 0.35) T.forms.push({ kind: "mesa", x: g.x, y: g.y, r: gr + 5, w: 13, h: lift });
+    else if (roll < 0.5)
+      T.forms.push({ kind: "ring", x: g.x, y: g.y, r: gr + 9, w: 9, h: lift * 0.8 });
+  }
+  // From these tees you look down on what there is to carry.
+  const view = ["cape", "horseshoe", "splitFairway", "steppingStones", "elbow"].includes(f);
+  if (free && (view || (open && T.forms.length < 2 && f !== "highTee" && rng() < 0.3)))
+    T.forms.push({
+      kind: "mesa",
+      x: h.tee.x,
+      y: h.tee.y,
+      r: 18,
+      w: 34,
+      h: (view ? 5 : 2.5) + rng() * 3,
+    });
   // The levels the tee and green are cut at: the land as it is there.
   const at = (x: number, y: number) => {
     let z = T.tiltX * x + T.tiltY * y;
@@ -1847,7 +2218,12 @@ function aroundGreen(h: GolfHole, a: number, out: number): Vec2 {
   const g = h.green;
   const ux = Math.cos(a - g.rot);
   const uy = Math.sin(a - g.rot);
-  const edge = 1 / Math.hypot(ux / g.rx, uy / g.ry);
+  let edge = 1 / Math.hypot(ux / g.rx, uy / g.ry);
+  if (g.shape) {
+    // Walk in from well outside to the outline, into any hollow in it.
+    edge = 2.2 * Math.max(g.rx, g.ry);
+    while (edge > 1 && !inPatch(g, g.x + Math.cos(a) * edge, g.y + Math.sin(a) * edge)) edge -= 0.4;
+  }
   return { x: g.x + Math.cos(a) * (edge + out), y: g.y + Math.sin(a) * (edge + out) };
 }
 
