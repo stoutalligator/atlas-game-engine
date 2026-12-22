@@ -31,6 +31,7 @@ import {
   tracePoly,
   tracePolyline,
 } from "./render.js";
+import { PARKS } from "./scene/looks.js";
 import type { Mat3 } from "./spin3d.js";
 import { THEMES, type Theme } from "./themes.js";
 
@@ -97,8 +98,8 @@ const shadeRgb = (c: number[], amt: number): [number, number, number] =>
     ? [c[0] + (255 - c[0]) * amt, c[1] + (255 - c[1]) * amt, c[2] + (255 - c[2]) * amt]
     : [c[0] * (1 + amt), c[1] * (1 + amt), c[2] * (1 + amt)];
 
-/** The green on the maps, and the line round it. */
-const GREEN_ON_MAP = "#d9ff3f";
+/** The green on the maps: the shade it has on the course in daylight, with a dark line round it. */
+const greenOnMap = (h: GolfHole) => shade(PARKS[h.theme].green, -0.07);
 const GREEN_EDGE = "#14532d";
 
 /** The colours of the ground zones for a park. */
@@ -434,7 +435,7 @@ export function drawPlan(
   }
   // The green stands out from everything round it, whatever the park.
   ellipse(h.green, GREEN_EDGE, Math.max(FRINGE, (small ? 1.5 : 2) / k));
-  ellipse(h.green, GREEN_ON_MAP);
+  ellipse(h.green, greenOnMap(h));
   for (const t of h.trees) {
     ctx.fillStyle = shade(theme.leaves[t.v % theme.leaves.length], -0.15);
     ctx.beginPath();
