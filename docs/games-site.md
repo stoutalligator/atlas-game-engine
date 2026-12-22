@@ -35,6 +35,19 @@ pnpm --filter games dev -p 3100                # http://localhost:3100
 - Checks: `node ../../node_modules/typescript/bin/tsc --noEmit -p .` and `next build --webpack` in
   `apps/games`, then `biome check apps/games/src` from the root.
 
+## Events
+
+An event is a stretch of puzzle dates on one game with its own leaderboard, listed in
+`src/lib/events.ts`. The first, Holiday Long Drive, ranks each player's longest first shot in the daily
+Putty. `recordGameFinish` stores that distance in `DailyGamePlay.firstShot` when a round is finished.
+Only signed-in players' rounds finished after this shipped have it, and replays never do. The distance
+comes from the player's shot log, which is checked for plausibility but not replayed. Prizes are
+badges.
+
+Badges (`src/lib/badges.ts`) are worked out from plays when a profile is shown; nothing is stored. Counting
+badges have four tiers (Bronze, Silver, Gold, Atlas) and show the count and the way to the next. Each
+event has one holder, filled when it ends with the best award the player earned.
+
 ## How a page plays a game
 
 ```
@@ -64,6 +77,7 @@ src/app/
   page.tsx                  home: the current pack on a map, today's progress, its game cards
   packs/, packs/[id]/       every pack; earlier packs are locked without premium
   how-to-play/              daily format + each game's rules (from the engine catalog)
+  events/page.tsx           limited-time tournaments and their boards (list: src/lib/events.ts)
   play/[game]/page.tsx      one game, today or a premium replay
   play/actions.ts           server actions: saves, start/finish, Doodle, Outlier, leaderboards
   play/guestActions.ts      guest practice rounds (each needs a signed pass from the page render)

@@ -40,7 +40,7 @@ export interface LeaderRow {
 
 export interface LeaderboardData {
   /** "daily": one day's puzzle; "allTime": every day played (Assumption Drift); "pack": a Seafarer expedition. */
-  kind: "daily" | "allTime" | "pack";
+  kind: "daily" | "allTime" | "pack" | "event";
   view: LeaderboardView;
   /** The viewer's own sharing setting (explains why others may not see them). */
   sharing: LeaderboardSharing;
@@ -322,6 +322,76 @@ export const puttyLeaderboard = (
     viewerId,
     audience,
   );
+
+/**
+ * Putty long drive: each player's longest first shot over the daily rounds dated `from` to `to`
+ * (inclusive). Equal distances (to a tenth of a metre) share a place.
+ */
+export async function puttyLongDriveLeaderboard(
+  db: GamesDb,
+  { from, to }: { from: string; to: string },
+  viewerId: string,
+  audience: LeaderboardAudience,
+): Promise<LeaderboardData> {
+  const best = Prisma.sql`
+    SELECT p."userId", round(max(p."firstShot")::numeric, 1)::float8 AS "best"
+    FROM "games"."DailyGamePlay" p
+    WHERE p."gameId" = 'putty' AND p."scope" = ${LEADERBOARD_SCOPE}
+      AND p."puzzleDate" >= ${from} AND p."puzzleDate" <= ${to} AND p."firstShot" IS NOT NULL
+    GROUP BY p."userId"`;
+  const me = await db.$queryRaw<{ best: number }[]>`
+    SELECT "best" FROM (${best}) b WHERE "userId" = ${viewerId}`;
+  const mine = me[0]?.best;
+  const [top, counted, ahead, users] = await Promise.all([
+    db.$queryRaw<{ userId: string; best: number }[]>`
+      SELECT p."userId", p."best" FROM (${best}) p
+      JOIN "public"."User" u ON u."id" = p."userId"
+      WHERE ${visibleSql(audience)}
+      ORDER BY p."best" DESC, p."userId" LIMIT ${LEADERBOARD_SIZE}`,
+    db.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS "n" FROM (${best}) p
+      JOIN "public"."User" u ON u."id" = p."userId"
+      WHERE ${visibleSql(audience)} AND p."userId" <> ${viewerId}`,
+    db.$queryRaw<{ n: number }[]>`
+      SELECT count(*)::int AS "n" FROM (${best}) p
+      JOIN "public"."User" u ON u."id" = p."userId"
+      WHERE ${visibleSql(audience)} AND p."userId" <> ${viewerId} AND p."best" > ${mine ?? 0}`,
+    usersById(db, [viewerId]),
+  ]);
+  const info = await usersById(
+    db,
+    top.map((r) => r.userId),
+  );
+  const ranks = competitionRanks(top.map((r) => -r.best));
+  const row = (userId: string, value: number, rank: number, user?: UserInfo): LeaderRow => ({
+    rank,
+    userId,
+    name: displayName(user?.name ?? null),
+    avatarColor: user?.avatarColor ?? null,
+    avatarIcon: user?.avatarIcon ?? null,
+    primary: `${value.toFixed(1)} m`,
+    secondary: "",
+    isMe: userId === viewerId,
+  });
+  const rows = top.map((r, i) => row(r.userId, r.best, ranks[i], info.get(r.userId)));
+  const sharing = sharingOf(users.get(viewerId) ?? null);
+  return {
+    kind: "event",
+    view: audience.view,
+    sharing,
+    rows,
+    me:
+      mine === undefined || rows.some((r) => r.isMe)
+        ? null
+        : row(viewerId, mine, (ahead[0]?.n ?? 0) + 1, users.get(viewerId)),
+    players: (counted[0]?.n ?? 0) + (mine === undefined ? 0 : 1),
+    hidden: sharing === "hidden",
+    note:
+      viewerId && mine === undefined
+        ? "Finish a Putty round during the event to get on the board."
+        : null,
+  };
+}
 
 /** Lower bound of the 95% Wilson interval: accuracy, discounted for small samples. */
 function wilsonLower(correct: number, total: number): number {

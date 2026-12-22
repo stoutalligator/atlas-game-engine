@@ -42,6 +42,8 @@ export interface VerifiedScore {
   days?: number;
   cargo?: number;
   restarts?: number;
+  /** Putty: the first shot's distance in metres, if it stayed in play. */
+  firstShot?: number;
 }
 
 export interface VerifyInput {
@@ -151,7 +153,9 @@ export function verifyGameResult({
         const variant = puttyScheduledVariant(packs, date) ?? 0;
         if (proof.variant !== variant) return null;
         const round = verifyPuttyRound(holeFor(date, variant), proof);
-        return round ? { solved: round.holed, moves: round.strokes, par: round.par } : null;
+        if (!round) return null;
+        const { holed, strokes, par, firstShot } = round;
+        return { solved: holed, moves: strokes, par, ...(firstShot === null ? {} : { firstShot }) };
       }
       case "black-swan":
         // Scored on the host's server as each answer is locked in (see scoreGuess):
