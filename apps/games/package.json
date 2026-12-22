@@ -12,7 +12,7 @@
   "dependencies": {
     "@stoutalligator/engine": "workspace:*",
     "bcryptjs": "^3.0.3",
-    "next": "16.1.6",
+    "next": "16.5.3",
     "next-auth": "^4.24.13",
     "react": "19.2.3",
     "react-dom": "19.2.3",
