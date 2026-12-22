@@ -95,12 +95,20 @@ describe("Putty round verification", () => {
   const proof = botRound(hole, 0);
 
   it("accepts a round that was played", () => {
-    expect(verifyPuttyRound(hole, proof)).toEqual({
+    expect(verifyPuttyRound(hole, proof)).toMatchObject({
       holed: proof.holed,
       strokes: proof.strokes,
       shots: proof.log.length,
       par: hole.par,
     });
+  });
+
+  it("measures the first shot from the tee", () => {
+    const [first] = proof.log;
+    const stayed = first.outcome === "rest" || first.outcome === "holed";
+    expect(verifyPuttyRound(hole, proof)?.firstShot).toBe(
+      stayed ? Math.hypot(first.to.x - hole.tee.x, first.to.y - hole.tee.y) : null,
+    );
   });
 
   it("rejects edited rounds", () => {
@@ -131,7 +139,7 @@ describe("Putty round verification", () => {
 
   it("verifies through the server entry, on the scheduled hole only", () => {
     const v = verifyGameResult({ game: "putty", date: DATE, proof });
-    expect(v).toEqual({ solved: proof.holed, moves: proof.strokes, par: hole.par });
+    expect(v).toMatchObject({ solved: proof.holed, moves: proof.strokes, par: hole.par });
     expect(minPlausibleSeconds("putty", v ?? { solved: false })).toBeGreaterThan(4);
     // The host scheduled variant 1: a variant 0 round doesn't count.
     expect(

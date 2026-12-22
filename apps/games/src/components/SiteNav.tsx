@@ -10,6 +10,7 @@ import { CloseIcon, MenuIcon, UserIcon } from "./Icons";
 const SECTIONS = [
   { href: "/", label: "Today" },
   { href: "/packs", label: "Packs" },
+  { href: "/events", label: "Events" },
   { href: "/how-to-play", label: "How to Play" },
 ] as const;
 
@@ -18,7 +19,7 @@ function isActive(path: string, href: string) {
   return path === href || path.startsWith(`${href}/`);
 }
 
-/** The three sections, shown in the header on wide screens. */
+/** The main sections, shown in the header on wide screens. */
 export function MainNav() {
   const path = usePathname();
   return (
