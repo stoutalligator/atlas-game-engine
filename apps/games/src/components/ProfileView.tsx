@@ -2,10 +2,12 @@ import { GAME_CATALOG, GameIcon } from "@stoutalligator/engine/catalog";
 import { type GamesPremiumStatus, longestStreak } from "@stoutalligator/engine/db";
 import Link from "next/link";
 
+import { type Badge, type EventBadge, TIERS, type TieredBadge } from "@/lib/badges";
 import { gameAccent } from "@/lib/siteArt";
 import { AccountForm } from "./AccountForm";
 import { Avatar } from "./Avatar";
-import { CheckIcon, FlameIcon, LockIcon, SparkIcon, TrophyIcon } from "./Icons";
+import { BadgeArt } from "./BadgeArt";
+import { CheckIcon, FlameIcon, SparkIcon, TrophyIcon } from "./Icons";
 
 const DATE = new Intl.DateTimeFormat("en-US", {
   month: "long",
@@ -56,12 +58,6 @@ function playSummary(marks: Record<string, Record<string, string>>) {
   return { finished, days: days.size, streak: longestStreak(days), favourite };
 }
 
-const PREMIUM_PERKS = [
-  "Every pack, not just the current one",
-  "Replay the last 14 days of any game",
-  "Today's games, leaderboards and saved progress",
-];
-
 export interface ProfileUser {
   name: string | null;
   email: string | null;
@@ -70,17 +66,19 @@ export interface ProfileUser {
   since: Date;
 }
 
-/** The profile: identity, play summary, access level, badges (placeholder) and settings. */
+/** The profile: identity, play summary, access level, badges and settings. */
 export function ProfileView({
   userId,
   me,
   entitlement,
   marks,
+  badges,
 }: {
   userId: string;
   me: ProfileUser;
   entitlement: GamesPremiumStatus;
   marks: Record<string, Record<string, string>>;
+  badges: { events: EventBadge[]; counting: TieredBadge[]; play: Badge[] };
 }) {
   const name = me.name?.trim() || me.email?.split("@")[0] || "Player";
   const access = accessOf(entitlement);
@@ -141,52 +139,56 @@ export function ProfileView({
         </div>
       </section>
 
-      <div className="g-profile-grid">
-        <section className="g-card-panel" aria-labelledby="access-heading">
-          <header className="g-panel-head">
-            <h2 id="access-heading">Access</h2>
-            <span className={`g-tier g-tier-sm ${entitlement.premium ? "g-tier-premium" : ""}`}>
-              {access.level}
-            </span>
-          </header>
-          <p className="g-panel-lede">{access.detail}</p>
-          <ul className="g-perks">
-            {PREMIUM_PERKS.map((perk, i) => {
-              const included = entitlement.premium || i === PREMIUM_PERKS.length - 1;
-              return (
-                <li key={perk} data-included={included}>
-                  {included ? <CheckIcon /> : <LockIcon />}
-                  <span>{perk}</span>
-                  <span className="g-sr">{included ? "(included)" : "(with Games Premium)"}</span>
-                </li>
-              );
-            })}
-          </ul>
-          {!entitlement.premium && (
-            <Link href="/premium" className="g-btn g-btn-primary">
-              <SparkIcon /> Get the Games Pass
-            </Link>
-          )}
-        </section>
+      <section className="g-card-panel g-access" aria-labelledby="access-heading">
+        <h2 id="access-heading">Access</h2>
+        <span className={`g-tier g-tier-sm ${entitlement.premium ? "g-tier-premium" : ""}`}>
+          {access.level}
+        </span>
+        <p>{access.detail}</p>
+        {!entitlement.premium && (
+          <Link href="/premium" className="g-btn g-btn-primary g-btn-small">
+            <SparkIcon /> Get the Games Pass
+          </Link>
+        )}
+      </section>
 
-        <section className="g-card-panel" aria-labelledby="badges-heading">
-          <header className="g-panel-head">
-            <h2 id="badges-heading">Badges</h2>
-            <span className="g-chip g-chip-muted">Coming soon</span>
-          </header>
-          <p className="g-panel-lede">
-            Badges are on the way. You&apos;ll earn them by playing, and they&apos;ll show here.
-          </p>
-          <ul className="g-badges" aria-label="Badge slots, none earned yet">
-            {Array.from({ length: 6 }, (_, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: fixed placeholder slots
-              <li key={i} className="g-badge-slot">
-                <LockIcon />
-              </li>
-            ))}
-          </ul>
-        </section>
-      </div>
+      <section className="g-card-panel" aria-labelledby="badges-heading">
+        <header className="g-panel-head">
+          <h2 id="badges-heading">Badges</h2>
+        </header>
+        <h3 className="g-badge-group">Event badges</h3>
+        <ul className="g-badges g-badges-boxed">
+          {badges.events.map((b) => (
+            <li key={b.id}>
+              <BadgeArt {...b} />
+              <strong>{b.name}</strong>
+              <span>{b.status}</span>
+            </li>
+          ))}
+        </ul>
+        <h3 className="g-badge-group">Counting badges</h3>
+        <ul className="g-badges g-badges-boxed">
+          {badges.counting.map((b) => (
+            <li key={b.id}>
+              <BadgeArt {...b} />
+              <strong>{b.name}</strong>
+              <span>{b.tier ? TIERS[b.tier - 1] : "Locked"}</span>
+              <progress className="g-tier-bar" max={100} value={b.progress} aria-label={b.name} />
+              <span>{b.label}</span>
+            </li>
+          ))}
+        </ul>
+        <h3 className="g-badge-group">Play badges</h3>
+        <ul className="g-badges g-badges-boxed">
+          {badges.play.map((b) => (
+            <li key={b.id}>
+              <BadgeArt {...b} />
+              <strong>{b.name}</strong>
+              <span>{b.earned ? "Earned" : b.how}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       <section className="g-card-panel" aria-labelledby="settings-heading">
         <header className="g-panel-head">
