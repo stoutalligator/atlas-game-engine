@@ -4,13 +4,13 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { gameAccent, gameArt } from "@/lib/siteArt";
-import { GameStatusAction, GameStatusChip } from "./GameStatusChip";
-import { ArrowIcon, ClockIcon, LockIcon } from "./Icons";
+import { GameStatusChip } from "./GameStatusChip";
+import { ClockIcon, LockIcon } from "./Icons";
 
 export type CardMode =
-  /** Today's game: status chip, and "Play" or "View result". */
+  /** Today's game: with its status chip. */
   | "today"
-  /** An earlier pack the player may open (Games Pass): "Play". */
+  /** An earlier pack the player may open (Games Pass). */
   | "open"
   /** An earlier pack without the pass: shown, but leads to the pass page. */
   | "locked";
@@ -56,13 +56,7 @@ export function GameCard({
             <ClockIcon />
             {game.minutes}
           </span>
-          {mode === "today" ? (
-            <GameStatusAction game={game.id} />
-          ) : mode === "open" ? (
-            <span className="g-card-cta g-card-cta-play">
-              Play <ArrowIcon />
-            </span>
-          ) : (
+          {mode === "locked" && (
             <span className="g-card-cta">
               <LockIcon /> Games Pass
             </span>
