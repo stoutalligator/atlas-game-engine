@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { assisted, assistedSwing } from "../games/putty/assist.js";
+import { mulberry32 } from "../core/rng.js";
+import { assisted, assistedSwing, naturalSwing } from "../games/putty/assist.js";
 import { PHYSICS_EPOCH, holeFor } from "../games/putty/day.js";
 import { type GolfHole, groundZ } from "../games/putty/hole.js";
 import {
@@ -231,5 +232,50 @@ describe("Putty real physics", () => {
           expect(verifyPuttyRound(h, { variant: 0, log, strokes: 1, holed: false })).toBeNull();
         }
     }
+  });
+
+  it("a driven golf ball takes a couple of low hops on the fairway, then rolls", () => {
+    for (const power of [1, 0.7, 0.4]) {
+      const h = range();
+      const r = simulate(h, h.tee, "driver", swing(Math.PI / 2, power));
+      const hops: number[] = [];
+      let top = 0;
+      for (const f of r.frames) {
+        const z = f.z - groundZ(h, f.x, f.y);
+        if (z > 0.03) top = Math.max(top, z);
+        else {
+          if (top > 0.1) hops.push(top);
+          top = 0;
+        }
+      }
+      expect(Math.max(...hops.slice(1)), String(power)).toBeLessThan(1);
+      expect(hops.length, String(power)).toBeLessThan(6);
+    }
+  });
+
+  it("no two full shots are quite alike, but none is wild, and tap-ins stay true", () => {
+    const h = range();
+    const rng = mulberry32(5);
+    const sw = swing(Math.PI / 2, 0.95);
+    for (const item of ["driver", "frisbee", "softball", "bow"] as const) {
+      const ends = Array.from(
+        { length: 60 },
+        () =>
+          simulate(h, h.tee, item, naturalSwing(h, h.tee, item, sw, rng), { record: false }).stop,
+      );
+      const spread = (xs: number[]) => {
+        const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+        return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length);
+      };
+      const far = ends.reduce((a, e) => a + e.y, 0) / ends.length;
+      const wide = spread(ends.map((e) => e.x)) / far;
+      const long = spread(ends.map((e) => e.y)) / far;
+      expect(wide, item).toBeGreaterThan(0.005);
+      expect(wide, item).toBeLessThan(0.06);
+      expect(long, item).toBeGreaterThan(0.005);
+      expect(long, item).toBeLessThan(0.06);
+    }
+    const near = { x: h.pin.x, y: h.pin.y - 3 };
+    expect(naturalSwing(h, near, "croquet", sw, rng)).toBe(sw);
   });
 });

@@ -52,7 +52,7 @@ export interface ItemPose {
   n?: V3;
   /** An arrow stuck in the ground. */
   stuck: boolean;
-  /** Picked and waiting at our feet: drawn close up, at `HELD_SCALE`. */
+  /** Picked and waiting at our feet: drawn close up, at `heldRadius`. */
   held?: boolean;
   /** Recent path through the air, oldest first: drawn as a fading streak. */
   tracer?: V3[];
@@ -87,39 +87,6 @@ export interface HoleScene {
   /** The day's holiday dressing, if any. */
   holiday?: Holiday | null;
 }
-
-/** True sizes: radius, or half the length, metres. */
-const SIZE: Record<ItemId, number> = {
-  driver: 0.021,
-  softball: 0.048,
-  baseball: 0.037,
-  tennis: 0.034,
-  frisbee: 0.137,
-  football: 0.14,
-  soccer: 0.11,
-  bow: 0.4,
-  javelin: 1.3,
-  cornhole: 0.076,
-  croquet: 0.046,
-  lacrosse: 0.032,
-  boomerang: 0.2,
-  puck: 0.038,
-  plane: 0.12,
-};
-
-/**
- * Pixels per metre for an item seen close up as it's played (the ball in
- * your hand, the one at your feet): one scale for all, so each looks its
- * true size against the others. Real sizes (radius, or half the length):
- * golf ball 2.1 cm, tennis 3.35, baseball 3.7, softball 4.85 (a 12″
- * fastpitch ball), soccer ball 11, puck 3.8 (3″ across),
- * frisbee 13.7 (a 27 cm disc), football 14 (28 cm long), cornhole bag 7.6
- * (6″ square), croquet ball 4.6.
- */
-export const HELD_SCALE = 280;
-
-/** An item's radius close up, in pixels. */
-export const heldRadius = (item: ItemId) => HELD_SCALE * SIZE[item];
 
 const mixRgb = (a: number[], b: number[], t: number): [number, number, number] => [
   a[0] + (b[0] - a[0]) * t,

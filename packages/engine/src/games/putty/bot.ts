@@ -4,7 +4,7 @@
 // rough estimate of what the rest of the bag can still do from there.
 
 import { type Rng, mulberry32 } from "../../core/rng.js";
-import { approachFor, powerFor } from "./assist.js";
+import { WOBBLE, approachFor, powerFor } from "./assist.js";
 import {
   type GolfHole,
   HOLE_RADIUS,
@@ -143,25 +143,6 @@ export interface BotRound {
   items: ItemId[];
   spots: Vec2[];
 }
-
-/** How far off a person's swing usually is with each item: aim (radians), power (share) and curve. */
-export const WOBBLE: Record<ItemId, { aim: number; power: number; curve: number }> = {
-  driver: { aim: 0.035, power: 0.06, curve: 0.25 },
-  softball: { aim: 0.04, power: 0.05, curve: 0.2 },
-  baseball: { aim: 0.06, power: 0.06, curve: 0.3 },
-  tennis: { aim: 0.05, power: 0.05, curve: 0.25 },
-  frisbee: { aim: 0.04, power: 0.08, curve: 0.15 },
-  football: { aim: 0.05, power: 0.08, curve: 0 },
-  soccer: { aim: 0.04, power: 0.1, curve: 0.15 },
-  bow: { aim: 0.025, power: 0.06, curve: 0 },
-  javelin: { aim: 0.035, power: 0.08, curve: 0 },
-  cornhole: { aim: 0.04, power: 0.1, curve: 0 },
-  croquet: { aim: 0.025, power: 0.1, curve: 0 },
-  lacrosse: { aim: 0.05, power: 0.08, curve: 0 },
-  boomerang: { aim: 0.05, power: 0.1, curve: 0.2 },
-  puck: { aim: 0.035, power: 0.1, curve: 0 },
-  plane: { aim: 0.06, power: 0.1, curve: 0.1 },
-};
 
 /** Gaussian-ish noise. */
 const gauss = (rng: Rng) => (rng() + rng() + rng() + rng() - 2) * 0.866;

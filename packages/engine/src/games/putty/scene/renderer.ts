@@ -25,6 +25,7 @@ import type { ItemPose } from "../holeRender.js";
 import type { Holiday } from "../holiday.js";
 import type { ItemId } from "../items.js";
 import { type Projector, makeProjector } from "../render.js";
+import { heldRadius, shownSize } from "../sizes.js";
 import { IDENTITY, type Mat3, rotate } from "../spin3d.js";
 import { THEMES } from "../themes.js";
 import { PARKS, SKIES } from "./looks.js";
@@ -99,26 +100,6 @@ export const TIERS = [
   { name: "Lowest", dpr: 0.8, grass: 0, refl: 0, taps: 1, lod: 0.3 },
 ] as const;
 
-/** True size of each item, metres: radius, or half its length (1: its mesh is made life size). */
-const SIZE: Record<ItemId, number> = {
-  driver: 0.021,
-  softball: 0.048,
-  baseball: 0.037,
-  tennis: 0.034,
-  frisbee: 0.137,
-  football: 0.14,
-  soccer: 0.11,
-  bow: 1,
-  javelin: 1,
-  cornhole: 0.076,
-  croquet: 0.046,
-  lacrosse: 0.032,
-  boomerang: 0.2,
-  puck: 0.038,
-  plane: 0.12,
-};
-/** Pixels per metre for an item waiting at our feet (see HELD_SCALE). */
-const HELD = 280;
 /** How far each lies above the turf at rest, in its own radii. */
 const LOW: Partial<Record<ItemId, number>> = {
   frisbee: 0.17,
@@ -1173,7 +1154,7 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
   const itemAt = (o: ItemPose, Pj: Projector) => {
     const im = itemMeshes.get(o.item);
     if (!im) return null;
-    const size = SIZE[o.item];
+    const size = shownSize(o.item);
     const gz = groundZ(h, o.x, o.y);
     const height = Math.max(0, o.z - gz);
     const c = Pj.project([o.x, o.y, o.z]);
@@ -1190,10 +1171,10 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
       rot = rotate(rotate(IDENTITY, [0, 1, 0], -pitch), [0, 0, 1], o.h);
       if (!o.stuck && height < 0.3) z += 0.05;
     } else {
-      // As the game sizes them: never too small to follow, a little larger than life in the air.
-      const true_ = o.item === "driver" ? 1 : Math.min(5, Math.max(0.8, (size / 0.03) ** 0.8));
-      const minR = o.item === "driver" ? 3.3 + 1.2 * air : (3.5 + 3 * air) * true_;
-      const r = Math.max(minR, px * size * (1 + 0.6 * air), o.held ? HELD * size : 0);
+      // Never too small to follow, and a little larger in the air.
+      const close = heldRadius(o.item);
+      const minR = Math.max(3.3 + 1.2 * air, close * (0.3 + 0.25 * air));
+      const r = Math.max(minR, px * size * (1 + 0.6 * air), o.held ? close : 0);
       scale = r / px;
       const low = LOW[o.item] ?? 0.96;
       z = Math.max(o.z, gz + (o.item === "driver" && o.held ? 0.03 : 0)) + scale * low;

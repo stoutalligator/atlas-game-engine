@@ -412,10 +412,9 @@ void main(){
   if(uKind==4){ float b=-1.; for(int i=0;i<12;i++) b=max(b,dot(q,uPatch[i])); float w=fwidth(b)+.002; alb=mix(alb,vec3(.025,.025,.035),smoothstep(.925-w,.925+w,b)); }
   if(uKind==5){ float b=-1.; for(int i=0;i<48;i++) b=max(b,dot(q,uSeam[i])); float w=fwidth(b)+.0006; alb=mix(alb,vec3(.92,.94,.86),smoothstep(.994-w,.994+w,b)); }
   if(uKind==6){
-    /* printed so its spin shows: a white star on the lid and marks round the rim */
-    float r=length(vO.xy), an=atan(vO.y,vO.x); float w=fwidth(r)+.01; float aw=.06;
+    /* printed so its spin shows: a white star on the lid and a white ring; no marks on the rim */
+    float r=length(vO.xy), an=atan(vO.y,vO.x); float w=fwidth(r)+.01;
     float star=.2+.17*cos(an*3.); alb=mix(alb,vec3(.95),smoothstep(star+w,star-w,r-.12)*step(0.,vO.z));
-    float marks=smoothstep(.1,.1+aw,cos(an*2.)-.55); alb=mix(alb,vec3(.06,.12,.4),marks*smoothstep(.66-w,.66+w,r));
     alb=mix(alb,vec3(.95),smoothstep(w,0.,abs(r-.62)-.015));
   }
   if(uKind==7){ float r=length(vO.xy); float bar=smoothstep(.13,.1,abs(vO.y))*step(r,.78)+smoothstep(.13,.1,abs(vO.x-.3))*step(abs(vO.y),.5)*step(r,.78); alb=mix(alb,vec3(.8,.82,.86),clamp(bar,0.,1.)*step(.2,abs(vO.z))); }

@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { ItemIcon } from "./ItemIcon.js";
-import { approachFor, assistedSwing, targetFor } from "./assist.js";
+import { approachFor, assistedSwing, naturalSwing, targetFor } from "./assist.js";
 import { PuttyAudio, type Sfx, buzz } from "./audio.js";
 import { maxStrokes } from "./bot.js";
 import {
@@ -46,7 +46,7 @@ import {
   lieName,
   pointAlong,
 } from "./hole.js";
-import { type ItemPose, drawAids, drawPlan, heldRadius, tracerOf } from "./holeRender.js";
+import { type ItemPose, drawAids, drawPlan, tracerOf } from "./holeRender.js";
 import { holidayFor } from "./holiday.js";
 import {
   type EventKind,
@@ -66,6 +66,7 @@ import {
 } from "./items.js";
 import { type Camera, type Projector, makeProjector } from "./render.js";
 import type { Course } from "./scene/renderer.js";
+import { heldRadius } from "./sizes.js";
 import { IDENTITY, type Mat3, rollOn, rotate, spinInAir } from "./spin3d.js";
 import {
   drawArrow,
@@ -153,11 +154,11 @@ function drawAddressedDriver(
   drawClub(ctx, hx, hy, cx - 4, cy + 2, 17 * near, 9 * near, -0.12);
 }
 
-/** The ball in your hand, true to size against everything else seen close up. */
+/** The ball in your hand, sized as everything else seen close up. */
 const tossR = (item: ItemId) => heldRadius(item);
 /**
  * How far from its middle a tap still meets the tossed ball, in pixels: as
- * before balls were drawn true to size, so each is as easy to hit as it was
+ * before balls were sized against each other, so each is as easy to hit as it was
  * (the baseball still the hardest, being smallest).
  */
 const tossReach = (item: ItemId) => (item === "baseball" ? 18 : item === "tennis" ? 16.5 : 24);
@@ -819,7 +820,7 @@ export function PuttyPlay({
       bendsBack: p.bendsBack,
     });
     // Near the pin the gesture's strength means "how far towards the hole".
-    const sw = assistedSwing(hole, S.spot, used, gesture);
+    const sw = naturalSwing(hole, S.spot, used, assistedSwing(hole, S.spot, used, gesture));
     const res = simulate(hole, S.spot, used, sw);
     audio.play(PLAY[used].sfx, Math.min(1, p.power));
     buzz(12);

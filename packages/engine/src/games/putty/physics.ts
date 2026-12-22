@@ -67,6 +67,8 @@ interface Body {
   /** Liveliness off firm turf at a gentle drop, and how well it grips. */
   e?: number;
   mu?: number;
+  /** How much of its hop is left once grass has soaked some of it up (all of it if not given). */
+  hop?: number;
   /** Rolling slowed by the turf, as a share of a golf ball's. */
   drag?: Partial<Record<Lie, number>>;
 }
@@ -92,6 +94,7 @@ export const BODIES: Record<ItemId, Body> = {
     beta: 0.4,
     e: 0.5,
     mu: 0.4,
+    hop: 0.42,
     drag: SMALL,
   },
   softball: {
@@ -179,6 +182,7 @@ export const BODIES: Record<ItemId, Body> = {
     beta: 0.4,
     e: 0.62,
     mu: 0.55,
+    hop: 0.6,
     drag: SMALL,
   },
   bow: {
@@ -939,7 +943,11 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
     }
     heading = flatSpeed() > 0.05 ? Math.atan2(v[1], v[0]) : heading;
     // Up off the slope, not just up.
-    const rise = v[2] - (v[0] * gx + v[1] * gy);
+    let rise = v[2] - (v[0] * gx + v[1] * gy);
+    if (B.hop && !icy && rise > 0) {
+      v[2] -= rise * (1 - B.hop);
+      rise *= B.hop;
+    }
     return rise > 0.55;
   }
 
