@@ -1,17 +1,19 @@
 import type { Metadata } from "next";
-import { Fraunces, Inter } from "next/font/google";
+import { Cabin, Inter, Source_Serif_4 } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { SiteFooter, SiteHeader } from "@/components/SiteHeader";
 import "./globals.css";
 
-// Editorial serif for headings and game names; a plain sans for everything else (the games inherit it).
-const display = Fraunces({
+// A bookish serif for headings and game names, a warm sans for the site's own text. The games keep Inter
+// (set on .g-stage), so they look the same here as on the study site.
+const display = Source_Serif_4({
   subsets: ["latin"],
-  weight: ["600", "800"],
+  style: ["normal", "italic"],
   variable: "--font-display",
 });
-const ui = Inter({ subsets: ["latin"], variable: "--font-ui" });
+const ui = Cabin({ subsets: ["latin"], variable: "--font-ui" });
+const game = Inter({ subsets: ["latin"], variable: "--font-game", preload: false });
 
 export const metadata: Metadata = {
   title: "ATLAS Games: a fresh set of games, every day",
@@ -22,7 +24,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${display.variable} ${ui.variable}`}>
+    <html lang="en" className={`${display.variable} ${ui.variable} ${game.variable}`}>
       <body className="g-body">
         <a href="#main" className="g-skip">
           Skip to content

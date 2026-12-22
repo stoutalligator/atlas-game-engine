@@ -4,10 +4,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { type CardMode, GameCard } from "@/components/GameCard";
-import { PackCover } from "@/components/HomeFeatures";
 import { ArrowIcon } from "@/components/Icons";
+import { PackCover } from "@/components/PackCover";
 import { gamesOf, isPremium } from "@/lib/games";
-import { cardSpans } from "@/lib/siteArt";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +25,6 @@ export default async function PackPage({ params }: { params: Promise<{ id: strin
   const current = pack.id === getLatestPack().id;
   const mode: CardMode = current ? "today" : premium ? "open" : "locked";
   const games = gamesOf(pack);
-  const spans = cardSpans(games.length);
 
   return (
     <>
@@ -53,9 +51,9 @@ export default async function PackPage({ params }: { params: Promise<{ id: strin
           </Link>
         </div>
       )}
-      <div className="g-grid g-section">
-        {games.map((g, i) => (
-          <GameCard key={g.id} game={g} mode={mode} span={spans[i]} />
+      <div className="g-grid g-section" data-count={games.length}>
+        {games.map((g) => (
+          <GameCard key={g.id} game={g} mode={mode} lineup={games.map((x) => x.id)} />
         ))}
       </div>
     </>

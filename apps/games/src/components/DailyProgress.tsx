@@ -11,34 +11,25 @@ const STATUS_WORD = {
 };
 
 /** Today's date, how many of today's games are done, and one marker per game. */
-export function DailyProgress({
-  games,
-}: { games: { id: string; title: string; accent: string }[] }) {
+export function DailyProgress({ games }: { games: { id: string; title: string }[] }) {
   const data = useDailyStatuses(games.map((g) => g.id));
   const done = data ? data.status.filter(isDone).length : 0;
   return (
-    <section className="g-progress" aria-label="Today's progress">
-      <div className="g-progress-date">
+    <div className="g-progress">
+      <span className="g-progress-day">
         <CalendarIcon className="g-progress-cal" />
-        <div>
-          <div className="g-eyebrow">Today</div>
-          <div className="g-progress-day">{data ? shortDate(data.today) : " "}</div>
-        </div>
-      </div>
-      <div className="g-progress-count" aria-live="polite">
-        {data ? `${done} of ${games.length} played` : " "}
-      </div>
-      <ol className="g-progress-track">
+        {data ? shortDate(data.today) : " "}
+      </span>
+      <span className="g-progress-count" aria-live="polite">
+        {data ? `${done} of ${games.length} complete` : " "}
+      </span>
+      <ol className="g-progress-track" aria-label="Today's progress">
         {games.map((g, i) => {
           const s = data?.status[i] ?? "new";
           const label = `${g.title}: ${STATUS_WORD[s]}`;
           return (
             <li key={g.id} className="g-progress-step" data-state={s}>
-              <span
-                className="g-progress-dot"
-                style={{ "--dot": g.accent } as React.CSSProperties}
-                title={label}
-              >
+              <span className="g-progress-dot" title={label}>
                 {isDone(s) && <CheckIcon className="g-progress-check" />}
               </span>
               <span className="g-sr">{label}</span>
@@ -46,6 +37,6 @@ export function DailyProgress({
           );
         })}
       </ol>
-    </section>
+    </div>
   );
 }

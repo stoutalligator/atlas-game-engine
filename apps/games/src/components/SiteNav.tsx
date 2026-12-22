@@ -3,12 +3,12 @@
 import { signOut } from "next-auth/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { CloseIcon, MenuIcon, UserIcon } from "./Icons";
 
 const SECTIONS = [
-  { href: "/", label: "Daily Games" },
+  { href: "/", label: "Today" },
   { href: "/packs", label: "Packs" },
   { href: "/how-to-play", label: "How to Play" },
 ] as const;
@@ -70,11 +70,10 @@ function AccountLinks({ signedIn, admin }: { signedIn: boolean; admin: boolean }
   );
 }
 
-/** Account actions on wide screens; on phones, a menu button that opens the sections and account actions. */
-export function MobileMenu({ signedIn, admin }: { signedIn: boolean; admin: boolean }) {
+/** Closes an open menu when a link is followed or Escape is pressed. */
+function useMenu() {
   const [open, setOpen] = useState(false);
   const path = usePathname();
-  const panelId = useId();
   // A link was followed: close the menu.
   // biome-ignore lint/correctness/useExhaustiveDependencies: closes on every route change
   useEffect(() => setOpen(false), [path]);
@@ -84,12 +83,56 @@ export function MobileMenu({ signedIn, admin }: { signedIn: boolean; admin: bool
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
+  return { open, setOpen, path };
+}
 
+/** Wide screens: "Sign in" for guests, or a button that opens the profile, admin and sign-out actions. */
+export function AccountMenu({ signedIn, admin }: { signedIn: boolean; admin: boolean }) {
+  const { open, setOpen } = useMenu();
+  const panelId = useId();
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false);
+    };
+    window.addEventListener("pointerdown", onDown);
+    return () => window.removeEventListener("pointerdown", onDown);
+  }, [open, setOpen]);
+
+  if (!signedIn)
+    return (
+      <div className="g-account">
+        <Link href="/login" className="g-btn g-btn-outline g-btn-small">
+          Sign in
+        </Link>
+      </div>
+    );
+  return (
+    <div className="g-account" ref={root}>
+      <button
+        type="button"
+        className="g-account-button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label="Account"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <UserIcon />
+      </button>
+      <div id={panelId} className="g-account-panel" hidden={!open}>
+        <AccountLinks signedIn admin={admin} />
+      </div>
+    </div>
+  );
+}
+
+/** Phones: a menu button that opens the sections and account actions. */
+export function MobileMenu({ signedIn, admin }: { signedIn: boolean; admin: boolean }) {
+  const { open, setOpen, path } = useMenu();
+  const panelId = useId();
   return (
     <>
-      <div className="g-account">
-        <AccountLinks signedIn={signedIn} admin={admin} />
-      </div>
       <button
         type="button"
         className="g-menu-button"
