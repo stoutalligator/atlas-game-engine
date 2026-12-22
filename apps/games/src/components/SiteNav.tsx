@@ -86,8 +86,16 @@ function useMenu() {
   return { open, setOpen, path };
 }
 
-/** Wide screens: "Sign in" for guests, or a button that opens the profile, admin and sign-out actions. */
-export function AccountMenu({ signedIn, admin }: { signedIn: boolean; admin: boolean }) {
+/** Wide screens: "Sign in" for guests, or the player's initials, which open the profile, admin and sign-out actions. */
+export function AccountMenu({
+  signedIn,
+  admin,
+  badge,
+}: {
+  signedIn: boolean;
+  admin: boolean;
+  badge: { initials: string; color: string } | null;
+}) {
   const { open, setOpen } = useMenu();
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
@@ -116,9 +124,10 @@ export function AccountMenu({ signedIn, admin }: { signedIn: boolean; admin: boo
         aria-expanded={open}
         aria-controls={panelId}
         aria-label="Account"
+        style={{ "--avatar": badge?.color } as React.CSSProperties}
         onClick={() => setOpen((o) => !o)}
       >
-        <UserIcon />
+        {badge ? badge.initials : <UserIcon />}
       </button>
       <div id={panelId} className="g-account-panel" hidden={!open}>
         <AccountLinks signedIn admin={admin} />

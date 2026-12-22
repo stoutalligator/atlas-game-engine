@@ -34,7 +34,7 @@ export default function HomePage() {
           </div>
           <div className="g-hero-actions">
             <PlayTodayButton games={lineup} />
-            <Link href="/packs" className="g-textlink">
+            <Link href="/packs" className="g-btn g-btn-outline">
               Browse packs
             </Link>
           </div>
@@ -57,7 +57,7 @@ export default function HomePage() {
       </section>
 
       <div className="g-archive">
-        <Link href="/packs" className="g-archive-link">
+        <Link href="/packs" className="g-btn g-btn-outline">
           <LayersIcon /> Pack archive <ArrowIcon />
         </Link>
       </div>

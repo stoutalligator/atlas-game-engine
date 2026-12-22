@@ -196,18 +196,6 @@ h2 {
   font-weight: 700;
 }
 
-.g-textlink {
-  color: var(--ink);
-  font-weight: 600;
-  font-size: 1.05rem;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 0.35em;
-}
-
-.g-textlink:hover {
-  color: var(--coral);
-}
-
 .g-btn-ghost {
   background: transparent;
   color: var(--ink);
@@ -375,21 +363,34 @@ h2 {
   flex: none;
 }
 
+/* The player's initials, in their colour, as a round stamp. */
 .g-account-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.6rem;
-  height: 2.6rem;
-  border: 1.5px solid var(--line-strong);
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 2px solid var(--ink);
   border-radius: 50%;
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--avatar, var(--paper));
+  color: #fff;
+  font: inherit;
+  font-weight: 750;
+  font-size: 0.95rem;
+  box-shadow: 3px 3px 0 var(--ink);
   cursor: pointer;
+  transition: box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
 
 .g-account-button:hover {
-  border-color: var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  transform: translate(-2px, -2px);
+}
+
+.g-account-button:active {
+  box-shadow: 0 0 0 var(--ink);
+  transform: translate(3px, 3px);
 }
 
 .g-account-panel {
@@ -401,9 +402,9 @@ h2 {
   min-width: 11rem;
   padding: 0.4rem;
   background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-lift);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  box-shadow: 4px 4px 0 var(--ink);
 }
 
 .g-account-panel[hidden] {
@@ -592,7 +593,7 @@ body:has(.g-hero) .g-header-inner {
 .g-hero-inner {
   position: relative;
   display: grid;
-  grid-template: "copy pack ." auto "actions pack ." auto / minmax(0, 1fr) auto minmax(0, 1.15fr);
+  grid-template: "copy pack ." auto "actions pack ." auto / minmax(0, 1.2fr) auto minmax(0, 1fr);
   align-content: center;
   gap: 1.5rem 2.5rem;
   max-width: var(--wrap);
@@ -624,7 +625,12 @@ body:has(.g-hero) .g-header-inner {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.9rem 1.75rem;
+  gap: 0.9rem 1.1rem;
+}
+
+/* As tall as the main button beside it. */
+.g-hero-actions .g-btn-outline {
+  min-height: 3.1rem;
 }
 
 .g-hero-pack {
@@ -764,21 +770,26 @@ body:has(.g-hero) .g-header-inner {
   display: flex;
   flex-direction: column;
   background: var(--paper);
-  border: 1px solid var(--line);
+  border: 2px solid var(--ink);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   color: var(--ink);
   text-decoration: none;
   overflow: hidden;
-  transition: transform var(--slow) var(--ease), box-shadow var(--slow) var(--ease), border-color
-    var(--fast) var(--ease);
+  transition: transform var(--slow) var(--ease), box-shadow var(--slow) var(--ease);
 }
 
+/* The whole tile is the button, stamped like the others: it lifts on hover and presses in. */
 .g-card:hover {
   color: var(--ink);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-lift);
-  border-color: var(--line-strong);
+  transform: translate(-3px, -3px);
+  box-shadow: 7px 7px 0 var(--ink);
+}
+
+.g-card:active {
+  transform: translate(3px, 3px) scale(0.98);
+  box-shadow: 0 0 0 var(--ink);
+  transition-duration: var(--fast);
 }
 
 .g-card:focus-visible {
@@ -835,7 +846,6 @@ body:has(.g-hero) .g-header-inner {
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  min-height: 2.1rem;
   margin-top: auto;
 }
 
@@ -856,18 +866,6 @@ body:has(.g-hero) .g-header-inner {
   font-weight: 650;
   font-size: 0.92rem;
   white-space: nowrap;
-}
-
-.g-card-cta-play {
-  padding: 0.35rem 0.9rem;
-  border-radius: 999px;
-  background: var(--coral);
-  color: #fff;
-  transition: background-color var(--fast) var(--ease);
-}
-
-.g-card:hover .g-card-cta-play {
-  background: var(--coral-deep);
 }
 
 .g-card-chip {
@@ -892,20 +890,6 @@ body:has(.g-hero) .g-header-inner {
   flex: 1;
   height: 1px;
   background: var(--line-strong);
-}
-
-.g-archive-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.6rem;
-  color: var(--ink);
-  font-weight: 600;
-  font-size: 1.05rem;
-  text-decoration: none;
-}
-
-.g-archive-link:hover {
-  color: var(--coral);
 }
 
 /* ---------- Pack covers ---------- */
@@ -1350,7 +1334,15 @@ body:has(.g-hero) .g-header-inner {
   font-variant-numeric: tabular-nums;
 }
 
+/* Sign in and sign up sit in the middle of the page. */
+.g-page:has(> form.auth) {
+  max-width: 26rem;
+  margin: 0 auto;
+  text-align: center;
+}
+
 form.auth {
+  text-align: left;
   max-width: 26rem;
   display: grid;
   gap: 0.9rem;
@@ -2440,6 +2432,35 @@ form.auth input:focus-visible {
   }
 }
 
+/* ---------- Stamp buttons ---------- */
+
+/*
+ * A solid offset shadow, like a printed label: the button lifts on hover and presses into its shadow.
+ * Adapted from Uiverse.io (Gautammsharma, "funny-fly-33"), MIT: see apps/games/THIRD_PARTY.md.
+ */
+:is(.g-btn-primary, .g-btn-outline, form.auth button, button.buy) {
+  --stamp: var(--gold);
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 4px 4px 0 var(--stamp);
+}
+
+/* Quieter buttons take a navy stamp. */
+.g-btn.g-btn-outline {
+  --stamp: var(--ink);
+}
+
+:is(.g-btn-primary, .g-btn-outline, form.auth button, button.buy):hover:not(:disabled) {
+  border-color: var(--ink);
+  box-shadow: 6px 6px 0 var(--stamp);
+  transform: translate(-2px, -2px);
+}
+
+:is(.g-btn-primary, .g-btn-outline, form.auth button, button.buy):active:not(:disabled) {
+  box-shadow: 0 0 0 var(--stamp);
+  transform: translate(4px, 4px);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -2449,7 +2470,8 @@ form.auth input:focus-visible {
     scroll-behavior: auto !important;
   }
 
-  .g-card:hover {
+  .g-card:hover,
+  .g-card:active {
     transform: none;
   }
 }
