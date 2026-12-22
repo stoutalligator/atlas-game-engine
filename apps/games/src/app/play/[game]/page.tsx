@@ -1,9 +1,10 @@
-import { GameIcon, getGameInfo, isGameId } from "@stoutalligator/engine/catalog";
+import { getGameInfo, isGameId } from "@stoutalligator/engine/catalog";
 import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { GameBadge } from "@/components/GameBadge";
 import { GamePlayer } from "@/components/GamePlayer";
 import { GuestRoundPlayer } from "@/components/GuestRoundPlayer";
 import { Leaderboard } from "@/components/Leaderboard";
@@ -63,14 +64,14 @@ export default async function PlayPage({
   return (
     <>
       <p className="g-crumbs">
-        <Link href="/">Daily Games</Link>
+        <Link href="/">Today</Link>
       </p>
       <header
         className="g-play-head"
         style={{ "--accent": gameAccent(game) } as React.CSSProperties}
       >
         <span className="g-play-icon">
-          <GameIcon game={game} />
+          <GameBadge game={game} />
         </span>
         <div>
           <h1 className="g-page-title">{info.title}</h1>

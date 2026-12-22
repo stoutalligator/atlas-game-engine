@@ -51,6 +51,10 @@ export function statusOf(game: string, today: string): DailyStatus {
 
 export const isDone = (s: DailyStatus) => s === "finished" || s === "solved";
 
+/** The first game not finished today, in the pack's order, or null when all are done. */
+export const nextUp = (games: readonly string[], status: readonly DailyStatus[]): string | null =>
+  games.find((_, i) => !isDone(status[i] ?? "new")) ?? null;
+
 /**
  * Today's date and each game's status, or null before the page has loaded in the browser (the date is
  * the player's local date, unknown on the server).
