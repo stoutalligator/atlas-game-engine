@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { assisted, assistedSwing } from "../games/putty/assist.js";
 import { PHYSICS_EPOCH, holeFor } from "../games/putty/day.js";
 import { type GolfHole, groundZ } from "../games/putty/hole.js";
 import {
@@ -182,6 +183,16 @@ describe("Putty real physics", () => {
     const r = simulate(green(), { x: 0.5, y: 300 }, "croquet", swing(N, 6 / 25));
     expect(r.events.some((e) => e.kind === "cup")).toBe(false);
     expect(r.outcome).toBe("holed");
+  });
+
+  it("holes a full, straight gesture from close in, with every assisted item", () => {
+    const h = green();
+    for (const id of ITEMS.filter(assisted))
+      for (const d of [2, 3, 5]) {
+        const from = { x: 0, y: 300 - d };
+        const sw = assistedSwing(h, from, id, swing(N, 1, { loft: 0.5 }));
+        expect(simulate(h, from, id, sw).outcome, `${id} from ${d} m`).toBe("holed");
+      }
   });
 
   it("spins discs flat and rolls balls the way they go", () => {

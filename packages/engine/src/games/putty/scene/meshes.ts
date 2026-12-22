@@ -209,7 +209,7 @@ const PUFFS: [number, number, number, number][] = [
   [-0.34, 0.33, 1.05, 0.27],
 ];
 
-export function tree(near: boolean, seed: number, far = false): MeshB {
+export function tree(detail: 0 | 1 | 2 | 3, seed: number): MeshB {
   const m = new MeshB();
   const rng = mulberry32(seed);
   const j = () => (rng() - 0.5) * 0.12;
@@ -222,10 +222,10 @@ export function tree(near: boolean, seed: number, far = false): MeshB {
       [0.0, 0.02, 1.25],
     ],
     [0.13, 0.085, 0.066, 0.03],
-    near ? 9 : 5,
+    [9, 5, 5, 3][detail],
     (t, k) => shade(BARK, 0.8 + t * 0.4 + (k % 2) * 0.16),
   );
-  for (const [x, y, z] of PUFFS.slice(1, 5))
+  for (const [x, y, z] of detail < 3 ? PUFFS.slice(1, 5) : [])
     tube(
       m,
       [
@@ -241,13 +241,13 @@ export function tree(near: boolean, seed: number, far = false): MeshB {
     const k = 0.5 + 0.5 * Math.min(1, Math.max(0, (z - 0.8) / 1.1)) + d[2] * 0.12;
     return [k, k, k * 0.95];
   };
-  PUFFS.slice(0, far ? 6 : 10).forEach(([x, y, z, r], i) =>
+  PUFFS.slice(0, detail > 1 ? 6 : 10).forEach(([x, y, z, r], i) =>
     blob(
       m,
       [x + j(), y + j(), z + j()],
       r,
       0.88,
-      near ? 3 : far ? 1 : 2,
+      3 - detail,
       ao,
       LEAF,
       seed + i * 3.1,
@@ -616,11 +616,11 @@ export function marker(kind: "ball" | "present" | "pumpkin" | "heart" | "star", 
           z0,
           z1,
           col,
-          0,
+          0.25,
         );
-        const i = m.vert([px, py, z1], [0, 0, 1], shade(col, 1.15), 0);
-        m.vert([qx, qy, z1], [0, 0, 1], shade(col, 1.15), 0);
-        m.vert([0, 0, z1], [0, 0, 1], shade(col, 1.15), 0);
+        const i = m.vert([px, py, z1], [0, 0, 1], shade(col, 1.15), 0.25);
+        m.vert([qx, qy, z1], [0, 0, 1], shade(col, 1.15), 0.25);
+        m.vert([0, 0, z1], [0, 0, 1], shade(col, 1.15), 0.25);
         m.tri(i, i + 1, i + 2);
       }
     };

@@ -78,6 +78,22 @@ export function approachFor(
 export const targetFor = (a: Approach, p: number) => a.full * shareOfPin(p);
 
 /**
+ * With real physics a shot near the pin can rattle the stick or drop, which
+ * says nothing about how far it was going: trial shots are played with the
+ * cup out of the way. (Kept, one per hole, as the hole's own lookups are.)
+ */
+const cupless = new WeakMap<GolfHole, GolfHole>();
+function trialHole(h: GolfHole): GolfHole {
+  if (h.kit !== 3) return h;
+  let t = cupless.get(h);
+  if (!t) {
+    t = { ...h, pin: { x: h.pin.x, y: h.pin.y + 1e5 } };
+    cupless.set(h, t);
+  }
+  return t;
+}
+
+/**
  * The power that sends the shot `target` metres along its aim: a first guess
  * from the item's reach, then closing in on it by playing the shot out (a
  * handful of times, so it's quick on a phone).
@@ -93,8 +109,9 @@ export function powerFor(
   const ux = Math.cos(sw.aim);
   const uy = Math.sin(sw.aim);
   let best = { p: 0, err: target };
+  const on = trialHole(h);
   const along = (power: number) => {
-    const r = simulate(h, from, item, { ...sw, power }, { record: false, dt });
+    const r = simulate(on, from, item, { ...sw, power }, { record: false, dt });
     const d = (r.stop.x - from.x) * ux + (r.stop.y - from.y) * uy;
     if (Math.abs(d - target) < best.err) best = { p: power, err: Math.abs(d - target) };
     return d;

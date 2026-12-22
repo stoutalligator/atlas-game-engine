@@ -424,20 +424,33 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
     if (d <= 0) return z;
     const u = Math.min(1, d / 420);
     let land = 1;
+    let shoreGap = 0;
     if (sea) {
       // The sea runs to the horizon on its side, and right round a causeway.
       const { s, d: off } = alongLine(h, cx, cy);
-      const e = sea.side === 0 ? d - 30 : pastShore(h, s, off) + (off * sea.side > 0 ? d : 0);
-      const at = e < -900 ? alongLine(h, x, y).d * -(sea.side as number) - 40 : -e;
+      const e =
+        sea.side === 0
+          ? d - 30
+          : pastShore(h, s, off) + (off * sea.side > 0 ? Math.abs(x - cx) : 0);
+      const at =
+        e < -900
+          ? alongLine(h, x, y).d * -(sea.side as number) + shoreAt(h, s, sea.side as 1 | -1)
+          : -e;
       land = Math.min(1, Math.max(0, at / 160));
+      shoreGap = Math.max(0, at);
       if (sea.side === 0) return z + (sea.z - 7 - z) * Math.min(1, d / 70);
       if (e > -4) return Math.min(z, sea.z - 2.4 - 5 * u);
     }
     const base = walled ? z : z * (1 - u);
-    return (
+    const far =
       base +
-      land * (wave(x, y) + 0.45) * (12 * u + PAL.hills * Math.min(1, Math.max(0, d - 90) / 1500))
-    );
+      land * (wave(x, y) + 0.45) * (12 * u + PAL.hills * Math.min(1, Math.max(0, d - 90) / 1500));
+    if (!sea) return far;
+    // Past the hole the cliffs give way to a long beach running down to the water.
+    const inland = Math.min(1, shoreGap / 75);
+    const strand = sea.z - 0.6 + shoreGap * 0.13;
+    const beach = strand + (far - strand) * inland * inland * (3 - 2 * inland);
+    return z + (beach - z) * Math.min(1, d / 45);
   };
   let zLow = Number.POSITIVE_INFINITY;
   let zHigh = Number.NEGATIVE_INFINITY;
@@ -653,11 +666,8 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
   if (PAL.woods && !decks) kinds.add(PAL.woods);
   if (kinds.has("tree"))
     for (const v of [0, 1])
-      makers.push(
-        [`tree${v}-0`, () => M.tree(true, 11 + v)],
-        [`tree${v}-1`, () => M.tree(false, 11 + v)],
-        [`tree${v}-2`, () => M.tree(false, 11 + v, true)],
-      );
+      for (const q of [0, 1, 2, 3] as const)
+        makers.push([`tree${v}-${q}`, () => M.tree(q, 11 + v)]);
   if (kinds.has("pine"))
     for (const v of [0, 1])
       for (const q of [0, 1, 2] as const)
@@ -768,7 +778,7 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
   addItem("soccer", M.sphere(1, 4, W), 4);
   addItem("football", M.football(), 0);
   addItem("boomerang", M.boomerang(), 0);
-  addItem("plane", M.plane(), 0);
+  addItem("plane", M.plane(), 10);
   addItem("croquet", M.sphere(1, 4, hex("#2563eb")), 3);
   addItem("lacrosse", M.sphere(1, 4, hex("#f97316")), 9);
   addItem(
@@ -1016,6 +1026,13 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
   const stats: RenderStats = { triangles: 0, draws: 0, tier: 0, loadMs: 0, fps: 0 };
   const pz = groundZ(h, h.pin.x, h.pin.y);
   /** Sort the plants in view into their meshes' instance lists and draw them. */
+  /** Thick woods go to simpler trees sooner, so a wooded hole costs about what an open one does. */
+  const crowd = Math.min(
+    1,
+    Math.sqrt(
+      45 / Math.max(1, plants.filter((p) => p.kind === "tree" || p.kind === "pine").length),
+    ),
+  );
   const place = (eye: V3, dir: V3 | null, lod: number, coarse = 0) => {
     for (const m of models.values()) m.data.length = 0;
     const put = (name: string, p: Plant) => {
@@ -1031,12 +1048,11 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
         const side = Math.abs(dx * dir[1] - dy * dir[0]);
         if (ahead < -8 || side > 14 + ahead * view.side) continue;
       }
-      if (p.kind === "tree" || p.kind === "pine")
-        put(
-          `${p.kind}${p.v % 2}-${Math.min(2, Math.max(coarse, d < 24 * lod ? 0 : d < 85 * lod ? 1 : 2))}`,
-          p,
-        );
-      else if (p.kind === "palm") put(`palm${p.v % 2}`, p);
+      if (p.kind === "tree" || p.kind === "pine") {
+        const reach = lod * crowd;
+        const by = d < 24 * reach ? 0 : d < 85 * reach ? 1 : d < 190 * reach ? 2 : 3;
+        put(`${p.kind}${p.v % 2}-${Math.min(p.kind === "tree" ? 3 : 2, Math.max(coarse, by))}`, p);
+      } else if (p.kind === "palm") put(`palm${p.v % 2}`, p);
       else if (d < (p.kind === "flowers" ? 90 : p.s > 2.5 ? 700 : 220) * Math.max(0.6, lod)) {
         const many = VARIETIES[p.kind];
         put(many ? `${p.kind}${p.v % many}` : p.kind, p);

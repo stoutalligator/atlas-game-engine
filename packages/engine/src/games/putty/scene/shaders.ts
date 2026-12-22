@@ -384,7 +384,7 @@ in vec3 aPos; in vec3 aNor; in vec4 aCol; uniform mat4 uVP; uniform mat3 uRot; u
 out vec3 vP; out vec3 vN; out vec3 vO; out vec4 vC;
 void main(){ vO=aPos; vN=uRot*aNor; vP=uAt+uRot*aPos*uSize; vC=aCol; gl_Position=uVP*vec4(vP,1.);
   vec4 n=uVP*vec4(vP+normalize(uCamV-vP)*.4,1.); gl_Position.z=n.z/n.w*gl_Position.w; }`;
-/** uKind: 0 its own colours, 1 golf ball, 2 stitched ball, 3 croquet ball, 4 soccer ball, 5 tennis ball, 6 frisbee, 7 puck, 8 bag, 9 lacrosse ball. */
+/** uKind: 0 its own colours, 1 golf ball, 2 stitched ball, 3 croquet ball, 4 soccer ball, 5 tennis ball, 6 frisbee, 7 puck, 8 bag, 9 lacrosse ball, 10 paper plane. */
 export const ITEM_FS = `
 in vec3 vP; in vec3 vN; in vec3 vO; in vec4 vC; out vec4 o; uniform int uKind; uniform vec3 uSeam[48]; uniform vec3 uPatch[12];
 void main(){
@@ -407,6 +407,7 @@ void main(){
   if(uKind==9){ float w=fwidth(q.z)+.01; alb=mix(alb,vec3(.95),smoothstep(.09+w,.09-w,abs(q.z))*step(.0,sin(atan(q.y,q.x)*3.))); }
   float ao=mix(.5,1.,smoothstep(-1.,.3,n.z));
   vec3 c=litAt(alb,n,1.,ao,vP)+lin(vec3(.35,.6,.3))*max(-n.z,0.)*.3*alb;
+  if(uKind==10) c+=alb*uSunCol*.3; /* paper: the light comes through */
 #ifdef NIGHT
   c+=alb*vec3(.35,.6,.4);
 #endif

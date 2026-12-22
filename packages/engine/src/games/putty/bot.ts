@@ -4,7 +4,7 @@
 // rough estimate of what the rest of the bag can still do from there.
 
 import { type Rng, mulberry32 } from "../../core/rng.js";
-import { approachFor } from "./assist.js";
+import { approachFor, powerFor } from "./assist.js";
 import {
   type GolfHole,
   HOLE_RADIUS,
@@ -99,7 +99,13 @@ export function bestShot(h: GolfHole, from: Vec2, bag: ItemId[], dt = 1 / 60): P
           : [0];
     for (const [ti, base] of targets.entries()) {
       for (const off of ti === 0 ? [-0.03, 0, 0.03] : [-0.06, 0, 0.06]) {
-        for (const power of powers) {
+        // With real physics, near the pin: the power a player's assisted shot gets.
+        const near =
+          h.kit === 3 && !batted && ti === 0 && approachFor(h, from, item, base + off, lie);
+        const tries = near
+          ? [0.75, 1, powerFor(h, from, item, swing(base + off, 0.5, {}), near.full, dt)]
+          : powers;
+        for (const power of tries) {
           if (item === "croquet" && d > 40) continue;
           if (groundOnly(item) && r < d * 0.25) continue;
           for (const loft of lofts) {
@@ -171,7 +177,10 @@ export function playHole(h: GolfHole, noise = 0, seed = 1): BotRound {
       const sw = {
         ...plan.swing,
         aim: plan.swing.aim + gauss(rng) * w.aim * noise,
-        power: Math.max(0.02, plan.swing.power * (1 + gauss(rng) * w.power * near * noise)),
+        power: Math.max(
+          h.kit === 3 ? 0.0005 : 0.02,
+          plan.swing.power * (1 + gauss(rng) * w.power * near * noise),
+        ),
         curve: Math.max(-1, Math.min(1, plan.swing.curve + gauss(rng) * w.curve * noise)),
         spiral: plan.item === "football" ? Math.max(0, 1 - Math.abs(gauss(rng)) * 0.3 * noise) : 1,
       };

@@ -380,7 +380,7 @@ function launch(
   const power = clamp(sw.power, 0, MAX_POWER);
   const slapU = item === "puck" ? clamp((power - SLAP_FROM) / (1 - SLAP_FROM), 0, 1.1) : 0;
   const t = item === "puck" ? slapU : S.loft ? clamp(sw.loft, 0, 1) : 0.5;
-  const share = item === "puck" ? 1 : speedShare(Math.max(0.004, power));
+  const share = item === "puck" ? 1 : speedShare(Math.max(0.0002, power));
   let v = lerp(B.v[0], B.v[1], t) * share * Math.sqrt(S.lie[lie] ?? 1);
   if (item === "puck" && lie === "sand") v *= 0.6;
   const wobble = item === "football" ? 1 - clamp(sw.spiral, 0, 1) : 0;
