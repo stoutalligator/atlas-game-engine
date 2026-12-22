@@ -10,7 +10,7 @@ export const TRUE_SIZE: Record<ItemId, number> = {
   softball: 0.0485,
   baseball: 0.0366,
   tennis: 0.0335,
-  frisbee: 0.137,
+  frisbee: 0.106,
   football: 0.14,
   soccer: 0.11,
   bow: 0.4,
@@ -23,8 +23,8 @@ export const TRUE_SIZE: Record<ItemId, number> = {
   plane: 0.12,
 };
 
-/** The frisbee is the one drawn true to life; the rest are sized against it. */
-const LIFE = TRUE_SIZE.frisbee;
+/** Something this size is drawn true to life; the rest are sized against it. */
+const LIFE = 0.137;
 
 /** The size an item is shown at, metres. A golf ball stays small enough for its cup. */
 export const shownSize = (item: ItemId): number =>

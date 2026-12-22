@@ -186,7 +186,7 @@ export const SPECS: Record<ItemId, ItemSpec> = {
   },
   frisbee: {
     id: "frisbee",
-    name: "Frisbee",
+    name: "Disc golf driver",
     emoji: "🥏",
     control: "disc",
     carry: 165,
@@ -199,7 +199,7 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     radius: 0.12,
     release: 1.1,
     lie: {},
-    blurb: "Long, and bends round trees",
+    blurb: "Longest after the driver, and bends round trees",
     con: "Wind pushes it · weak from rough",
   },
   football: {

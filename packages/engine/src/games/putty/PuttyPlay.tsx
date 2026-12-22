@@ -789,7 +789,7 @@ export function PuttyPlay({
             ? "Off the tree!"
             : left < 3
               ? "So close!"
-              : flown > SPECS[used].carry * 1.05 && SPECS[used].carry > 50
+              : flown > Math.max(50, reach(used, "fairway", hole) * 1.1)
                 ? "Huge!"
                 : lie === "sand" && !hole.oases
                   ? "In the bunker"

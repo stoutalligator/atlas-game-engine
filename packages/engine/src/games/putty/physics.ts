@@ -235,7 +235,8 @@ export const BODIES: Record<ItemId, Body> = {
     e: 0.25,
     mu: 0.3,
   },
-  frisbee: { kind: "disc", m: 0.175, r: 0.137, area: 0.0589, cd: 0.035, v: [37, 37], up: [8, 8] },
+  // A disc golf driver: smaller, flatter and sharper than one for playing catch.
+  frisbee: { kind: "disc", m: 0.175, r: 0.106, area: 0.0353, cd: 0.03, v: [42, 42], up: [8, 8] },
   boomerang: { kind: "disc", m: 0.16, r: 0.2, area: 0.043, cd: 0.045, v: [32, 32], up: [8, 8] },
   plane: { kind: "glider", m: 0.01, r: 0.12, area: 0.03, cd: 0, v: [26, 26], up: [12, 12] },
 };

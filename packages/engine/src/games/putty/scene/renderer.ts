@@ -102,7 +102,7 @@ export const TIERS = [
 
 /** How far each lies above the turf at rest, in its own radii. */
 const LOW: Partial<Record<ItemId, number>> = {
-  frisbee: 0.17,
+  frisbee: 0.13,
   puck: 0.33,
   cornhole: 0.4,
   football: 0.6,
@@ -772,14 +772,16 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
     "frisbee",
     M.lathe(
       [
-        [0.9, -0.17],
-        [1, -0.08],
-        [0.98, 0.03],
-        [0.86, 0.1],
-        [0.62, 0.115],
-        [0.58, 0.1],
-        [0.3, 0.12],
-        [0, 0.12],
+        // A golf disc: a wide rim coming to a sharp edge, and a low flat top.
+        [0.8, -0.13],
+        [0.86, -0.13],
+        [1, -0.03],
+        [0.97, 0.005],
+        [0.78, 0.065],
+        [0.62, 0.075],
+        [0.58, 0.065],
+        [0.3, 0.075],
+        [0, 0.075],
       ],
       36,
       () => hex("#f97316"),

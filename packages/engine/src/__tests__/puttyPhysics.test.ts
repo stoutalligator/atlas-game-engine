@@ -86,7 +86,7 @@ describe("Putty real physics", () => {
     const h = range();
     const between: Record<ItemId, [number, number]> = {
       driver: [225, 275],
-      frisbee: [110, 150],
+      frisbee: [175, 205],
       lacrosse: [105, 145],
       bow: [125, 160],
       baseball: [120, 155],
