@@ -33,7 +33,7 @@ import {
 } from "./render.js";
 import { PARKS } from "./scene/looks.js";
 import type { Mat3 } from "./spin3d.js";
-import { THEMES, type Theme } from "./themes.js";
+import { THEMES } from "./themes.js";
 
 /** Something in play, where it is and which way it's going. */
 export interface ItemPose {
@@ -93,44 +93,60 @@ const mixRgb = (a: number[], b: number[], t: number): [number, number, number] =
   a[1] + (b[1] - a[1]) * t,
   a[2] + (b[2] - a[2]) * t,
 ];
-const shadeRgb = (c: number[], amt: number): [number, number, number] =>
-  amt >= 0
-    ? [c[0] + (255 - c[0]) * amt, c[1] + (255 - c[1]) * amt, c[2] + (255 - c[2]) * amt]
-    : [c[0] * (1 + amt), c[1] * (1 + amt), c[2] * (1 + amt)];
 
-/** The green on the maps: the shade it has on the course in daylight, with a dark line round it. */
-const greenOnMap = (h: GolfHole) => shade(PARKS[h.theme].green, -0.07);
-const GREEN_EDGE = "#14532d";
+/**
+ * How a colour of the course's palette comes out on the course by day, as
+ * measured there: the light lifts the darks a little and softens the brights.
+ */
+const LIT = [
+  [0, 0],
+  [64, 69],
+  [131, 139],
+  [174, 177],
+  [207, 203],
+  [226, 212],
+  [255, 223],
+] as const;
+const lit = (v: number) => {
+  const k = Math.max(
+    1,
+    LIT.findIndex(([x]) => x >= v),
+  );
+  const [x0, y0] = LIT[k - 1];
+  const [x1, y1] = LIT[k];
+  return y0 + ((y1 - y0) * (v - x0)) / (x1 - x0);
+};
+const css = (c: number[]) =>
+  `#${c.map((v) => Math.round(v).toString(16).padStart(2, "0")).join("")}`;
+const onCourse = (hex: string) => css(hexToRgb(hex).map(lit));
 
-/** The colours of the ground zones for a park. */
-const colorsOf = new WeakMap<Theme, ReturnType<typeof makeGroundColors>>();
-export function groundColors(t: Theme) {
-  let c = colorsOf.get(t);
+type MapColors = ReturnType<typeof makeMapColors>;
+const mapColorsOf = new Map<string, MapColors>();
+/** The maps' colours: everything the shade it is on the course in daylight. */
+export function mapColors(h: Pick<GolfHole, "theme" | "liquid">): MapColors {
+  const key = `${h.theme} ${h.liquid}`;
+  let c = mapColorsOf.get(key);
   if (!c) {
-    c = makeGroundColors(t);
-    colorsOf.set(t, c);
+    c = makeMapColors(h);
+    mapColorsOf.set(key, c);
   }
   return c;
 }
-function makeGroundColors(t: Theme) {
-  const ground = hexToRgb(t.ground);
-  const felt = hexToRgb(t.felt);
-  // Grass is grass whatever the park: the rough a deep, longer green, the
-  // fairway a bright mown one; past the boundary, the park's own ground. (Ice,
-  // the Moon's dust and roofs bring their own.)
+function makeMapColors(h: Pick<GolfHole, "theme" | "liquid">) {
+  const P = PARKS[h.theme];
   return {
-    out: shadeRgb(ground, -0.03),
-    rough: t.turf ? hexToRgb(t.turf.rough) : shadeRgb(mixRgb(felt, ground, 0.28), -0.08),
-    fairway: t.turf ? hexToRgb(t.turf.fairway) : shadeRgb(mixRgb(felt, ground, 0.12), 0.2),
-    rock: hexToRgb(t.rock),
-    beach: hexToRgb(t.sand),
-    sea: hexToRgb(t.water),
+    out: onCourse(P.out),
+    rough: onCourse(P.rough),
+    fairway: onCourse(P.fair),
+    fringe: css(mixRgb(hexToRgb(P.fair), hexToRgb(P.green), 0.45).map(lit)),
+    green: onCourse(P.green),
+    sand: onCourse(P.sand),
+    rock: onCourse(P.rock),
+    // (Open water shows its depth; lava glows.)
+    water: h.liquid === "lava" ? P.water : onCourse(P.deep),
+    leaves: P.leaves.map((l) => shade(onCourse(l), -0.15)),
   };
 }
-
-const css = (c: number[]) => `rgb(${c.map(Math.round).join(",")})`;
-const fairColor = (t: Theme) => css(groundColors(t).fairway);
-const roughColor = (t: Theme) => css(groundColors(t).rough);
 
 function patchPts(
   p: Patch,
@@ -284,8 +300,8 @@ export function drawPlan(
   hh: number,
   o: PlanOpts,
 ): PlanMap {
-  const theme = THEMES[h.theme];
-  ctx.fillStyle = shade(theme.ground, -0.32);
+  const col = mapColors(h);
+  ctx.fillStyle = col.out;
   ctx.fillRect(0, 0, w, hh);
   // Rotate so the tee-to-pin line points up the screen.
   const rot = Math.PI / 2 - Math.atan2(h.pin.y - h.tee.y, h.pin.x - h.tee.x);
@@ -335,9 +351,9 @@ export function drawPlan(
     const mid = (s: number) => fairwayMidAt(h, s);
     const cuts = [h.fairwayFrom, ...(h.fairway?.gaps ?? []).flat(), h.length];
     for (let i = 0; i < cuts.length; i += 2)
-      if (cuts[i + 1] > cuts[i]) band(cuts[i], cuts[i + 1], half, fairColor(theme), mid);
+      if (cuts[i + 1] > cuts[i]) band(cuts[i], cuts[i + 1], half, col.fairway, mid);
     const split = h.fairway?.split;
-    if (split) band(split.from, split.to, (s) => splitAt(h, s), roughColor(theme), mid);
+    if (split) band(split.from, split.to, (s) => splitAt(h, s), col.rough, mid);
   };
   const ellipse = (p: Patch, color: string, grow = 0) => {
     ctx.fillStyle = color;
@@ -351,12 +367,12 @@ export function drawPlan(
   const sea = h.sea;
   if (h.terrain.wall) {
     // Canyon walls round the boundary.
-    band(-30, h.length + 50, () => h.corridor + 14, shade(theme.rock, -0.1));
-    band(-26, h.length + 46, () => h.corridor + 5, theme.rock);
+    band(-30, h.length + 50, () => h.corridor + 14, shade(col.rock, -0.1));
+    band(-26, h.length + 46, () => h.corridor + 5, col.rock);
   }
   if (h.decks) {
     // Islands or roofs over the drop: the sky's blue, or the street.
-    ctx.fillStyle = h.feature === "skyIslands" ? "#bfe3fb" : shade(theme.ground, -0.15);
+    ctx.fillStyle = h.feature === "skyIslands" ? "#bfe3fb" : col.out;
     ctx.fillRect(0, 0, w, hh);
     const decks = new Path2D();
     for (const d of h.decks) {
@@ -378,12 +394,12 @@ export function drawPlan(
       ring.forEach((p, i) => (i ? decks.lineTo(X(p), Y(p)) : decks.moveTo(X(p), Y(p))));
       decks.closePath();
     }
-    ctx.fillStyle = islesOf(h) ? shade(theme.rock, 0.1) : shade(theme.rock, -0.2);
+    ctx.fillStyle = islesOf(h) ? shade(col.rock, 0.1) : shade(col.rock, -0.2);
     ctx.save();
     ctx.translate(0, 2);
     ctx.fill(decks);
     ctx.restore();
-    ctx.fillStyle = roughColor(theme);
+    ctx.fillStyle = col.rough;
     ctx.fill(decks);
     ctx.save();
     ctx.clip(decks);
@@ -391,13 +407,13 @@ export function drawPlan(
     ctx.restore();
   } else if (h.oases) {
     // Sand right across, grass only on the oases.
-    band(-18, h.length + 38, () => h.corridor, theme.sand);
+    band(-18, h.length + 38, () => h.corridor, col.sand);
     for (const o of h.oases) {
-      ellipse(o, roughColor(theme));
-      ellipse({ ...o, rx: o.rx * OASIS_MOWN, ry: o.ry * OASIS_MOWN }, fairColor(theme));
+      ellipse(o, col.rough);
+      ellipse({ ...o, rx: o.rx * OASIS_MOWN, ry: o.ry * OASIS_MOWN }, col.fairway);
     }
   } else {
-    band(-18, h.length + 38, () => h.corridor, roughColor(theme));
+    band(-18, h.length + 38, () => h.corridor, col.rough);
     fairway();
   }
   for (const side of [1, -1] as const) {
@@ -425,57 +441,59 @@ export function drawPlan(
       ctx.closePath();
       ctx.fill();
     };
-    toEdge(BLUFF, shade(theme.sand, -0.05));
-    toEdge(0, theme.water);
+    toEdge(BLUFF, shade(col.sand, -0.05));
+    toEdge(0, col.water);
   }
-  for (const s of h.sand) ellipse(s, theme.sand);
+  for (const s of h.sand) ellipse(s, col.sand);
   for (const wt of h.water) {
-    ellipse(wt, theme.water);
-    if (wt.isle) ellipse(wt.isle, roughColor(theme));
+    ellipse(wt, col.water);
+    if (wt.isle) ellipse(wt.isle, col.rough);
   }
-  // The green stands out from everything round it, whatever the park.
-  ellipse(h.green, GREEN_EDGE, Math.max(FRINGE, (small ? 1.5 : 2) / k));
-  ellipse(h.green, greenOnMap(h));
+  ellipse(h.green, col.fringe, Math.max(FRINGE, 1 / k));
+  ellipse(h.green, col.green);
   for (const t of h.trees) {
-    ctx.fillStyle = shade(theme.leaves[t.v % theme.leaves.length], -0.15);
+    ctx.fillStyle = col.leaves[t.v % col.leaves.length];
     ctx.beginPath();
     ctx.arc(X(t), Y(t), Math.max(2, t.s * 0.75 * k), 0, Math.PI * 2);
     ctx.fill();
   }
+  /** A line that reads on snow and sand as well as on grass: a soft dark edge under it. */
+  const stroke = (color: string, width: number) => {
+    ctx.strokeStyle = "rgba(15,23,42,0.45)";
+    ctx.lineWidth = width + 1.5;
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  };
   // Tee and the shots so far.
   const tee = small ? 3 : 4;
-  ctx.fillStyle = shade(fairColor(theme), 0.2);
+  ctx.fillStyle = col.fairway;
   ctx.fillRect(X(h.tee) - tee, Y(h.tee) - tee, tee * 2, tee * 2);
   const path = [...(o.trail ?? []), ...(o.ball ? [o.ball] : [])];
   if (path.length > 1) {
-    ctx.strokeStyle = "rgba(255,255,255,0.85)";
-    ctx.lineWidth = small ? 1.2 : 1.5;
     ctx.setLineDash(small ? [2, 2] : [3, 3]);
     ctx.beginPath();
     path.forEach((p, i) => (i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p))));
-    ctx.stroke();
+    stroke("rgba(255,255,255,0.9)", small ? 1.2 : 1.5);
     ctx.setLineDash([]);
   }
   if (o.aim && o.ball) {
-    ctx.strokeStyle = "rgba(253,224,71,0.9)";
-    ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(X(o.ball), Y(o.ball));
     ctx.lineTo(X(o.aim), Y(o.aim));
-    ctx.stroke();
+    stroke("rgb(253,224,71)", 1.5);
     ctx.beginPath();
     ctx.arc(X(o.aim), Y(o.aim), small ? 3 : 4, 0, Math.PI * 2);
-    ctx.stroke();
+    stroke("rgb(253,224,71)", 1.5);
   }
   // The flag.
   const pole = small ? 9 : 12;
-  ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(X(h.pin), Y(h.pin));
   ctx.lineTo(X(h.pin), Y(h.pin) - pole);
-  ctx.stroke();
-  ctx.fillStyle = theme.flag;
+  stroke("#fff", 1.5);
+  ctx.fillStyle = THEMES[h.theme].flag;
   ctx.beginPath();
   ctx.moveTo(X(h.pin), Y(h.pin) - pole);
   ctx.lineTo(X(h.pin) + pole * 0.65, Y(h.pin) - pole * 0.75);
@@ -493,9 +511,14 @@ export function drawPlan(
   const map: PlanMap = (p) => [X(p), Y(p)];
   if (small) return map;
   // Distance.
-  ctx.fillStyle = "rgba(255,255,255,0.95)";
+  const label = `Par ${h.par} · ${Math.round(h.length)} m`;
   ctx.font = "700 12px system-ui, sans-serif";
   ctx.textAlign = "left";
-  ctx.fillText(`Par ${h.par} · ${Math.round(h.length)} m`, 10, 18);
+  ctx.lineJoin = "round";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(15,23,42,0.6)";
+  ctx.strokeText(label, 10, 18);
+  ctx.fillStyle = "#fff";
+  ctx.fillText(label, 10, 18);
   return map;
 }

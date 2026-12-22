@@ -1,6 +1,6 @@
-// How each park and each weather looks in 3D: the ground's colours, what grows
-// round about, and the light and sky. (The names, flag colours and flat map
-// colours are in themes.ts.)
+// How each park and each weather looks: the ground's colours (on the course and
+// on the maps), what grows round about, and the light and sky. (The names and
+// flag colours are in themes.ts.)
 
 import type { ThemeId, WeatherId } from "../themes.js";
 
