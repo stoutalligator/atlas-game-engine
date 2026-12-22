@@ -19,7 +19,7 @@ export function EventTile({ event }: { event: GamesEvent }) {
         </span>
         <span className="g-event-title">{event.title}</span>
         <span className="g-event-summary">{event.summary}</span>
-        <span className="g-event-dates">{eventDates(event)} · Prizes are badges</span>
+        <span className="g-event-dates">{eventDates(event)} · Prizes are badges only, no cash value</span>
       </span>
     </Link>
   );

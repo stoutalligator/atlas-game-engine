@@ -70,6 +70,13 @@ export default async function EventsPage() {
                 </li>
               ))}
             </ul>
+            {/* PENDING ATTORNEY REVIEW (Dec 2026): prize and odds wording, kept in line with the Terms. */}
+            <p className="g-panel-foot">
+              Prizes are achievement badges shown on your ATLAS profile. They have no cash value and aren&apos;t
+              money, gift cards or goods. No purchase or separate entry is needed, and a Games Pass doesn&apos;t
+              change your puzzle, items, score or chances. See the{" "}
+              <a href="https://study-atlas.com/terms">Terms of Use</a>.
+            </p>
             {state !== "ended" && (
               <Link href={`/play/${event.game}`} className="g-btn g-btn-primary">
                 Play today&apos;s Putty

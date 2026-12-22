@@ -33,7 +33,8 @@ export default async function PremiumPage({
         <li>Unlimited play, game by game, as it arrives</li>
       </ul>
       <p className="muted">
-        Replays are for fun: they never count on leaderboards, streaks or daily status.
+        Replays are for fun: they never count on leaderboards, streaks or daily status. The pass doesn&apos;t
+        change anyone&apos;s puzzles, items, scores, odds or badges.
       </p>
       {cancelled && <p className="muted">Checkout cancelled. You were not charged.</p>}
       {outcome === "granted" || outcome === "already" ? (
