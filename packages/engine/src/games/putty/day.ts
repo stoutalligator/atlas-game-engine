@@ -235,7 +235,7 @@ export function holeFor(date: string, variant = 0): GolfHole {
   });
   if (date >= BAG_EPOCH) {
     hole.bag = dealBag(date, variant, plan.par);
-    hole.kit = 2;
+    hole.kit = date >= PHYSICS_EPOCH ? 3 : 2;
   }
   return hole;
 }
@@ -248,6 +248,13 @@ export function holeFor(date: string, variant = 0): GolfHole {
  * either way; only what's in the bag differs.
  */
 export const BAG_EPOCH = "2026-12-18";
+/**
+ * The first day shots fly by real physics (see physics.ts). Rounds on earlier
+ * days keep the shots they were played with, so they still check out. The kit
+ * is part of a hole's fingerprint, so a host's pipeline has the bot look again
+ * at every hole already reviewed from here on.
+ */
+export const PHYSICS_EPOCH = "2027-01-11";
 /** Items dealt for a hole. */
 export const BAG_SIZE = 9;
 /** Items that get a long way off the tee: every bag has one (a par 5, two). */

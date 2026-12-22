@@ -1,20 +1,33 @@
-// Style B: Putty's course in 3D (WebGL2, hand-written, no library). Made once
-// for a hole in small steps, so the page stays live while it gets ready, then
-// drawn from any camera. Quality steps down by itself on a slower phone.
-import { mulberry32 } from "../../../../packages/engine/src/core/rng";
+// Putty's course in 3D (WebGL2, written by hand, no library). Made once for a
+// hole in small steps, so the page stays live while it gets ready, then drawn
+// from any camera. Quality steps down by itself on a slower phone. This file is
+// loaded only when a hole is opened (see course.ts).
+
+import { mulberry32 } from "../../../core/rng.js";
 import {
+  type Deck,
   type GolfHole,
   type Patch,
   alongLine,
+  deckAt,
+  deckHalf,
   groundZ,
-} from "../../../../packages/engine/src/games/putty/hole";
-import type { ItemPose } from "../../../../packages/engine/src/games/putty/holeRender";
-import type { ItemId } from "../../../../packages/engine/src/games/putty/items";
-import { type Projector, makeProjector } from "../../../../packages/engine/src/games/putty/render";
-import { IDENTITY, type Mat3, rotate } from "../../../../packages/engine/src/games/putty/spin3d";
-import { THEMES } from "../../../../packages/engine/src/games/putty/themes";
-import * as M from "./meshes";
-import * as S from "./shaders";
+  islesOf,
+  onDeck,
+  pastShore,
+  pointAlong,
+  seaOn,
+  shoreAt,
+} from "../hole.js";
+import type { ItemPose } from "../holeRender.js";
+import type { Holiday } from "../holiday.js";
+import type { ItemId } from "../items.js";
+import { type Projector, makeProjector } from "../render.js";
+import { IDENTITY, type Mat3, rotate } from "../spin3d.js";
+import { THEMES } from "../themes.js";
+import { PARKS, SKIES } from "./looks.js";
+import * as M from "./meshes.js";
+import * as S from "./shaders.js";
 
 type V3 = [number, number, number];
 const hex = (h: string): V3 =>
@@ -76,21 +89,6 @@ const viewM = (r: V3, u: V3, f: V3, e: V3) => [
   1,
 ];
 
-/** A meadow on a sunny day. */
-const PAL = {
-  fair: "#83cf50",
-  rough: "#3f9440",
-  green: "#b2ec84",
-  out: "#6db648",
-  far: "#4f9a48",
-  sand: "#f6e2ae",
-  water: "#5cc4d8",
-  deep: "#1f78b8",
-  leaves: ["#62bd4a", "#86cc50", "#48a852"],
-  top: "#2378e4",
-  low: "#c4e8ff",
-};
-
 /** Quality steps, best first: pixels per CSS pixel, share of the grass, reflections, shadow samples, how far detailed trees reach. */
 export const TIERS = [
   { name: "High", dpr: 2, grass: 1, refl: 0.5, taps: 7, lod: 1 },
@@ -99,7 +97,7 @@ export const TIERS = [
   { name: "Lowest", dpr: 0.8, grass: 0, refl: 0, taps: 1, lod: 0.3 },
 ] as const;
 
-/** True size of each item (radius or half length, metres), and its smallest drawn size in pixels against a 3 cm ball. */
+/** True size of each item, metres: radius, or half its length (1: its mesh is made life size). */
 const SIZE: Record<ItemId, number> = {
   driver: 0.021,
   softball: 0.048,
@@ -117,8 +115,28 @@ const SIZE: Record<ItemId, number> = {
   puck: 0.038,
   plane: 0.12,
 };
+/** Pixels per metre for an item waiting at our feet (see HELD_SCALE). */
 const HELD = 280;
+/** How far each lies above the turf at rest, in its own radii. */
+const LOW: Partial<Record<ItemId, number>> = {
+  frisbee: 0.17,
+  puck: 0.33,
+  cornhole: 0.4,
+  football: 0.6,
+  boomerang: 0.06,
+  plane: 0.32,
+};
+/** A flat thing's turn: spun about its own upright, that upright leaning to `n`. */
+function tilted(n: V3, spin: number): Mat3 {
+  const flat = rotate(IDENTITY, [0, 0, 1], spin);
+  const l = Math.hypot(n[0], n[1]);
+  return l < 1e-4 ? flat : rotate(flat, [-n[1] / l, n[0] / l, 0], Math.atan2(l, n[2]));
+}
 const flat3 = (m: Mat3) => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
+
+/** Plants whose colour is the plant's own, and how many shapes some come in. */
+const LEAFY = new Set(["tree", "pine", "palm", "bush"]);
+const VARIETIES: Record<string, number> = { flowers: 4, cactus: 3, coral: 4 };
 
 interface Obj {
   vao: WebGLVertexArrayObject;
@@ -143,9 +161,50 @@ export interface RenderStats {
   fps: number;
 }
 
+/** Floodlights worked out at once. */
+const LAMPS = 9;
+
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
-export async function createCourse(h: GolfHole, onStep: (share: number) => void) {
+export interface CourseOptions {
+  /** How far the set-up has got, 0 … 1. */
+  onStep?: (share: number) => void;
+  holiday?: Holiday | null;
+  /** The browser took the graphics away (a phone short of memory, a long spell in the background). */
+  onLost?: () => void;
+  /** Give up on it (the page moved on before it was ready). */
+  signal?: AbortSignal;
+}
+
+/** Sets a hole up. Rejects with "no-webgl2" where the browser can't draw in 3D. */
+export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
+  const onStep = opts.onStep ?? (() => {});
+  const theme = THEMES[h.theme];
+  const PAL = PARKS[h.theme];
+  const SKY = SKIES[h.weather];
+  const sea = h.sea;
+  const decks = h.decks;
+  const isles = !!decks && islesOf(h);
+  const walled = !!h.terrain.wall;
+  /** What this hole needs of the shaders. */
+  const defines = [
+    [!!sea, "SEA"],
+    [!!decks, "DECKS"],
+    [!!h.oases, "OASES"],
+    [walled || !!sea || PAL.hills > 200, "ROCKY"],
+    [h.theme === "moon", "MOON"],
+    [h.theme === "reef", "REEF"],
+    [h.theme === "alpine" || h.theme === "glacier", "SNOWY"],
+    [h.theme === "dunes" || h.theme === "seaside", "DUNE"],
+    [!!h.ice, "ICE"],
+    [isles, "CLOUDSEA"],
+    [SKY.mode === "night", "NIGHT"],
+    [SKY.mode === "space", "SPACE"],
+    [SKY.mode === "sea", "DEEP"],
+  ]
+    .filter(([on]) => on)
+    .map(([, name]) => `#define ${name}\n`)
+    .join("");
   const t0 = performance.now();
   const cv = document.createElement("canvas");
   cv.style.cssText = "position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none";
@@ -156,12 +215,24 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
   });
   if (!ctx) throw new Error("no-webgl2");
   const gl = ctx;
+  let lost = false;
+  let gone = false;
+  cv.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    lost = true;
+    if (!gone) opts.onLost?.();
+  });
   let last = performance.now();
   /** Give the page a turn whenever a step has run for a while. */
   const breathe = async (share: number) => {
     if (performance.now() - last < 10) return;
     onStep(share);
     await tick();
+    if (opts.signal?.aborted) {
+      gone = true;
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      throw new Error("aborted");
+    }
     last = performance.now();
   };
 
@@ -176,7 +247,7 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
       [gl.FRAGMENT_SHADER, fs],
     ] as const) {
       const s = gl.createShader(ty) as WebGLShader;
-      gl.shaderSource(s, src);
+      gl.shaderSource(s, src.replace("#version 300 es\n", `#version 300 es\n${defines}`));
       gl.compileShader(s);
       gl.attachShader(p, s);
     }
@@ -283,38 +354,30 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
     gl.LINEAR,
     true,
   );
-  tex(
-    1,
-    () =>
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA,
-        1,
-        1,
-        0,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        new Uint8Array([255, 255, 255, 255]),
-      ),
-    gl.REPEAT,
-    gl.LINEAR,
-  );
-
   // ── ground ──
   const xsL = h.line.map((p) => p.x);
+  const ysL = h.line.map((p) => p.y);
+  const side = Math.max(105, h.corridor + 40);
   const box = {
-    x0: Math.min(...xsL) - 105,
-    x1: Math.max(...xsL) + 105,
-    y0: -60,
-    y1: Math.max(...h.line.map((p) => p.y)) + 95,
+    x0: Math.min(...xsL) - side,
+    x1: Math.max(...xsL) + side,
+    y0: Math.min(...ysL) - 60,
+    y1: Math.max(...ysL) + 95,
   };
-  const lines = (lo: number, hi: number, spans: [number, number, number][]) => {
+  for (const d of decks ?? []) {
+    if (!d.play) continue;
+    const r = Math.max(d.hl, d.hw) + 6;
+    box.x0 = Math.min(box.x0, d.x - r);
+    box.x1 = Math.max(box.x1, d.x + r);
+    box.y0 = Math.min(box.y0, d.y - r);
+    box.y1 = Math.max(box.y1, d.y + r);
+  }
+  const lines = (lo: number, hi: number, spans: [number, number, number][], most = 3) => {
     const out: number[] = [];
     let v = lo;
     while (v < hi - 0.4) {
       out.push(v);
-      let st = 3;
+      let st = most;
       for (const [a, b, q] of spans) if (v > a - st && v < b) st = Math.min(st, q);
       v += st;
     }
@@ -336,10 +399,14 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
     return [p[k] - r, p[k] + r, q];
   };
   const small = [...h.sand, h.green].flatMap((p) => [p]);
-  const X = lines(box.x0, box.x1, [
-    ...small.map((p) => span(p, "x", 1.1)),
-    ...h.water.map((p) => span(p, "x", 2.2)),
-  ]);
+  // Cliffs and canyon walls need closer rows than rolling land.
+  const steep = walled || sea ? 2 : 3;
+  const X = lines(
+    box.x0,
+    box.x1,
+    [...small.map((p) => span(p, "x", 1.1)), ...h.water.map((p) => span(p, "x", 2.2))],
+    steep,
+  );
   const Y = lines(
     box.y0,
     box.y1,
@@ -356,45 +423,25 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
     const z = groundZ(h, cx, cy);
     if (d <= 0) return z;
     const u = Math.min(1, d / 420);
+    let land = 1;
+    if (sea) {
+      // The sea runs to the horizon on its side, and right round a causeway.
+      const { s, d: off } = alongLine(h, cx, cy);
+      const e = sea.side === 0 ? d - 30 : pastShore(h, s, off) + (off * sea.side > 0 ? d : 0);
+      const at = e < -900 ? alongLine(h, x, y).d * -(sea.side as number) - 40 : -e;
+      land = Math.min(1, Math.max(0, at / 160));
+      if (sea.side === 0) return z + (sea.z - 7 - z) * Math.min(1, d / 70);
+      if (e > -4) return Math.min(z, sea.z - 2.4 - 5 * u);
+    }
+    const base = walled ? z : z * (1 - u);
     return (
-      z * (1 - u) + (wave(x, y) + 0.45) * (12 * u + 165 * Math.min(1, Math.max(0, d - 90) / 1500))
+      base +
+      land * (wave(x, y) + 0.45) * (12 * u + PAL.hills * Math.min(1, Math.max(0, d - 90) / 1500))
     );
   };
-  const nx = X.length;
-  const ny = Y.length;
-  const Z = new Float32Array(nx * ny);
-  for (let j = 0; j < ny; j++) {
-    for (let i = 0; i < nx; i++) Z[j * nx + i] = zAt(X[i], Y[j]);
-    if (j % 8 === 0) await breathe(0.2 + 0.2 * (j / ny));
-  }
-  const tv = new Float32Array(nx * ny * 8);
-  for (let j = 0; j < ny; j++) {
-    for (let i = 0; i < nx; i++) {
-      const i0 = Math.max(0, i - 1);
-      const i1 = Math.min(nx - 1, i + 1);
-      const j0 = Math.max(0, j - 1);
-      const j1 = Math.min(ny - 1, j + 1);
-      const n = norm([
-        -(Z[j * nx + i1] - Z[j * nx + i0]) / (X[i1] - X[i0]),
-        -(Z[j1 * nx + i] - Z[j0 * nx + i]) / (Y[j1] - Y[j0]),
-        1,
-      ]);
-      const { s, d } = alongLine(h, X[i], Y[j]);
-      const k = (j * nx + i) * 8;
-      tv[k] = X[i];
-      tv[k + 1] = Y[j];
-      tv[k + 2] = Z[j * nx + i];
-      tv[k + 3] = n[0];
-      tv[k + 4] = n[1];
-      tv[k + 5] = n[2];
-      tv[k + 6] = s;
-      tv[k + 7] = d;
-    }
-    if (j % 8 === 0) await breathe(0.4 + 0.12 * (j / ny));
-  }
-  // In bands down the hole, so those out of view are skipped.
-  const BANDS = 12;
-  const flat = (v: Float32Array, idx: Uint32Array): Obj => {
+  let zLow = Number.POSITIVE_INFINITY;
+  let zHigh = Number.NEGATIVE_INFINITY;
+  const flatObj = (v: Float32Array, idx: Uint32Array): Obj => {
     const vao = gl.createVertexArray() as WebGLVertexArrayObject;
     gl.bindVertexArray(vao);
     buf(gl.ARRAY_BUFFER, v);
@@ -404,26 +451,105 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
     buf(gl.ELEMENT_ARRAY_BUFFER, idx);
     return { vao, n: idx.length };
   };
-  const ti = new Uint32Array((nx - 1) * (ny - 1) * 6);
-  const bands: { from: number; n: number; y0: number; y1: number }[] = [];
-  let q = 0;
-  for (let b = 0; b < BANDS; b++) {
-    const j0 = Math.floor(((ny - 1) * b) / BANDS);
-    const j1 = Math.floor(((ny - 1) * (b + 1)) / BANDS);
-    const from = q;
-    for (let j = j0; j < j1; j++)
-      for (let i = 0; i + 1 < nx; i++) {
-        const a = j * nx + i;
-        ti[q++] = a;
-        ti[q++] = a + 1;
-        ti[q++] = a + nx;
-        ti[q++] = a + 1;
-        ti[q++] = a + nx + 1;
-        ti[q++] = a + nx;
+  const landMesh = async () => {
+    const nx = X.length;
+    const ny = Y.length;
+    const Z = new Float32Array(nx * ny);
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) Z[j * nx + i] = zAt(X[i], Y[j]);
+      if (j % 8 === 0) await breathe(0.2 + 0.2 * (j / ny));
+    }
+    const tv = new Float32Array(nx * ny * 8);
+    for (let j = 0; j < ny; j++) {
+      for (let i = 0; i < nx; i++) {
+        const i0 = Math.max(0, i - 1);
+        const i1 = Math.min(nx - 1, i + 1);
+        const j0 = Math.max(0, j - 1);
+        const j1 = Math.min(ny - 1, j + 1);
+        const n = norm([
+          -(Z[j * nx + i1] - Z[j * nx + i0]) / (X[i1] - X[i0]),
+          -(Z[j1 * nx + i] - Z[j0 * nx + i]) / (Y[j1] - Y[j0]),
+          1,
+        ]);
+        const { s, d } = alongLine(h, X[i], Y[j]);
+        const k = (j * nx + i) * 8;
+        tv[k] = X[i];
+        tv[k + 1] = Y[j];
+        tv[k + 2] = Z[j * nx + i];
+        tv[k + 3] = n[0];
+        tv[k + 4] = n[1];
+        tv[k + 5] = n[2];
+        tv[k + 6] = s;
+        tv[k + 7] = d;
       }
-    bands.push({ from, n: q - from, y0: Y[j0], y1: Y[j1] });
-  }
-  const terrain = flat(tv, ti);
+      if (j % 8 === 0) await breathe(0.4 + 0.12 * (j / ny));
+    }
+    // In bands down the hole, so those out of view are skipped.
+    const BANDS = 12;
+    const ti = new Uint32Array((nx - 1) * (ny - 1) * 6);
+    const bands: { from: number; n: number; y0: number; y1: number }[] = [];
+    let q = 0;
+    for (let b = 0; b < BANDS; b++) {
+      const j0 = Math.floor(((ny - 1) * b) / BANDS);
+      const j1 = Math.floor(((ny - 1) * (b + 1)) / BANDS);
+      const from = q;
+      for (let j = j0; j < j1; j++)
+        for (let i = 0; i + 1 < nx; i++) {
+          const a = j * nx + i;
+          ti[q++] = a;
+          ti[q++] = a + 1;
+          ti[q++] = a + nx;
+          ti[q++] = a + 1;
+          ti[q++] = a + nx + 1;
+          ti[q++] = a + nx;
+        }
+      bands.push({ from, n: q - from, y0: Y[j0], y1: Y[j1] });
+    }
+    return { o: flatObj(tv, ti), bands };
+  };
+
+  /** The tops of islands or roofs, each a mesh that follows its rim (their sides are scenery). */
+  const deckMesh = async (all: Deck[]) => {
+    const v: number[] = [];
+    const idx: number[] = [];
+    for (const [k, d] of all.entries()) {
+      const c = Math.cos(d.rot);
+      const sn = Math.sin(d.rot);
+      const q = d.play ? 1.6 : 9;
+      const nu = Math.max(1, Math.ceil((2 * d.hl) / q));
+      const nv = Math.max(1, Math.ceil((2 * d.hw) / q));
+      const base = v.length / 8;
+      const zOf = (x: number, y: number) =>
+        d.play && deckAt(h, x, y) === d ? groundZ(h, x, y) : d.z;
+      for (let i = 0; i <= nu; i++) {
+        const u = -d.hl + (2 * d.hl * i) / nu;
+        const half = Math.max(0.4, deckHalf(d, u * 0.999));
+        for (let j = 0; j <= nv; j++) {
+          const t = -half + (2 * half * j) / nv;
+          const x = d.x + u * c - t * sn;
+          const y = d.y + u * sn + t * c;
+          const e = 0.6;
+          const n = d.play
+            ? norm([zOf(x - e, y) - zOf(x + e, y), zOf(x, y - e) - zOf(x, y + e), 2 * e])
+            : [0, 0, 1];
+          const { s, d: off } = alongLine(h, x, y);
+          v.push(x, y, zOf(x, y), n[0], n[1], n[2], s, off);
+        }
+      }
+      for (let i = 0; i < nu; i++)
+        for (let j = 0; j < nv; j++) {
+          const a = base + i * (nv + 1) + j;
+          idx.push(a, a + nv + 1, a + 1, a + 1, a + nv + 1, a + nv + 2);
+        }
+      await breathe(0.2 + (0.3 * k) / all.length);
+    }
+    const idxA = new Uint32Array(idx);
+    return {
+      o: flatObj(new Float32Array(v), idxA),
+      bands: [{ from: 0, n: idxA.length, y0: -1e9, y1: 1e9 }],
+    };
+  };
+  const { o: terrain, bands } = decks ? await deckMesh(decks) : await landMesh();
 
   // The ground as a texture, for the grass: height, distance along the hole and off its line.
   const cell = 1.5;
@@ -436,9 +562,21 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
       const y = box.y0 + j * cell;
       const { s, d } = alongLine(h, x, y);
       const k = (j * gx + i) * 4;
-      gnd[k] = groundZ(h, x, y);
+      const z = groundZ(h, x, y);
+      gnd[k] = z;
       gnd[k + 1] = s;
       gnd[k + 2] = d;
+      // Past the shore, or off a deck: how far (roughly, for decks), negative this side of it.
+      if (sea) gnd[k + 3] = Math.max(-1000, pastShore(h, s, d));
+      else if (decks) {
+        const on = deckAt(h, x, y);
+        gnd[k + 3] = !on ? 1 : onDeck(on, x, y, 1) ? -1 : -0.2;
+        if (!on) continue;
+      }
+      if (Math.abs(d) < h.corridor + 10 && s > -25 && s < h.length + 45) {
+        zLow = Math.min(zLow, z);
+        zHigh = Math.max(zHigh, z);
+      }
     }
     if (j % 8 === 0) await breathe(0.52 + 0.18 * (j / gy));
   }
@@ -449,7 +587,7 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
     gl.NEAREST,
   );
 
-  const ponds = h.water.map((w) => {
+  const ponds: { o: Obj; w: Patch; sea?: boolean }[] = h.water.map((w) => {
     const v: number[] = [w.x, w.y, w.z ?? 0, 0, 0, 1, 0, 0];
     const idx: number[] = [];
     for (let k = 0; k <= 64; k++) {
@@ -468,8 +606,23 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
       );
       if (k) idx.push(0, k, k + 1);
     }
-    return { o: flat(new Float32Array(v), new Uint32Array(idx)), w };
+    return { o: flatObj(new Float32Array(v), new Uint32Array(idx)), w };
   });
+  if (sea) {
+    const v: number[] = [];
+    for (const [x, y] of [
+      [-7000, -7000],
+      [7000, -7000],
+      [7000, 7000],
+      [-7000, 7000],
+    ])
+      v.push(x, y, sea.z, 0, 0, 1, 0, 0);
+    ponds.push({
+      o: flatObj(new Float32Array(v), new Uint32Array([0, 1, 2, 0, 2, 3])),
+      w: { x: 0, y: 0, rx: 1, ry: 1, rot: 0, z: sea.z },
+      sea: true,
+    });
+  }
 
   // ── plants: meshes at a few levels of detail, sorted into them each frame ──
   const meshObj = (m: M.MeshB) => {
@@ -487,24 +640,41 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
     return { vao, n: m.i.length, inst, data: [] as number[] };
   };
   const models = new Map<string, ReturnType<typeof meshObj>>();
+  const snowy = h.theme === "alpine" || h.theme === "glacier";
+  const flagC = hex(opts.holiday?.flag ?? theme.flag);
   const makers: [string, () => M.MeshB][] = [
-    ["tree0-0", () => M.tree(false, true, 11)],
-    ["tree1-0", () => M.tree(false, true, 12)],
-    ["tree0-1", () => M.tree(false, false, 11)],
-    ["tree1-1", () => M.tree(false, false, 12)],
-    ["tree0-2", () => M.tree(false, false, 11, true)],
-    ["tree1-2", () => M.tree(false, false, 12, true)],
-    ["bush", () => M.bush(false)],
-    ["rock", () => M.rock(false)],
-    ["flowers0", () => M.flowers(0)],
-    ["flowers1", () => M.flowers(1)],
-    ["flowers2", () => M.flowers(2)],
-    ["flowers3", () => M.flowers(3)],
     ["pole", () => M.cyl(0.024, 2.25, [0.92, 0.92, 0.9])],
-    ["flag", () => M.flag(hex(THEMES[h.theme].flag), 0)],
+    ["flag", () => M.flag(flagC, 0)],
     ["stake", () => M.cyl(0.05, 0.95, [0.95, 0.95, 0.95])],
-    ["marker", () => M.sphere(0.12, 2, hex(THEMES[h.theme].flag))],
+    ["marker", () => M.marker(opts.holiday?.marker ?? "ball", flagC)],
   ];
+  // Only what grows here.
+  const kinds = new Set<string>([...h.trees, ...h.decor].map((d) => d.kind));
+  if (PAL.woods && !decks) kinds.add(PAL.woods);
+  if (kinds.has("tree"))
+    for (const v of [0, 1])
+      makers.push(
+        [`tree${v}-0`, () => M.tree(true, 11 + v)],
+        [`tree${v}-1`, () => M.tree(false, 11 + v)],
+        [`tree${v}-2`, () => M.tree(false, 11 + v, true)],
+      );
+  if (kinds.has("pine"))
+    for (const v of [0, 1])
+      for (const q of [0, 1, 2] as const)
+        makers.push([`pine${v}-${q}`, () => M.pine(q, 21 + v, snowy)]);
+  if (kinds.has("palm"))
+    for (const v of [0, 1])
+      makers.push([`palm${v}`, () => (h.theme === "reef" ? M.kelp(v) : M.palm(31 + v))]);
+  if (kinds.has("cactus"))
+    for (const v of [0, 1, 2]) makers.push([`cactus${v}`, () => M.cactus(v + 1)]);
+  if (kinds.has("coral"))
+    for (const v of [0, 1, 2, 3]) makers.push([`coral${v}`, () => M.coral(v)]);
+  if (kinds.has("flowers"))
+    for (const v of [0, 1, 2, 3]) makers.push([`flowers${v}`, () => M.flowers(v)]);
+  if (kinds.has("bush")) makers.push(["bush", M.bush]);
+  if (kinds.has("rock")) makers.push(["rock", () => M.rock(hex(PAL.rock))]);
+  if (SKY.mode === "night") makers.push(["lamp", M.lamp]);
+  if (decks) makers.push(["sides", () => deckSides(h, decks, hex(PAL.rock), hex(PAL.rough))]);
   for (const [i, [name, make]] of makers.entries()) {
     models.set(name, meshObj(make()));
     await breathe(0.7 + 0.12 * (i / makers.length));
@@ -515,11 +685,11 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
   const stand = (kind: string, x: number, y: number, s: number, v: number) => {
     const k = 0.86 + rng() * 0.3;
     const l = leaves[v % leaves.length];
-    const leafy = kind === "tree" || kind === "bush";
+    const leafy = LEAFY.has(kind);
     plants.push({
       x,
       y,
-      z: zAt(x, y) - (kind === "rock" ? 0.05 : 0),
+      z: (decks ? groundZ(h, x, y) : zAt(x, y)) - (kind === "rock" ? 0.05 : 0),
       s: kind === "flowers" ? Math.min(2, s) : s,
       c: leafy ? [l[0] * k, l[1] * k, l[2] * k] : [1, 1, 1],
       rot: rng() * 6.28,
@@ -527,24 +697,50 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
       v,
     });
   };
-  for (const t of h.trees) stand("tree", t.x, t.y, t.s, t.v);
-  for (const d of h.decor)
-    if (["tree", "bush", "rock", "flowers"].includes(d.kind)) stand(d.kind, d.x, d.y, d.s, d.v);
-  for (let k = 0; k < 520; k++) {
-    const x = box.x0 - 110 + rng() * (box.x1 - box.x0 + 220);
-    const y = -40 + rng() * (h.length + 380);
-    const { s, d } = alongLine(h, x, y);
-    if (Math.abs(d) < h.corridor + 24 && s < h.length + 62) continue;
-    if (wave(x * 2.2, y * 2.2) < -0.02) continue;
-    stand("tree", x, y, 4 + rng() * 2.4, Math.floor(rng() * 6));
-  }
+  for (const t of h.trees) stand(t.kind, t.x, t.y, t.s, t.v);
+  for (const d of h.decor) stand(d.kind, d.x, d.y, d.s, d.v);
+  // Woods (or whatever grows here) on past the boundary.
+  const woods = PAL.woods;
+  const sizes = { tree: 4, pine: 5, palm: 4, cactus: 2.4, rock: 3 };
+  if (woods && !decks && sea?.side !== 0)
+    for (let k = 0; k < 520; k++) {
+      const x = box.x0 - 110 + rng() * (box.x1 - box.x0 + 220);
+      const y = box.y0 + 20 + rng() * (box.y1 - box.y0 + 270);
+      const { s, d } = alongLine(h, x, y);
+      if (Math.abs(d) < h.corridor + 24 && s < h.length + 62) continue;
+      if (rng() > PAL.thick) continue;
+      if (sea && d * (sea.side as number) > shoreAt(h, s, sea.side as 1 | -1) - 12) continue;
+      if (walled && Math.abs(d) < h.corridor + 26) continue;
+      if (PAL.thick > 0.5 && wave(x * 2.2, y * 2.2) < -0.02) continue;
+      stand(woods, x, y, sizes[woods] * (1 + rng() * 0.6), Math.floor(rng() * 6));
+    }
   const fixed: [string, number[]][] = [];
   const stakes: number[] = [];
   for (let s = 0; s < h.length + 30; s += 30)
-    for (const sd of [-1, 1]) {
-      const x = (h.pin.x * s) / h.length + sd * h.corridor;
-      stakes.push(x, s, groundZ(h, x, s), 1, 1, 1, 1, 0);
+    for (const sd of [-1, 1] as const) {
+      // (Decks have no boundary: off them is the drop.)
+      if (decks || seaOn(sea, sd)) continue;
+      const { p, a } = pointAlong(h, s);
+      const x = p.x - Math.sin(a) * sd * h.corridor;
+      const y = p.y + Math.cos(a) * sd * h.corridor;
+      stakes.push(x, y, groundZ(h, x, y), 1, 1, 1, 1, 0);
     }
+  /** Floodlights down both sides of the hole. */
+  const lamps: V3[] = [];
+  if (SKY.mode === "night") {
+    const poles: number[] = [];
+    for (let s = -12, k = 0; s < h.length + 25; s += 34, k++) {
+      const { p, a } = pointAlong(h, s);
+      const off = (k % 2 ? 1 : -1) * Math.min(h.corridor - 3, h.fairwayHalf * 1.2 + 8);
+      const x = p.x - Math.sin(a) * off;
+      const y = p.y + Math.cos(a) * off;
+      const z = groundZ(h, x, y);
+      poles.push(x, y, z, 15, 1, 1, 1, a);
+      lamps.push([x, y, z + 15]);
+    }
+    fixed.push(["lamp", poles]);
+  }
+  if (decks) fixed.push(["sides", [0, 0, 0, 1, 1, 1, 1, 0]]);
   fixed.push(["stake", stakes]);
   fixed.push([
     "marker",
@@ -568,9 +764,13 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
   addItem("driver", M.sphere(1, 4, W), 1);
   addItem("softball", M.sphere(1, 4, hex("#e2f03c")), 2);
   addItem("baseball", M.sphere(1, 4, W), 2);
-  addItem("tennis", M.sphere(1, 4, hex("#d6ee3a")), 0);
+  addItem("tennis", M.sphere(1, 4, hex("#d6ee3a")), 5);
+  addItem("soccer", M.sphere(1, 4, W), 4);
+  addItem("football", M.football(), 0);
+  addItem("boomerang", M.boomerang(), 0);
+  addItem("plane", M.plane(), 0);
   addItem("croquet", M.sphere(1, 4, hex("#2563eb")), 3);
-  addItem("lacrosse", M.sphere(1, 4, hex("#f97316")), 0);
+  addItem("lacrosse", M.sphere(1, 4, hex("#f97316")), 9);
   addItem(
     "frisbee",
     M.lathe(
@@ -585,9 +785,9 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
         [0, 0.12],
       ],
       36,
-      (k) => (k === 4 ? [1, 0.85, 0.6] : hex("#f97316")),
+      () => hex("#f97316"),
     ),
-    0,
+    6,
   );
   addItem(
     "puck",
@@ -603,12 +803,14 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
       32,
       (k) => (k === 2 ? [0.05, 0.05, 0.055] : [0.025, 0.025, 0.03]),
     ),
-    0,
+    7,
   );
-  addItem("cornhole", M.bag(hex("#dc2626")), 0);
+  addItem("cornhole", M.bag(hex("#dc2626")), 8);
   addItem("bow", M.shaft(0.8, 0.007, [0.55, 0.33, 0.14], [0.45, 0.47, 0.5], hex("#ef4444")), 0);
   addItem("javelin", M.shaft(2.6, 0.016, [0.78, 0.8, 0.84], [0.4, 0.42, 0.46], null), 0);
   await breathe(0.84);
+  // A soccer ball's black patches: twelve, evenly round it.
+  const patches = M.ico(0).p.flat();
   const seam: number[] = [];
   for (let k = 0; k < 48; k++) {
     const t = (k / 48) * Math.PI * 2;
@@ -657,8 +859,8 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
 
   // ── light ──
   const holeDir = norm([h.pin.x - h.tee.x, h.pin.y - h.tee.y, 0]);
-  const sunAz = Math.atan2(holeDir[1], holeDir[0]) + 1.95;
-  const el = 0.68;
+  const sunAz = Math.atan2(holeDir[1], holeDir[0]) + SKY.az;
+  const el = SKY.el;
   const SUN: V3 = [Math.cos(sunAz) * Math.cos(el), Math.sin(sunAz) * Math.cos(el), Math.sin(el)];
   // Nothing on the course moves, so its shadows are drawn once, over the whole hole.
   const shU = norm([
@@ -670,14 +872,12 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
   const shR = cross(back, shU);
   const ext = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9];
   const reach = h.corridor + 32;
-  for (const s of [-30, h.length + 70])
-    for (const d of [-reach, reach])
-      for (const z of [-14, 26]) {
-        const p: V3 = [
-          h.tee.x + holeDir[0] * s - holeDir[1] * d,
-          h.tee.y + holeDir[1] * s + holeDir[0] * d,
-          z,
-        ];
+  const lo = zLow - 6;
+  const hi = zHigh + 20;
+  for (const at of [pointAlong(h, -30).p, ...h.line, pointAlong(h, h.length + 70).p])
+    for (const off of [-reach, reach])
+      for (const z of [lo, hi]) {
+        const p: V3 = [at.x - holeDir[1] * off, at.y + holeDir[0] * off, z];
         [dot(p, shR), dot(p, shU), dot(p, back)].forEach((v, i) => {
           ext[i * 2] = Math.min(ext[i * 2], v);
           ext[i * 2 + 1] = Math.max(ext[i * 2 + 1], v);
@@ -732,7 +932,6 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
     gl.useProgram(p.p);
     for (const [n, u] of [
       ["uNoise", 0],
-      ["uLeaf", 1],
       ["uSh0", 2],
       ["uRefl", 4],
       ["uGnd", 5],
@@ -741,14 +940,40 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
     gl.uniformMatrix4fv(L(p, "uShM0"), false, SH);
     gl.uniform2f(L(p, "uTexel"), texel[0], texel[1]);
     v3(p, "uSun", SUN);
-    v3(p, "uSunCol", [1.2, 1.06, 0.78]);
-    v3(p, "uSkyTop", hex(PAL.top));
-    v3(p, "uSkyLow", hex(PAL.low));
-    v3(p, "uAmbUp", [0.26, 0.36, 0.52]);
-    v3(p, "uAmbDown", [0.14, 0.17, 0.13]);
-    f1(p, "uHaze", 1 / 1500);
+    v3(p, "uSunCol", SKY.sun);
+    v3(p, "uSkyTop", hex(SKY.top));
+    v3(p, "uSkyLow", hex(SKY.low));
+    v3(p, "uAmbUp", SKY.up);
+    v3(p, "uAmbDown", SKY.down);
+    f1(p, "uHaze", SKY.haze);
     f1(p, "uWind", wind);
-    f1(p, "uCloud", 0.6);
+    f1(p, "uCloud", SKY.cloud);
+    gl.uniform1i(L(p, "uPuffs"), SKY.puffs);
+    f1(p, "uFloor", (Number.isFinite(zLow) ? zLow : 0) - 55);
+    f1(p, "uEarth", (h.seed % 2 ? 1 : -1) * (0.12 + (h.seed % 100) / 900));
+    f1(
+      p,
+      "uLitWin",
+      SKY.mode === "night"
+        ? 1.1
+        : h.weather === "sunset"
+          ? 0.9
+          : h.weather === "overcast"
+            ? 0.45
+            : 0.06,
+    );
+    f1(p, "uBlades", PAL.blades);
+    f1(p, "uWild", PAL.wild ? 1 : 0);
+    gl.uniform1i(L(p, "uLiquid"), { lava: 1, crevasse: 2, trench: 3 }[h.liquid as string] ?? 0);
+    const oases = h.oases ?? [];
+    gl.uniform4fv(L(p, "uOasis"), four(oases, 6));
+    gl.uniform1fv(
+      L(p, "uOasisR"),
+      Float32Array.from({ length: 6 }, (_, i) => oases[i]?.rot ?? 0),
+    );
+    gl.uniform1i(L(p, "uOasisN"), Math.min(6, oases.length));
+    v3(p, "cRock", hex(PAL.rock));
+    gl.uniform3fv(L(p, "uPatch"), patches);
     gl.uniform2f(L(p, "uFlagN"), -Math.sin(flagA), Math.cos(flagA));
     gl.uniform2f(L(p, "uFwd"), holeDir[0], holeDir[1]);
     gl.uniform4fv(L(p, "uSand"), four(h.sand, 16));
@@ -783,7 +1008,7 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
     v3(p, "cSand", hex(PAL.sand));
     v3(p, "cWater", hex(PAL.water));
     v3(p, "cDeep", hex(PAL.deep));
-    gl.uniform4f(L(p, "uBox"), box.x0, box.y0, cell, 0);
+    gl.uniform4f(L(p, "uBox"), box.x0, box.y0, cell, sea?.side === 0 ? 1 : 0);
     gl.uniform2i(L(p, "uGn"), gx, gy);
     gl.uniform3fv(L(p, "uSeam"), seam);
   }
@@ -806,13 +1031,16 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
         const side = Math.abs(dx * dir[1] - dy * dir[0]);
         if (ahead < -8 || side > 14 + ahead * view.side) continue;
       }
-      if (p.kind === "tree")
+      if (p.kind === "tree" || p.kind === "pine")
         put(
-          `tree${p.v % 2}-${Math.min(2, Math.max(coarse, d < 24 * lod ? 0 : d < 85 * lod ? 1 : 2))}`,
+          `${p.kind}${p.v % 2}-${Math.min(2, Math.max(coarse, d < 24 * lod ? 0 : d < 85 * lod ? 1 : 2))}`,
           p,
         );
-      else if (d < (p.kind === "flowers" ? 90 : 220) * Math.max(0.6, lod))
-        put(p.kind === "flowers" ? `flowers${p.v % 4}` : p.kind, p);
+      else if (p.kind === "palm") put(`palm${p.v % 2}`, p);
+      else if (d < (p.kind === "flowers" ? 90 : p.s > 2.5 ? 700 : 220) * Math.max(0.6, lod)) {
+        const many = VARIETIES[p.kind];
+        put(many ? `${p.kind}${p.v % many}` : p.kind, p);
+      }
     }
     for (const [n, d] of fixed) models.get(n)?.data.push(...d);
     // The pin grows a little with distance, as on TV, so it can be made out.
@@ -916,22 +1144,50 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
       const minR = o.item === "driver" ? 3.3 + 1.2 * air : (3.5 + 3 * air) * true_;
       const r = Math.max(minR, px * size * (1 + 0.6 * air), o.held ? HELD * size : 0);
       scale = r / px;
-      const low =
-        o.item === "frisbee" ? 0.17 : o.item === "puck" ? 0.33 : o.item === "cornhole" ? 0.4 : 0.96;
+      const low = LOW[o.item] ?? 0.96;
       z = Math.max(o.z, gz + (o.item === "driver" && o.held ? 0.03 : 0)) + scale * low;
-      if (o.orient) rot = o.orient;
-      else if (o.item === "frisbee" || o.item === "puck")
-        rot = rotate(
-          rotate(IDENTITY, [0, 0, 1], o.spin),
-          [-Math.sin(o.h), Math.cos(o.h), 0],
-          -0.22 * air,
-        );
-      else if (o.item === "cornhole")
-        rot = rotate(
-          rotate(IDENTITY, [0, 0, 1], o.spin + 0.4),
-          [-Math.sin(o.h), Math.cos(o.h), 0],
-          Math.sin(o.spin) * 0.6 * air,
-        );
+      // (Leaning a little into its flight where the shot doesn't say.)
+      const lean = (k: number): V3 => [-Math.cos(o.h) * k * air, -Math.sin(o.h) * k * air, 1];
+      switch (o.item) {
+        case "frisbee":
+        case "puck":
+        case "boomerang":
+          rot = tilted(o.n ?? lean(0.22), o.spin);
+          break;
+        case "cornhole": {
+          // Turning flat as it goes, dipping a corner now and then.
+          const k = Math.sin(o.spin) * 0.5 * air;
+          rot = tilted(air > 0 ? lean(0.2 + k) : (o.n ?? [0, 0, 1]), o.spin + 0.4);
+          break;
+        }
+        case "football": {
+          // Its nose along the flight, turning round it; down on the grass it lies across the line, laces up.
+          const roll = o.spin * air - 0.35 * (1 - air);
+          rot = rotate(
+            rotate(rotate(IDENTITY, [1, 0, 0], roll), [0, 1, 0], -o.pitch * air),
+            [0, 0, 1],
+            o.h + (Math.PI / 2) * (1 - air),
+          );
+          break;
+        }
+        case "plane": {
+          const bank = o.n
+            ? Math.asin(Math.max(-1, Math.min(1, o.n[0] * Math.sin(o.h) - o.n[1] * Math.cos(o.h))))
+            : 0;
+          rot = rotate(
+            rotate(
+              rotate(IDENTITY, [1, 0, 0], bank + Math.sin(o.spin * 0.7) * 0.16 * air),
+              [0, 1, 0],
+              -o.pitch * air,
+            ),
+            [0, 0, 1],
+            o.h,
+          );
+          break;
+        }
+        default:
+          if (o.orient) rot = o.orient;
+      }
     }
     return {
       ...im,
@@ -1030,6 +1286,7 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
   };
 
   function draw(Pj: Projector, obj: ItemPose | null, time: number) {
+    if (lost) return;
     judge(performance.now());
     const T = TIERS[auto.tier];
     stats.tier = auto.tier;
@@ -1072,13 +1329,30 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
     const VP = mul(proj, viewM(r, cross(r, f), f, eye));
     ball = obj ? itemAt(obj, Pj) : null;
     gl.enable(gl.DEPTH_TEST);
+    if (lamps.length) {
+      // The lights that matter from here.
+      const x = eye[0] + fwd[0] * 70;
+      const y = eye[1] + fwd[1] * 70;
+      const lit = [...lamps]
+        .sort((a, b) => Math.hypot(a[0] - x, a[1] - y) - Math.hypot(b[0] - x, b[1] - y))
+        .slice(0, LAMPS);
+      for (const p of all) {
+        gl.useProgram(p.p);
+        gl.uniform4fv(
+          L(p, "uLamp"),
+          lit.flatMap((q) => [...q, 0]),
+        );
+        gl.uniform1i(L(p, "uLampN"), lit.length);
+      }
+    }
     place(eye, fwd, T.lod);
 
     // The nearest pond in view gets a true reflection; others mirror the sky.
     let mirror = -1;
     if (T.refl) {
       let best = 260;
-      ponds.forEach(({ w }, i) => {
+      ponds.forEach(({ w, sea: open }, i) => {
+        if (open || h.liquid !== "water") return;
         const dx = w.x - eye[0];
         const dy = w.y - eye[1];
         const rad = Math.max(w.rx, w.ry);
@@ -1090,6 +1364,8 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
         }
       });
     }
+    // The open sea too, at the best quality.
+    if (sea && mirror < 0 && T.refl >= 0.5) mirror = ponds.length - 1;
     if (mirror >= 0) {
       const wz = ponds[mirror].w.z ?? 0;
       fitRefl(Math.round(cw * T.refl), Math.round(chh * T.refl));
@@ -1117,7 +1393,8 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
     frameUniforms(P.water, VP, eye, time, -1e4, 1);
     ballU(P.water);
     gl.uniform2f(L(P.water, "uRes"), cw, chh);
-    ponds.forEach(({ o }, i) => {
+    ponds.forEach(({ o, sea: open }, i) => {
+      gl.uniform1i(L(P.water, "uSea"), open ? 1 : 0);
       f1(P.water, "uHasRefl", i === mirror ? 1 : 0);
       gl.bindVertexArray(o.vao);
       gl.drawElements(gl.TRIANGLES, o.n, gl.UNSIGNED_INT, 0);
@@ -1125,7 +1402,7 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
     });
 
     const up = eye[2] - groundZ(h, eye[0], eye[1]);
-    if (T.grass && up < 24) {
+    if (T.grass && PAL.blades && up < 24) {
       frameUniforms(P.grass, VP, eye, time, -1e4, 1);
       ballU(P.grass);
       gl.bindVertexArray(gvao);
@@ -1192,9 +1469,155 @@ export async function createCourse(h: GolfHole, onStep: (share: number) => void)
       auto.hold = 0;
     },
     dispose() {
+      gone = true;
       cv.remove();
       gl.getExtension("WEBGL_lose_context")?.loseContext();
     },
   };
 }
 export type Course = Awaited<ReturnType<typeof createCourse>>;
+
+/**
+ * What's under each deck: an island's earth and rock tapering to a point, or a
+ * building's walls down to the street, with the city round about.
+ */
+function deckSides(h: GolfHole, decks: Deck[], rock: V3, lip: V3): M.MeshB {
+  const m = new M.MeshB();
+  const floor = h.floor ?? -40;
+  const rng = mulberry32(h.seed + 3);
+  const k = (c: V3, by: number): V3 => [c[0] * by, c[1] * by, c[2] * by];
+  const quad = (a: V3, b: V3, c: V3, d: V3, col: V3) => {
+    const n = norm(
+      cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - a[0], d[1] - a[1], d[2] - a[2]]),
+    );
+    const i = m.vert(a, n, col, 0);
+    m.vert(b, n, col, 0);
+    m.vert(c, n, col, 0);
+    m.vert(d, n, col, 0);
+    m.tri(i, i + 1, i + 2);
+    m.tri(i, i + 2, i + 3);
+  };
+  if (islesOf(h)) {
+    for (const d of decks) {
+      const c = Math.cos(d.rot);
+      const s = Math.sin(d.rot);
+      const N = 40;
+      const rim = Array.from({ length: N }, (_, i) => {
+        const a = (i / N) * Math.PI * 2;
+        const u = Math.cos(a) * d.hl * 0.9999;
+        const half = Math.max(0.05, deckHalf(d, u));
+        return [
+          u,
+          Math.sign(Math.sin(a)) * half * (Math.abs(Math.cos(a)) > 0.9999 ? 0 : 1),
+        ] as const;
+      });
+      const deep = 0.5 + d.hw / 60;
+      const rings = [
+        [1, 0],
+        [1.005, -0.7],
+        [0.95, -2.4],
+        [0.8, -8],
+        [0.52, -16],
+        [0.22, -25],
+        [0.02, -31],
+      ].map(([f, z], q) =>
+        rim.map(([u, v]): V3 => {
+          // Broken rock, more so further down.
+          const j = q > 1 ? 1 + (rng() - 0.5) * 0.16 : 1;
+          const x = u * f * j;
+          const y = v * f * j;
+          return [
+            d.x + x * c - y * s,
+            d.y + x * s + y * c,
+            d.z + z * deep * (q > 1 ? 0.9 + rng() * 0.2 : 1),
+          ];
+        }),
+      );
+      for (let q = 0; q + 1 < rings.length; q++)
+        for (let i = 0; i < N; i++) {
+          const j = (i + 1) % N;
+          quad(
+            rings[q + 1][i],
+            rings[q + 1][j],
+            rings[q][j],
+            rings[q][i],
+            q < 1 ? k(lip, 0.8) : k(rock, (q % 2 ? 1.05 : 0.8) * (0.88 + rng() * 0.24)),
+          );
+        }
+    }
+    return m;
+  }
+  const tones: V3[] = [
+    rock,
+    k(rock, 1.25),
+    [0.42, 0.3, 0.24],
+    [0.5, 0.46, 0.4],
+    [0.22, 0.27, 0.35],
+  ];
+  const block = (x: number, y: number, rot: number, hl: number, hw: number, z: number, c: V3) => {
+    const co = Math.cos(rot);
+    const si = Math.sin(rot);
+    const at = (u: number, v: number): [number, number] => [
+      x + u * co - v * si,
+      y + u * si + v * co,
+    ];
+    const cs = [at(hl, -hw), at(hl, hw), at(-hl, hw), at(-hl, -hw)];
+    for (let i = 0; i < 4; i++) M.wall(m, [cs[i], cs[(i + 1) % 4]], floor, z, c, M.WINDOWS);
+    return cs;
+  };
+  let x0 = Number.POSITIVE_INFINITY;
+  let y0 = Number.POSITIVE_INFINITY;
+  let x1 = Number.NEGATIVE_INFINITY;
+  let y1 = Number.NEGATIVE_INFINITY;
+  for (const [i, d] of decks.entries()) {
+    const cs = block(d.x, d.y, d.rot, d.hl, d.hw, d.z - 0.02, tones[i % tones.length]);
+    x0 = Math.min(x0, d.x);
+    y0 = Math.min(y0, d.y);
+    x1 = Math.max(x1, d.x);
+    y1 = Math.max(y1, d.y);
+    // A pale kerb round the roofs in play.
+    if (d.play)
+      for (let j = 0; j < 4; j++) {
+        const [a, b] = [cs[j], cs[(j + 1) % 4]];
+        const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const n: [number, number] = [((b[1] - a[1]) / l) * 0.35, (-(b[0] - a[0]) / l) * 0.35];
+        const z = d.z + 0.02;
+        const pale: V3 = [0.72, 0.72, 0.7];
+        quad(
+          [a[0], a[1], z],
+          [a[0] + n[0], a[1] + n[1], z],
+          [b[0] + n[0], b[1] + n[1], z],
+          [b[0], b[1], z],
+          pale,
+        );
+        quad(
+          [a[0] + n[0], a[1] + n[1], z - 0.5],
+          [b[0] + n[0], b[1] + n[1], z - 0.5],
+          [b[0] + n[0], b[1] + n[1], z],
+          [a[0] + n[0], a[1] + n[1], z],
+          k(pale, 0.8),
+        );
+      }
+  }
+  // The rest of the city, taller the further out, and the street.
+  for (let i = 0; i < 170; i++) {
+    const a = rng() * Math.PI * 2;
+    const far = 130 + rng() ** 0.7 * 900;
+    const x = (x0 + x1) / 2 + Math.cos(a) * ((x1 - x0) / 2 + far);
+    const y = (y0 + y1) / 2 + Math.sin(a) * ((y1 - y0) / 2 + far);
+    const hl = 11 + rng() * 16;
+    const hw = 11 + rng() * 16;
+    const z = -14 + rng() ** 2 * (30 + far * 0.14);
+    const cs = block(x, y, Math.floor(rng() * 2) * 0.2, hl, hw, z, tones[i % tones.length]);
+    quad([...cs[0], z], [...cs[1], z], [...cs[2], z], [...cs[3], z], [0.3, 0.31, 0.33]);
+  }
+  const street: V3 = [0.075, 0.085, 0.1];
+  quad(
+    [-4000, -4000, floor],
+    [4000, -4000, floor],
+    [4000, 4000, floor],
+    [-4000, 4000, floor],
+    street,
+  );
+  return m;
+}

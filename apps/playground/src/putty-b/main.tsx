@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+// Putty on its own: every kind of hole, in every weather, with every item, on
+// the new physics. Its address picks what opens (?f=links&w=rain&i=frisbee).
+import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   PuttyPlay,
@@ -6,138 +8,155 @@ import {
   freshRound,
   scoreName,
 } from "../../../../packages/engine/src/games/putty/PuttyPlay";
-import { holeFor } from "../../../../packages/engine/src/games/putty/day";
-import type { GolfHole, Vec2 } from "../../../../packages/engine/src/games/putty/hole";
+import {
+  FEATURES,
+  type GolfHole,
+  type HoleFeature,
+  generateHole,
+  groundZ,
+} from "../../../../packages/engine/src/games/putty/hole";
+import {
+  type ItemId,
+  SPECS,
+  simulate,
+  swing,
+} from "../../../../packages/engine/src/games/putty/items";
+import {
+  THEMES,
+  type ThemeId,
+  WEATHER,
+  type WeatherId,
+} from "../../../../packages/engine/src/games/putty/themes";
 import "../../../../packages/engine/src/games/putty/putty.css";
-import { useCourse } from "./holeRender";
-import { type Course, TIERS, createCourse } from "./renderer";
 
-const DATE = "2026-12-27";
-/** The real hole for that day, on a sunny day. */
-const hole: GolfHole = { ...holeFor(DATE, 0), weather: "sunny" };
-const at = (s: number, d = 0): Vec2 => ({ x: (hole.pin.x * s) / hole.length + d, y: s });
-const SPOTS: Record<string, Vec2> = {
-  Tee: hole.tee,
-  "Under the trees": at(205, -4),
-  "Bunker shot": { x: hole.sand[0].x, y: hole.sand[0].y - 1 },
-  "Across the pond": at(336, 4),
-  Greenside: at(hole.length - 24, 6),
-};
+const ask = new URLSearchParams(location.search);
+const ITEMS = Object.keys(SPECS) as ItemId[];
+const KINDS = Object.keys(FEATURES) as HoleFeature[];
+
+function build(feature: HoleFeature, theme: string, weather: string, seed: number, extra: ItemId) {
+  const pars = FEATURES[feature].pars;
+  const h: GolfHole = generateHole(1000 + seed * 77, {
+    level: 2,
+    par: pars[seed % pars.length],
+    feature,
+    ...(theme ? { look: { theme: theme as ThemeId, weather: "sunny" as const } } : {}),
+  });
+  h.kit = 3;
+  if (weather) h.weather = weather as WeatherId;
+  const bag: ItemId[] = ["driver", extra, "frisbee", "croquet"];
+  h.bag = [...new Set(bag)];
+  return h;
+}
 
 function Sandbox() {
-  const [course, setCourse] = useState<Course | null>(null);
-  const [share, setShare] = useState(0);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [spot, setSpot] = useState("Tee");
+  const [kind, setKind] = useState<HoleFeature>((ask.get("f") as HoleFeature) ?? "classic");
+  const [theme, setTheme] = useState(ask.get("t") ?? "");
+  const [weather, setWeather] = useState(ask.get("w") ?? "");
+  const [extra, setExtra] = useState<ItemId>((ask.get("i") as ItemId) ?? "boomerang");
+  const [seed, setSeed] = useState(Number(ask.get("s") ?? 0));
   const [run, setRun] = useState(0);
-  const [tier, setTier] = useState("auto");
-  const [save, setSave] = useState<RoundSave>(() => freshRound(hole));
-  const [over, setOver] = useState(false);
-  const read = useRef<HTMLSpanElement>(null);
-
-  // (Kept out of the effect's cleanup dance: one course for the life of the page.)
-  const made = useMemo(() => createCourse(hole, setShare), []);
-  useEffect(() => {
-    made.then(
-      (c) => {
-        useCourse(c);
-        (window as unknown as { COURSE: Course }).COURSE = c;
-        setCourse(c);
-      },
-      (e: Error) => {
-        console.error(e);
-        setProblem(
-          e.message === "no-webgl2"
-            ? "This browser has 3D graphics (WebGL 2) turned off, and style B needs it."
-            : `The course could not be drawn: ${e.message.slice(0, 200)}`,
-        );
-      },
-    );
-  }, [made]);
-  useEffect(() => {
-    if (!course) return;
-    const t = window.setInterval(() => {
-      const s = course.stats;
-      if (read.current)
-        read.current.textContent = `${s.fps || "–"} fps · ${TIERS[s.tier].name} quality · ready in ${(s.loadMs / 1000).toFixed(1)} s · ${Math.round(s.triangles / 1000)}k triangles`;
-    }, 500);
-    return () => window.clearInterval(t);
-  }, [course]);
-
-  const go = (name: string) => {
-    setSpot(name);
-    setSave({ ...freshRound(hole), spot: { ...SPOTS[name] } });
-    setOver(false);
-    setRun((r) => r + 1);
-  };
-
+  const hole = useMemo(
+    () => build(kind, theme, weather, seed, extra),
+    [kind, theme, weather, seed, extra],
+  );
+  const id = `${kind}|${theme}|${weather}|${seed}|${extra}|${run}`;
   return (
     <div className="lab">
       <header>
-        <select id="spot" aria-label="Play from" value={spot} onChange={(e) => go(e.target.value)}>
-          {Object.keys(SPOTS).map((s) => (
-            <option key={s}>{s}</option>
-          ))}
-        </select>
         <select
-          id="quality"
-          aria-label="Quality"
-          value={tier}
-          onChange={(e) => {
-            setTier(e.target.value);
-            course?.setTier(e.target.value === "auto" ? null : Number(e.target.value));
-          }}
+          aria-label="Hole"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as HoleFeature)}
         >
-          <option value="auto">Auto quality</option>
-          {TIERS.map((t, i) => (
-            <option key={t.name} value={i}>
-              {t.name}
+          {KINDS.map((k) => (
+            <option key={k} value={k}>
+              {FEATURES[k].name}
             </option>
           ))}
         </select>
-        <button type="button" onClick={() => go(spot)}>
+        <select aria-label="Park" value={theme} onChange={(e) => setTheme(e.target.value)}>
+          <option value="">Its own park</option>
+          {(Object.keys(THEMES) as ThemeId[]).map((k) => (
+            <option key={k} value={k}>
+              {THEMES[k].name}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Weather" value={weather} onChange={(e) => setWeather(e.target.value)}>
+          <option value="">Its own weather</option>
+          {(Object.keys(WEATHER) as WeatherId[]).map((k) => (
+            <option key={k} value={k}>
+              {WEATHER[k].name}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Extra item"
+          value={extra}
+          onChange={(e) => setExtra(e.target.value as ItemId)}
+        >
+          {ITEMS.map((k) => (
+            <option key={k} value={k}>
+              {SPECS[k].name}
+            </option>
+          ))}
+        </select>
+        <button type="button" onClick={() => setSeed((s) => s + 1)}>
+          New hole
+        </button>
+        <button type="button" onClick={() => setRun((r) => r + 1)}>
           Restart
         </button>
       </header>
       <main>
-        {course && (
-          <div className="pt-root">
-            <PuttyPlay
-              key={run}
-              hole={hole}
-              save={save}
-              onSave={setSave}
-              onFinished={() => setOver(true)}
-              intro={run === 0}
-              title="Putty · Parkland, par 5"
-            />
-          </div>
-        )}
-        {over && (
-          <div className="over">
-            <strong>{scoreName(save.strokes, hole.par, save.holed)}</strong>
-            <span>
-              {save.strokes} strokes, par {hole.par}
-            </span>
-            <button type="button" onClick={() => go("Tee")}>
-              Play again
-            </button>
-          </div>
-        )}
-        <div className={`card${course ? " gone" : ""}`}>
-          <h1>Putty in 3D</h1>
-          <p>Parkland · par 5 · {Math.round(hole.length)} m</p>
-          {problem ? (
-            <p role="alert">{problem}</p>
-          ) : (
-            <progress max={1} value={share} aria-label="Getting the course ready" />
-          )}
-        </div>
+        <Round key={id} hole={hole} onAgain={() => setRun((r) => r + 1)} />
       </main>
-      <footer>
-        <span ref={read}>Getting the course ready</span>
-      </footer>
     </div>
   );
 }
-createRoot(document.getElementById("root") as HTMLElement).render(<Sandbox />);
+
+function Round({ hole, onAgain }: { hole: GolfHole; onAgain: () => void }) {
+  const [save, setSave] = useState<RoundSave>(() => freshRound(hole));
+  const [over, setOver] = useState(false);
+  return (
+    <>
+      <div className="pt-root">
+        <PuttyPlay
+          hole={hole}
+          save={save}
+          onSave={setSave}
+          onFinished={() => setOver(true)}
+          intro={!ask.has("skip")}
+          title="Putty"
+        />
+      </div>
+      {over && (
+        <div className="over">
+          <strong>{scoreName(save.strokes, hole.par, save.holed)}</strong>
+          <span>
+            {save.strokes} strokes, par {hole.par}
+          </span>
+          <button type="button" onClick={onAgain}>
+            Play again
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+// For taking pictures from a script: the course by itself, from any camera.
+Object.assign(window, {
+  putty: {
+    build,
+    groundZ,
+    simulate,
+    swing,
+    scene: () => import("../../../../packages/engine/src/games/putty/scene/renderer"),
+    aids: () => import("../../../../packages/engine/src/games/putty/holeRender"),
+    camera: () => import("../../../../packages/engine/src/games/putty/render"),
+    line: () => import("../../../../packages/engine/src/games/putty/hole"),
+  },
+});
+if (!ask.has("shots"))
+  createRoot(document.getElementById("root") as HTMLElement).render(<Sandbox />);

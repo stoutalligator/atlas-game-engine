@@ -21,6 +21,7 @@ import {
   treeAt,
   treeShape,
 } from "./hole.js";
+import { realCarry, realReach, simulateReal } from "./physics.js";
 
 export type ItemId =
   | "driver"
@@ -436,9 +437,15 @@ const KIT2: Partial<Record<ItemId, Partial<ItemSpec>>> = {
   football: { roll: 6.5 },
 };
 
+/** With real physics (kit 3) distances come from each item's own flight (physics.ts); only the lies' toll is set here. */
+const KIT3: Partial<Record<ItemId, Partial<ItemSpec>>> = {
+  driver: KIT2.driver,
+  frisbee: KIT2.frisbee,
+};
+
 /** An item's numbers on a hole. */
 export function specOf(item: ItemId, h?: Pick<GolfHole, "kit">): ItemSpec {
-  const tuned = h?.kit === 2 ? KIT2[item] : undefined;
+  const tuned = h?.kit === 3 ? KIT3[item] : h?.kit === 2 ? KIT2[item] : undefined;
   return tuned ? { ...SPECS[item], ...tuned } : SPECS[item];
 }
 
@@ -628,7 +635,10 @@ export type EventKind =
   | "sand"
   | "splash"
   | "cup"
-  | "oob";
+  | "oob"
+  /** Off the flagstick, and round the cup's edge and out (real physics only). */
+  | "pin"
+  | "lip";
 
 export interface ShotEvent {
   t: number;
@@ -643,6 +653,9 @@ export interface Frame {
   z: number;
   /** Heading of travel. */
   h: number;
+  /** With real physics: how it's turning (rad/s, about each axis), and a flat thing's upward side. */
+  w?: [number, number, number];
+  n?: [number, number, number];
 }
 
 export interface ShotResult {
@@ -667,6 +680,7 @@ export function carryFor(
   s: Pick<Swing, "power" | "loft" | "spiral"> & { aim?: number },
   h?: Partial<Pick<GolfHole, "gravity" | "murk" | "kit" | "wind">>,
 ): number {
+  if (h?.kit === 3) return realCarry(item, lie, s, h);
   const S = specOf(item, h);
   const p = Math.max(0, s.power);
   let c = S.carry * p * (S.lie[lie] ?? 1) * flightScale(h);
@@ -686,8 +700,9 @@ export function carryFor(
 export function reach(
   item: ItemId,
   lie: Lie = "fairway",
-  h?: Partial<Pick<GolfHole, "gravity" | "ice" | "murk" | "kit">>,
+  h?: Partial<Pick<GolfHole, "gravity" | "ice" | "murk" | "kit" | "theme" | "weather">>,
 ): number {
+  if (h?.kit === 3) return realReach(item, lie, h);
   const run = decelOn(h, "fairway");
   if (groundOnly(item)) return (rollSpeedOf(item) ** 2 / (2 * rollDecel(h, lie, item))) | 0;
   const S = specOf(item, h);
@@ -734,7 +749,7 @@ const ISLE_TAPER: [number, number][] = [
 ];
 
 /** Whether a point `depth` metres under an island's top is inside its rock. */
-function inIsleRock(d: Deck, x: number, y: number, depth: number): boolean {
+export function inIsleRock(d: Deck, x: number, y: number, depth: number): boolean {
   const k = 0.5 + d.hw / 60;
   const c = Math.cos(d.rot);
   const sn = Math.sin(d.rot);
@@ -761,6 +776,7 @@ export function simulate(
   sw: Swing,
   opts: SimOptions = {},
 ): ShotResult {
+  if (h.kit === 3) return simulateReal(h, from, item, sw, opts);
   const dt = opts.dt ?? 1 / 240;
   const record = opts.record ?? true;
   const S = specOf(item, h);
@@ -1196,5 +1212,7 @@ export function frameAt(r: ShotResult, t: number): Frame {
     y: a.y + (b.y - a.y) * u,
     z: a.z + (b.z - a.z) * u,
     h: b.h,
+    ...(b.w ? { w: b.w } : null),
+    ...(b.n ? { n: b.n } : null),
   };
 }
