@@ -4,11 +4,11 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { gameAccent, gameArt } from "@/lib/siteArt";
-import { GameStatusChip } from "./GameStatusChip";
-import { ChevronIcon, ClockIcon, LockIcon } from "./Icons";
+import { GameStatusAction, GameStatusChip } from "./GameStatusChip";
+import { ArrowIcon, ClockIcon, LockIcon } from "./Icons";
 
 export type CardMode =
-  /** Today's game: status chip and "Play today". */
+  /** Today's game: status chip, and "Play" or "View result". */
   | "today"
   /** An earlier pack the player may open (Games Pass): "Play". */
   | "open"
@@ -19,21 +19,19 @@ export type CardMode =
 export function GameCard({
   game,
   mode = "today",
-  span = 2,
+  lineup = [game.id],
 }: {
   game: GameInfo;
   mode?: CardMode;
-  /** Columns of the six-column grid this card takes on wide screens. */
-  span?: number;
+  /** Every game shown with this one, in order: decides which is "Next up". */
+  lineup?: string[];
 }) {
   const art = gameArt(game.id);
   const href = mode === "locked" ? "/premium" : `/play/${game.id}`;
-  const action = mode === "today" ? "Play today" : mode === "open" ? "Play" : "Games Pass";
   return (
     <Link
       href={href}
       className="g-card"
-      data-span={span}
       style={{ "--accent": gameAccent(game.id) } as React.CSSProperties}
     >
       <div className="g-card-art">
@@ -42,7 +40,7 @@ export function GameCard({
             src={art.src}
             alt=""
             fill
-            sizes="(max-width: 640px) 120px, (max-width: 1024px) 50vw, 33vw"
+            sizes="(max-width: 700px) 140px, (max-width: 1100px) 33vw, 400px"
           />
         ) : (
           <span className="g-card-art-icon">
@@ -58,21 +56,26 @@ export function GameCard({
             <ClockIcon />
             {game.minutes}
           </span>
-          <span className="g-card-cta" aria-hidden="true">
-            {mode === "locked" && <LockIcon />}
-            {action}
-            <ChevronIcon />
-          </span>
+          {mode === "today" ? (
+            <GameStatusAction game={game.id} />
+          ) : mode === "open" ? (
+            <span className="g-card-cta g-card-cta-play">
+              Play <ArrowIcon />
+            </span>
+          ) : (
+            <span className="g-card-cta">
+              <LockIcon /> Games Pass
+            </span>
+          )}
         </div>
       </div>
       <span className="g-card-chip">
         {mode === "today" ? (
-          <GameStatusChip game={game.id} />
+          <GameStatusChip game={game.id} lineup={lineup} />
         ) : mode === "locked" ? (
           <span className="g-chip g-chip-muted">Pass</span>
         ) : null}
       </span>
-      <ChevronIcon className="g-card-chevron" />
     </Link>
   );
 }

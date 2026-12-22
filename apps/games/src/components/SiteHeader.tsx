@@ -3,14 +3,14 @@ import Image from "next/image";
 import Link from "next/link";
 
 import { authOptions } from "@/lib/auth";
-import { MainNav, MobileMenu } from "./SiteNav";
+import { AccountMenu, MainNav, MobileMenu } from "./SiteNav";
 
-/** The site header: brand at left, sections in the middle, account actions at right (a menu on phones). */
+/** The site header: brand at left, sections and account at right (one menu on phones). */
 export async function SiteHeader() {
   const session = await getServerSession(authOptions);
   const account = session
-    ? { signedIn: true as const, admin: session.user.role === "ADMIN" }
-    : { signedIn: false as const, admin: false };
+    ? { signedIn: true, admin: session.user.role === "ADMIN" }
+    : { signedIn: false, admin: false };
   return (
     <header className="g-header">
       <div className="g-header-inner">
@@ -26,6 +26,7 @@ export async function SiteHeader() {
           <span className="g-brand-word">ATLAS Games</span>
         </Link>
         <MainNav />
+        <AccountMenu {...account} />
         <MobileMenu {...account} />
       </div>
     </header>
@@ -48,6 +49,7 @@ export function SiteFooter() {
           <span className="g-brand-word">ATLAS Games</span>
         </Link>
         <nav aria-label="Footer" className="g-footer-links">
+          <Link href="/premium">Games Pass</Link>
           <a href="https://study-atlas.com/terms">Terms</a>
           <a href="https://study-atlas.com/privacy">Privacy</a>
           <a href="https://study-atlas.com">ATLAS study site</a>
