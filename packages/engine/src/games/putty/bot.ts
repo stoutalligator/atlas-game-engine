@@ -71,8 +71,16 @@ export function bestShot(h: GolfHole, from: Vec2, bag: ItemId[], dt = 1 / 60): P
     targets.push(Math.atan2(p.y - from.y, p.x - from.x));
   }
   let best: Plan | null = null;
+  /** The least a shot could cost that went `far` metres straight at the pin and stopped on the fairway. */
+  const hope = (far: number, rest: ItemId[]) => {
+    const left = Math.max(0, d - far) / Math.max(1, d);
+    const at = { x: h.pin.x + (from.x - h.pin.x) * left, y: h.pin.y + (from.y - h.pin.y) * left };
+    return 1 + estimate(h, at, rest, "fairway");
+  };
   const seen = new Set<ItemId>();
-  for (const item of bag) {
+  // Longest first: once there's a good shot, most of the rest can be passed over unplayed.
+  const order = [...bag].sort((a, b) => reach(b, lie, h) - reach(a, lie, h));
+  for (const item of order) {
     if (seen.has(item)) continue;
     seen.add(item);
     const rest = bag.filter((_, k) => k !== bag.indexOf(item));
@@ -108,6 +116,8 @@ export function bestShot(h: GolfHole, from: Vec2, bag: ItemId[], dt = 1 / 60): P
         for (const power of tries) {
           if (item === "croquet" && d > 40) continue;
           if (groundOnly(item) && r < d * 0.25) continue;
+          // (Wind, slopes and roll can take a shot half as far again as its reach.)
+          if (best && hope((batted ? 1 : power) * r * 1.5 + 8, rest) >= best.cost - 1e-9) continue;
           for (const loft of lofts) {
             for (const curve of curves) {
               const sw = swing(base + off, power, { loft, curve, bendsBack: curve !== 0 });

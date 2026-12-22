@@ -11,11 +11,14 @@ import {
   type Vec2,
   deckHalf,
   fairwayHalfAt,
+  fairwayMidAt,
   groundZ,
   islesOf,
+  patchEdge,
   pointAlong,
   seaOn,
   shoreAt,
+  splitAt,
 } from "./hole.js";
 import { type Holiday, drawHolidayOverlay } from "./holiday.js";
 import { type ItemId, type ShotResult, frameAt } from "./items.js";
@@ -165,11 +168,7 @@ function patchPts(
   grow = 0,
 ): V3[] {
   return Array.from({ length: n }, (_, k) => {
-    const a = (k / n) * Math.PI * 2;
-    const u = Math.cos(a) * (p.rx + grow);
-    const v = Math.sin(a) * (p.ry + grow);
-    const x = p.x + u * Math.cos(p.rot) - v * Math.sin(p.rot);
-    const y = p.y + u * Math.sin(p.rot) + v * Math.cos(p.rot);
+    const { x, y } = patchEdge(p, (k / n) * Math.PI * 2, grow);
     return [x, y, typeof z === "number" ? z : z(x, y)] as V3;
   });
 }
@@ -338,14 +337,20 @@ export function drawPlan(
   const X = (p: Vec2) => ox + rx(p) * k;
   // Screen y grows down; the hole runs from the tee at the bottom.
   const Y = (p: Vec2) => hh - (oy + ry(p) * k);
-  const band = (from: number, to: number, half: (s: number) => number, color: string) => {
+  const band = (
+    from: number,
+    to: number,
+    half: (s: number) => number,
+    color: string,
+    mid = (_s: number) => 0,
+  ) => {
     ctx.fillStyle = color;
     ctx.beginPath();
     const left: Vec2[] = [];
     const right: Vec2[] = [];
     for (let s = from; s <= to; s += 4) {
-      left.push(offsetAt(h, s, half(s)));
-      right.push(offsetAt(h, s, -half(s)));
+      left.push(offsetAt(h, s, mid(s) + half(s)));
+      right.push(offsetAt(h, s, mid(s) - half(s)));
     }
     [...left, ...right.reverse()].forEach((p, i) =>
       i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p)),
@@ -353,10 +358,20 @@ export function drawPlan(
     ctx.closePath();
     ctx.fill();
   };
+  /** The fairway: its pieces, wandering and pinching, and the island a split one goes round. */
+  const fairway = () => {
+    const half = (s: number) => fairwayHalfAt(h, s);
+    const mid = (s: number) => fairwayMidAt(h, s);
+    const cuts = [h.fairwayFrom, ...(h.fairway?.gaps ?? []).flat(), h.length];
+    for (let i = 0; i < cuts.length; i += 2)
+      if (cuts[i + 1] > cuts[i]) band(cuts[i], cuts[i + 1], half, fairColor(theme), mid);
+    const split = h.fairway?.split;
+    if (split) band(split.from, split.to, (s) => splitAt(h, s), roughColor(theme), mid);
+  };
   const ellipse = (p: Patch, color: string, grow = 0) => {
     ctx.fillStyle = color;
     ctx.beginPath();
-    patchPts(p, 0, 28, grow).forEach(([x, y], i) =>
+    patchPts(p, 0, p.shape ? 48 : 28, grow).forEach(([x, y], i) =>
       i ? ctx.lineTo(X({ x, y }), Y({ x, y })) : ctx.moveTo(X({ x, y }), Y({ x, y })),
     );
     ctx.closePath();
@@ -401,7 +416,7 @@ export function drawPlan(
     ctx.fill(decks);
     ctx.save();
     ctx.clip(decks);
-    band(h.fairwayFrom, h.length, (s) => fairwayHalfAt(h, s), fairColor(theme));
+    fairway();
     ctx.restore();
   } else if (h.oases) {
     // Sand right across, grass only on the oases.
@@ -412,7 +427,7 @@ export function drawPlan(
     }
   } else {
     band(-18, h.length + 38, () => h.corridor, roughColor(theme));
-    band(h.fairwayFrom, h.length, (s) => fairwayHalfAt(h, s), fairColor(theme));
+    fairway();
   }
   for (const side of [1, -1] as const) {
     if (!seaOn(sea, side)) continue;

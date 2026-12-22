@@ -14,7 +14,9 @@ import {
   groundZ,
   islesOf,
   onDeck,
+  onFairway,
   pastShore,
+  patchEdge,
   pointAlong,
   seaOn,
   shoreAt,
@@ -393,6 +395,10 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
     return [...ring.map((q) => lo - q).reverse(), ...out, ...ring.map((q) => hi + q)];
   };
   const span = (p: Patch, k: "x" | "y", q: number): [number, number, number] => {
+    if (p.shape) {
+      const at = Array.from({ length: 24 }, (_, i) => patchEdge(p, (i / 24) * Math.PI * 2, 4)[k]);
+      return [Math.min(...at), Math.max(...at), q];
+    }
     const c = Math.abs(Math.cos(p.rot));
     const s = Math.abs(Math.sin(p.rot));
     const r = (k === "x" ? p.rx * c + p.ry * s : p.rx * s + p.ry * c) + 4;
@@ -401,17 +407,22 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
   const small = [...h.sand, h.green].flatMap((p) => [p]);
   // Cliffs and canyon walls need closer rows than rolling land.
   const steep = walled || sea ? 2 : 3;
+  // (Bunkers of every shape cover more ground, and their dips are shallow.)
+  const close = (p: Patch) => (p.shape && p !== h.green ? 1.9 : 1.1);
   const X = lines(
     box.x0,
     box.x1,
-    [...small.map((p) => span(p, "x", 1.1)), ...h.water.map((p) => span(p, "x", 2.2))],
+    [
+      ...small.map((p) => span(p, "x", close(p))),
+      ...h.water.map((p) => span(p, "x", p.bank ? 3 : 2.2)),
+    ],
     steep,
   );
-  const Y = lines(
-    box.y0,
-    box.y1,
-    [...small, ...h.water].map((p) => span(p, "y", 1.1)),
-  );
+  const Y = lines(box.y0, box.y1, [
+    ...small.map((p) => span(p, "y", close(p))),
+    // (A big lake's gentle banks need no closer rows.)
+    ...h.water.map((p) => span(p, "y", p.bank ? 3 : 1.1)),
+  ]);
   const wave = (x: number, y: number) =>
     Math.sin(x / 210 + 1.3) * Math.cos(y / 260 + 0.4) * 0.5 +
     Math.sin(x / 97 + y / 130) * 0.28 +
@@ -604,19 +615,8 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
     const v: number[] = [w.x, w.y, w.z ?? 0, 0, 0, 1, 0, 0];
     const idx: number[] = [];
     for (let k = 0; k <= 64; k++) {
-      const a = (k / 64) * Math.PI * 2;
-      const u = Math.cos(a) * (w.rx + 1.5);
-      const t = Math.sin(a) * (w.ry + 1.5);
-      v.push(
-        w.x + u * Math.cos(w.rot) - t * Math.sin(w.rot),
-        w.y + u * Math.sin(w.rot) + t * Math.cos(w.rot),
-        w.z ?? 0,
-        0,
-        0,
-        1,
-        0,
-        0,
-      );
+      const c = patchEdge(w, (k / 64) * Math.PI * 2, 1.5);
+      v.push(c.x, c.y, w.z ?? 0, 0, 0, 1, 0, 0);
       if (k) idx.push(0, k, k + 1);
     }
     return { o: flatObj(new Float32Array(v), new Uint32Array(idx)), w };
@@ -674,7 +674,9 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
         makers.push([`pine${v}-${q}`, () => M.pine(q, 21 + v, snowy)]);
   if (kinds.has("palm"))
     for (const v of [0, 1])
-      makers.push([`palm${v}`, () => (h.theme === "reef" ? M.kelp(v) : M.palm(31 + v))]);
+      for (const far of [0, 1])
+        if (h.theme !== "reef") makers.push([`palm${v}-${far}`, () => M.palm(31 + v, far === 1)]);
+        else if (!far) makers.push([`palm${v}-0`, () => M.kelp(v)]);
   if (kinds.has("cactus"))
     for (const v of [0, 1, 2]) makers.push([`cactus${v}`, () => M.cactus(v + 1)]);
   if (kinds.has("coral"))
@@ -733,6 +735,8 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
       const { p, a } = pointAlong(h, s);
       const x = p.x - Math.sin(a) * sd * h.corridor;
       const y = p.y + Math.cos(a) * sd * h.corridor;
+      // (Not where the other side of a sharp bend is in play.)
+      if (Math.abs(alongLine(h, x, y).d) < h.corridor - 1) continue;
       stakes.push(x, y, groundZ(h, x, y), 1, 1, 1, 1, 0);
     }
   /** Floodlights down both sides of the hole. */
@@ -744,6 +748,8 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
       const off = (k % 2 ? 1 : -1) * Math.min(h.corridor - 3, h.fairwayHalf * 1.2 + 8);
       const x = p.x - Math.sin(a) * off;
       const y = p.y + Math.cos(a) * off;
+      const at = alongLine(h, x, y);
+      if (onFairway(h, at.s, at.d)) continue;
       const z = groundZ(h, x, y);
       poles.push(x, y, z, 15, 1, 1, 1, a);
       lamps.push([x, y, z + 15]);
@@ -885,9 +891,15 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
   const lo = zLow - 6;
   const hi = zHigh + 20;
   for (const at of [pointAlong(h, -30).p, ...h.line, pointAlong(h, h.length + 70).p])
-    for (const off of [-reach, reach])
+    for (const [off, on] of [-1, 1].flatMap((a) => (h.fairway ? [-1, 1] : [0]).map((b) => [a, b])))
       for (const z of [lo, hi]) {
-        const p: V3 = [at.x - holeDir[1] * off, at.y + holeDir[0] * off, z];
+        const across = off * reach;
+        const ahead = on * reach;
+        const p: V3 = [
+          at.x - holeDir[1] * across + holeDir[0] * ahead,
+          at.y + holeDir[0] * across + holeDir[1] * ahead,
+          z,
+        ];
         [dot(p, shR), dot(p, shU), dot(p, back)].forEach((v, i) => {
           ext[i * 2] = Math.min(ext[i * 2], v);
           ext[i * 2 + 1] = Math.max(ext[i * 2 + 1], v);
@@ -935,7 +947,15 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
     ps.slice(0, n).forEach((p, i) => o.set([p.x, p.y, p.rx, p.ry], i * 4));
     return o;
   };
+  const shapes = (ps: (Patch | undefined)[], n: number) => {
+    const o = new Float32Array(n * 4);
+    ps.slice(0, n).forEach((p, i) => {
+      if (p?.shape) o.set([p.shape.bend, p.shape.amp, p.shape.n, p.shape.ph], i * 4);
+    });
+    return o;
+  };
   const isle = h.water.find((w) => w.isle)?.isle;
+  const F = h.fairway;
   const wind = 0.25 + h.wind.speed * 0.08;
   const flagA = h.wind.angle;
   for (const p of all) {
@@ -1006,6 +1026,20 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
     gl.uniform1i(L(p, "uPondN"), Math.min(4, h.water.length));
     gl.uniform4f(L(p, "uIsle"), isle?.x ?? 0, isle?.y ?? 0, isle?.rx ?? 0, isle?.ry ?? 0);
     f1(p, "uIsleR", isle?.rot ?? 0);
+    gl.uniform4fv(L(p, "uSandS"), shapes(h.sand, 16));
+    gl.uniform4fv(L(p, "uGreenS"), shapes([h.green], 1));
+    gl.uniform4fv(L(p, "uPondS"), shapes(h.water, 4));
+    gl.uniform4fv(L(p, "uIsleS"), shapes([isle], 1));
+    gl.uniform4f(L(p, "uFwV"), F?.slow ?? 0.14, F?.fast ?? 0.06, F ? 43 : 31, F ? 17 : 13);
+    gl.uniform2f(L(p, "uFwM"), F?.sway ?? 0, F?.wave ?? 1);
+    gl.uniform3f(L(p, "uSplit"), F?.split?.from ?? 1, F?.split?.to ?? 0, F?.split?.half ?? 0);
+    gl.uniform2fv(
+      L(p, "uGap"),
+      Float32Array.from(
+        { length: 6 },
+        (_, i) => F?.gaps?.[i >> 1]?.[i % 2] ?? (i % 2 ? -1e6 : 1e6),
+      ),
+    );
     gl.uniform4f(L(p, "uFw"), h.fairwayHalf, h.wobble, h.fairwayFrom, h.length);
     f1(p, "uCorr", h.corridor);
     gl.uniform2f(L(p, "uPin"), h.pin.x, h.pin.y);
@@ -1052,7 +1086,8 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
         const reach = lod * crowd;
         const by = d < 24 * reach ? 0 : d < 85 * reach ? 1 : d < 190 * reach ? 2 : 3;
         put(`${p.kind}${p.v % 2}-${Math.min(p.kind === "tree" ? 3 : 2, Math.max(coarse, by))}`, p);
-      } else if (p.kind === "palm") put(`palm${p.v % 2}`, p);
+      } else if (p.kind === "palm")
+        put(`palm${p.v % 2}-${h.theme !== "reef" && (coarse || d > 55 * lod) ? 1 : 0}`, p);
       else if (d < (p.kind === "flowers" ? 90 : p.s > 2.5 ? 700 : 220) * Math.max(0.6, lod)) {
         const many = VARIETIES[p.kind];
         put(many ? `${p.kind}${p.v % many}` : p.kind, p);

@@ -270,7 +270,7 @@ describe("Putty holes", () => {
   });
 
   it("has the right ground in the right places", () => {
-    const h = holeFor("2027-01-04");
+    const h = holeFor("2027-01-05");
     expect(lieAt(h, h.tee.x, h.tee.y)).toBe("tee");
     expect(lieAt(h, h.pin.x, h.pin.y)).toBe("green");
     // Way off to the side is out of bounds.

@@ -90,11 +90,12 @@ vec3 litAt(vec3 alb,vec3 n,float sh,float ao,vec3 p){
 /** What the ground is at a point, per pixel, from the hole's own shapes. */
 export const GROUND = `
 #define MAXE 16
-uniform vec4 uSand[MAXE]; uniform float uSandR[MAXE]; uniform int uSandN;
-uniform vec4 uGreen; uniform float uGreenR;
-uniform vec4 uPond[4]; uniform float uPondR[4]; uniform float uPondZ[4]; uniform int uPondN;
-uniform vec4 uIsle; uniform float uIsleR;
+uniform vec4 uSand[MAXE]; uniform float uSandR[MAXE]; uniform vec4 uSandS[MAXE]; /* shapes: bend, lobes deep, how many, where */ uniform int uSandN;
+uniform vec4 uGreen; uniform float uGreenR; uniform vec4 uGreenS;
+uniform vec4 uPond[4]; uniform float uPondR[4]; uniform vec4 uPondS[4]; uniform float uPondZ[4]; uniform int uPondN;
+uniform vec4 uIsle; uniform float uIsleR; uniform vec4 uIsleS;
 uniform vec4 uFw; /* half, wobble, from, length */
+uniform vec4 uFwV; /* how much its width varies slowly and quickly, and over what lengths */ uniform vec2 uFwM; /* wander: how far, over what length */ uniform vec3 uSplit; uniform vec2 uGap[3];
 uniform float uCorr; uniform vec2 uPin; uniform vec2 uTee;
 uniform vec3 cFair,cRough,cGreen,cOut,cSand,cFar,cRock;
 const vec3 cDeepBank=vec3(.05,.16,.24);
@@ -107,13 +108,29 @@ vec4 gnd(vec2 p){
   return mix(mix(texelFetch(uGnd,i,0),texelFetch(uGnd,i+ivec2(1,0),0),f.x),mix(texelFetch(uGnd,i+ivec2(0,1),0),texelFetch(uGnd,i+ivec2(1,1),0),f.x),f.y);
 }
 float oasis(vec2 p);
-/* signed distance to an ellipse's edge (negative inside), about */
-float ell(vec4 e,float r,vec2 p){
+/* signed distance to a patch's edge (negative inside), about: an ellipse, bent and lobed by its shape */
+float ell(vec4 e,float r,vec4 sh,vec2 p){
   float c=cos(r),s=sin(r); vec2 d=p-e.xy; vec2 q=vec2(d.x*c+d.y*s,-d.x*s+d.y*c);
-  float k=length(q/e.zw); return k*(k-1.)/max(length(q/(e.zw*e.zw)),1e-4);
+  float f=1.,st=1.;
+  if(sh.z>0.){
+    float uu=q.x/e.z; q.y-=sh.x*e.w*(min(2.2,uu*uu)-.4);
+    float dv=uu*uu<2.2?2.*sh.x*e.w*uu/e.z:0.; st=1./sqrt(1.+dv*dv);
+    vec2 w=q/e.zw; if(dot(w,w)<16.){ float t=atan(w.y,w.x); f=1.+sh.y*(cos(sh.z*t+sh.w)+.35*cos((sh.z+1.)*t+sh.w*2.3)); }
+  }
+  float k=length(q/e.zw); return st*k*(k-f)/max(length(q/(e.zw*e.zw)),1e-4);
 }
 float oasis(vec2 p){ float r=9.; for(int i=0;i<uOasisN;i++){ float c=cos(uOasisR[i]),s=sin(uOasisR[i]); vec2 d=p-uOasis[i].xy; r=min(r,length(vec2(d.x*c+d.y*s,-d.x*s+d.y*c)/uOasis[i].zw)); } return r; }
-float fwHalf(float s){return uFw.x*(1.+.14*sin(s/31.+uFw.y)+.06*sin(s/13.+uFw.y*2.));}
+float fwHalf(float s){return uFw.x*(1.+uFwV.x*sin(s/uFwV.z+uFw.y)+uFwV.y*sin(s/uFwV.w+uFw.y*2.));}
+/* signed distance to the fairway's edge (negative on it): it can wander, split round an island and break off */
+float fwEdge(vec2 sd){
+  float s=sd.x,isle=0.;
+  float mid=uFwM.x*sin(s/uFwM.y+uFw.y*3.)*smoothstep(20.,90.,s)*smoothstep(15.,85.,uFw.w-s);
+  if(s>uSplit.x&&s<uSplit.y) isle=uSplit.z*pow(sin(3.14159*(s-uSplit.x)/(uSplit.y-uSplit.x)),.7);
+  float off=abs(sd.y-mid); float d=max(off-fwHalf(s)-isle,max(uFw.z-s,s-uFw.w));
+  if(isle>0.) d=max(d,isle-off);
+  for(int i=0;i<3;i++) d=max(d,min(s-uGap[i].x,uGap[i].y-s));
+  return d;
+}
 `;
 export const GROUND_COL = `
 float edge(float d){float w=max(fwidth(d),.03);return 1.-smoothstep(-w,w,d);}
@@ -123,8 +140,7 @@ Gr ground(vec3 p,vec2 sd,float up){
   float D=length(p-uCam);
   vec4 big=nz(p.xy/190.), mid=nz(p.xy/37.+.3), fine=nz(p.xy/6.1), tiny=nz(p.xy/1.3+.5);
   float wob=(mid.r-.5)*1.2;
-  float fw=abs(sd.y)-fwHalf(sd.x);
-  fw=max(fw,max(uFw.z-sd.x,sd.x-uFw.w));
+  float fw=fwEdge(sd);
   float tee=max(abs(p.x-uTee.x)-4.,abs(p.y-uTee.y-1.)-5.);
   /* rough and what lies past the boundary */
   float out_=smoothstep(uCorr-3.,uCorr+7.,abs(sd.y)+wob*5.);
@@ -194,13 +210,13 @@ Gr ground(vec3 p,vec2 sd,float up){
   { float e=gnd(p.xy).a+(mid.r-.5)*1.5; float bch=smoothstep(-6.5,-5.,e)*smoothstep(.62,.78,up); vec3 bs=cSand*(.88+.2*mid.r)*mix(1.,.62,smoothstep(-1.6,-.2,e)); g.c=mix(g.c,bs,bch); g.tall*=1.-bch; g.sand=max(g.sand,bch); }
 #endif
   /* fringe, green */
-  float gd=ell(uGreen,uGreenR,p.xy);
+  float gd=ell(uGreen,uGreenR,uGreenS,p.xy);
   float fr=edge(gd-1.8); g.c=mix(g.c,mix(cFair,cGreen,.45)*(.9+.2*fine.b),fr); g.tall*=1.-fr;
   vec2 gs=p.xy-uGreen.xy; float ck=smoothstep(-.12,.12,sin(gs.x*2.1+gs.y*.9))*.5+smoothstep(-.12,.12,sin(gs.y*2.1-gs.x*.9))*.5;
   g.c=mix(g.c,cGreen*mix(.95,1.06,ck)*(.95+.1*fine.b),edge(gd));
   /* bunkers: a grass lip rolled over a shaded face, raked sand */
   for(int i=0;i<uSandN;i++){
-    float e=ell(uSand[i],uSandR[i],p.xy)+(fine.r-.5)*.5;
+    float e=ell(uSand[i],uSandR[i],uSandS[i],p.xy)+(fine.r-.5)*.5;
     if(e>2.) continue;
     float m=edge(e); vec2 dir=normalize(p.xy-uSand[i].xy);
     vec3 sc=cSand*(.94+.12*mid.r);
@@ -214,7 +230,7 @@ Gr ground(vec3 p,vec2 sd,float up){
   }
   /* wet sandy banks */
   for(int i=0;i<uPondN;i++){
-    float e=ell(uPond[i],uPondR[i],p.xy);
+    float e=ell(uPond[i],uPondR[i],uPondS[i],p.xy);
     float hgt=p.z-uPondZ[i];
     if(e<6.){
       float bank=1.-smoothstep(.16,.5,hgt+(fine.r-.5)*.3);
@@ -267,7 +283,7 @@ void main(){
   float back=pow(max(dot(v,uSun),0.),3.);
   c+=g.c*uSunCol*back*sh*(1.-g.sand)*.35;
 #ifdef ICE
-  { float fwi=abs(vSd.y)-fwHalf(vSd.x); if(fwi<0.&&vSd.x>uFw.z&&vSd.x<uFw.w&&ell(uGreen,uGreenR,vP.xy)>1.8){ vec3 h=normalize(uSun-v); c+=uSunCol*pow(max(dot(n,h),0.),140.)*.8*sh; c=mix(c,skyGrad(reflect(v,n)),.12+.4*pow(1.-max(dot(n,-v),0.),4.)); } }
+  { if(fwEdge(vSd)<0.&&ell(uGreen,uGreenR,uGreenS,vP.xy)>1.8){ vec3 h=normalize(uSun-v); c+=uSunCol*pow(max(dot(n,h),0.),140.)*.8*sh; c=mix(c,skyGrad(reflect(v,n)),.12+.4*pow(1.-max(dot(n,-v),0.),4.)); } }
 #endif
   o=vec4(tone(haze(c,vP)),1.);
 }`;
@@ -349,11 +365,11 @@ void main(){
   if(g.a>-.4) return;
 #endif
   float past=max(abs(sd.y)-uCorr,sd.x-uFw.w-34.); if(uWild<.5&&past>-2.+fract(iR.w*9.1)*4.) return;
-  float fw=abs(sd.y)-fwHalf(sd.x); fw=max(fw,max(uFw.z-sd.x,sd.x-uFw.w));
+  float fw=fwEdge(sd);
   float tee=max(abs(w.x-uTee.x)-4.,abs(w.y-uTee.y-1.)-5.);
-  float gd=ell(uGreen,uGreenR,w); if(gd<1.9) return;
-  for(int i=0;i<uSandN;i++) if(ell(uSand[i],uSandR[i],w)<.5) return;
-  for(int i=0;i<uPondN;i++) if(ell(uPond[i],uPondR[i],w)<1.9) return;
+  float gd=ell(uGreen,uGreenR,uGreenS,w); if(gd<1.9) return;
+  for(int i=0;i<uSandN;i++) if(ell(uSand[i],uSandR[i],uSandS[i],w)<.5) return;
+  for(int i=0;i<uPondN;i++) if(ell(uPond[i],uPondR[i],uPondS[i],w)<1.9) return;
 #ifdef OASES
   float oa=oasis(w); if(oa>.99) return; bool mown=oa<.72||tee<.1; bool cut=false;
 #else
@@ -499,8 +515,8 @@ in vec3 vP; in vec3 vN; in vec2 vSd; out vec4 o;
 void main(){
   vec3 v=vP-uCam; float D=length(v); v/=D;
   float shoreD=-1e3;
-  for(int i=0;i<uPondN;i++) shoreD=max(shoreD,-ell(uPond[i],uPondR[i],vP.xy));
-  if(uIsle.z>0.) shoreD=min(shoreD,ell(uIsle,uIsleR,vP.xy));
+  for(int i=0;i<uPondN;i++) shoreD=max(shoreD,-ell(uPond[i],uPondR[i],uPondS[i],vP.xy));
+  if(uIsle.z>0.) shoreD=min(shoreD,ell(uIsle,uIsleR,uIsleS,vP.xy));
 #ifdef SEA
   if(uSea==1){ vec2 lo=uBox.xy,hi=uBox.xy+vec2(uGn-1)*uBox.z; shoreD=gnd(vP.xy).a+length(vP.xy-clamp(vP.xy,lo,hi))*uBox.w; }
 #endif

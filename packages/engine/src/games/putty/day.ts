@@ -103,7 +103,7 @@ function featuresFor(date: string): HoleFeature[] {
   const rng = mulberry32(hashString(`putty:features:${monday}`));
   for (let k = 0; k < 4; k++) rng();
   const all = (Object.keys(FEATURES) as HoleFeature[]).filter(
-    (f) => !FEATURES[f].rare && !FEATURES[f].signature,
+    (f) => !FEATURES[f].rare && !FEATURES[f].signature && monday >= (FEATURES[f].since ?? ""),
   );
   for (let i = all.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -232,6 +232,7 @@ export function holeFor(date: string, variant = 0): GolfHole {
     look: plan.look,
     par: plan.par,
     feature: plan.feature,
+    ...(date >= COURSE_EPOCH && { layout: 2 }),
   });
   if (date >= BAG_EPOCH) {
     hole.bag = dealBag(date, variant, plan.par);
@@ -254,7 +255,13 @@ export const BAG_EPOCH = "2026-12-18";
  * is part of a hole's fingerprint, so a host's pipeline has the bot look again
  * at every hole already reviewed from here on.
  */
-export const PHYSICS_EPOCH = "2027-01-11";
+export const PHYSICS_EPOCH = "2026-12-22";
+/**
+ * The first day holes are laid out with bends, greens and hazards of every
+ * shape (see layout.ts). The newer kinds of hole follow from the next Monday,
+ * `NEW_KINDS_EPOCH`, so the week they start in keeps the kinds it had.
+ */
+export const COURSE_EPOCH = PHYSICS_EPOCH;
 /** Items dealt for a hole. */
 export const BAG_SIZE = 9;
 /** Items that get a long way off the tee: every bag has one (a par 5, two). */

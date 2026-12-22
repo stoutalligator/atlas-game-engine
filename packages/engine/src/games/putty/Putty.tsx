@@ -7,7 +7,7 @@ import { GameLoading } from "../../ui/Shell.js";
 import { PuttyDay, type PuttyHistory, shareText, withDay } from "./PuttyDay.js";
 import { type RoundSave, freshRound, scoreName } from "./PuttyPlay.js";
 import { maxStrokes } from "./bot.js";
-import { dayPlan, holeFor } from "./day.js";
+import { COURSE_EPOCH, dayPlan, holeFor } from "./day.js";
 import { puttyHoleId, puttyScheduledVariant } from "./schedule.js";
 import type { PuttyProof } from "./verify.js";
 
@@ -65,7 +65,9 @@ function PuttyGame({
   note,
 }: Omit<PuttyProps, "date" | "scheduled"> & { date: string; variant: number }) {
   const hole = useMemo(() => holeFor(date, variant), [date, variant]);
-  const id = puttyHoleId(date, variant);
+  // Holes laid out the newer way are marked, so a round begun on a day's older
+  // layout (the engine updated while it was being played) starts over.
+  const id = puttyHoleId(date, variant) + (date >= COURSE_EPOCH ? "+2" : "");
   const fresh = useCallback(
     (): PuttySave => ({ ...freshRound(hole), hole: id, seconds: 0 }),
     [hole, id],
@@ -77,7 +79,9 @@ function PuttyGame({
     fresh,
   );
   // A save from another hole (the host changed the day's hole) starts over.
-  const stale = !!state && state.hole !== id;
+  // (A finished one stays finished.)
+  const stale =
+    !!state && state.hole !== id && !(state.done && state.hole === puttyHoleId(date, variant));
   useEffect(() => {
     if (stale) setState(fresh());
   }, [stale, setState, fresh]);

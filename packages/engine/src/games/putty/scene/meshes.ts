@@ -315,23 +315,24 @@ export function pine(detail: 0 | 1 | 2, seed: number, snow: boolean): MeshB {
   return m;
 }
 
-export function palm(seed: number): MeshB {
+/** A palm; `far` is a simpler one for a distance. */
+export function palm(seed: number, far = false): MeshB {
   const m = new MeshB();
   const rng = mulberry32(seed);
   const top: V3 = [0.2, 0.05, 1.86];
   const pts: V3[] = [];
   const rs: number[] = [];
-  const N = 13;
+  const N = far ? 5 : 13;
   for (let k = 0; k <= N; k++) {
     const t = k / N;
     pts.push([top[0] * t * t, top[1] * t * t, -0.05 + (top[2] + 0.05) * t]);
     rs.push((0.075 - 0.035 * t + (t < 0.1 ? (0.1 - t) * 0.4 : 0)) * (k % 2 ? 1.1 : 0.94));
   }
   const bark: V3 = [0.36, 0.22, 0.12];
-  tube(m, pts, rs, 8, (t, k) =>
+  tube(m, pts, rs, far ? 4 : 8, (t, k) =>
     shade(bark, (Math.round(t * N) % 2 ? 1.15 : 0.75) + (k % 3) * 0.05),
   );
-  for (let k = 0; k < 4; k++)
+  for (let k = 0; k < (far ? 0 : 4); k++)
     blob(
       m,
       [top[0] + Math.cos(k * 1.6) * 0.06, top[1] + Math.sin(k * 1.6) * 0.06, top[2] - 0.06],
@@ -359,7 +360,7 @@ export function palm(seed: number): MeshB {
       ];
     };
     const side: V3 = [-dy, dx, 0];
-    const segs = 13;
+    const segs = far ? 5 : 13;
     const tone0 = 0.82 + rng() * 0.3;
     for (let k = 0; k < segs; k++) {
       const t0 = k / segs;

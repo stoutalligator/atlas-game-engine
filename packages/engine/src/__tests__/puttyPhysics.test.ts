@@ -75,7 +75,7 @@ const speeds = (r: ShotResult) =>
 
 describe("Putty real physics", () => {
   it("starts on its own day, and changes the fingerprint of holes from then on", () => {
-    expect(holeFor("2027-01-10", 0).kit).toBe(2);
+    expect(holeFor("2026-12-21", 0).kit).toBe(2);
     const h = holeFor(PHYSICS_EPOCH, 0);
     expect(h.kit).toBe(3);
     expect(puttyFingerprint(h)).not.toBe(puttyFingerprint({ ...h, kit: 2 }));
