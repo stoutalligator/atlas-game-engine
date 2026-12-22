@@ -54,8 +54,8 @@ export function Leaderboard({ game, signedIn }: { game: string; signedIn: boolea
 export function LeaderboardView({
   data,
   signedIn,
-}: { data: LeaderboardData | null; signedIn: boolean }) {
-  const title = data?.kind === "allTime" ? "All-time leaderboard" : "Today's leaderboard";
+  title = data?.kind === "allTime" ? "All-time leaderboard" : "Today's leaderboard",
+}: { data: LeaderboardData | null; signedIn: boolean; title?: string }) {
   return (
     <section className="g-lb" aria-labelledby="lb-heading" aria-busy={!data}>
       <header className="g-lb-head">
@@ -79,7 +79,7 @@ export function LeaderboardView({
           ))}
         </ol>
       ) : data.rows.length === 0 && !data.me ? (
-        <p className="g-lb-empty">No one has finished yet. Be the first on the board.</p>
+        <p className="g-lb-empty">No one is on the board yet. Be the first.</p>
       ) : (
         <ol className="g-lb-list">
           {data.rows.map((r) => (

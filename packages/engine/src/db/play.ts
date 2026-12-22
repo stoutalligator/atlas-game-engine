@@ -175,6 +175,7 @@ export async function recordGameFinish(
       hints: verified.hints ?? null,
       correct: verified.correct ?? null,
       total: verified.total ?? null,
+      firstShot: verified.firstShot ?? null,
     },
   });
   return { ok: true, tags: await finishTags(db, userId, game, date) };

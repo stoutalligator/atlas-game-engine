@@ -23,6 +23,8 @@ export interface PuttyVerified {
   strokes: number;
   shots: number;
   par: number;
+  /** Metres from the tee to where the first shot stopped; null if it found water or went out. */
+  firstShot: number | null;
 }
 
 const OUTCOMES: readonly string[] = ["rest", "holed", "water", "oob"];
@@ -75,5 +77,10 @@ export function verifyPuttyRound(hole: GolfHole, proof: unknown): PuttyVerified 
   if (!holed && strokes < most && log.length < bag.length) return null;
   const final = holed ? strokes : most;
   if (proof.holed !== holed || proof.strokes !== final) return null;
-  return { holed, strokes: final, shots: log.length, par: hole.par };
+  const first = log[0] as { from: Vec2; to: Vec2; outcome: Outcome };
+  const firstShot =
+    first.outcome === "water" || first.outcome === "oob"
+      ? null
+      : Math.hypot(first.to.x - first.from.x, first.to.y - first.from.y);
+  return { holed, strokes: final, shots: log.length, par: hole.par, firstShot };
 }

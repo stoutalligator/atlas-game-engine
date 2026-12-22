@@ -158,6 +158,7 @@ export {
   doodleLeaderboard,
   driftAllTimeLeaderboard,
   puttyLeaderboard,
+  puttyLongDriveLeaderboard,
   seafarerLeaderboard,
   sharingOf,
 } from "./db/leaderboards.js";
