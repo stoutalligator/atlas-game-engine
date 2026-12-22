@@ -1,7 +1,8 @@
-import { GameIcon, getLatestPack } from "@stoutalligator/engine/catalog";
+import { getLatestPack } from "@stoutalligator/engine/catalog";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { GameBadge } from "@/components/GameBadge";
 import { ClockIcon } from "@/components/Icons";
 import { gamesOf } from "@/lib/games";
 import { gameAccent } from "@/lib/siteArt";
@@ -56,7 +57,7 @@ export default function HowToPlayPage() {
           >
             <header className="g-rule-head">
               <span className="g-rule-icon">
-                <GameIcon game={g.id} />
+                <GameBadge game={g.id} />
               </span>
               <div>
                 <h2 className="g-card-title">{g.title}</h2>

@@ -54,14 +54,14 @@ pnpm --filter games dev -p 3100                # http://localhost:3100
   playable, and only then saves it. The browser's score is never trusted.
 - Saves for signed-in players go through `syncedGameStorage` (server actions over `DailyGameSave`).
   Guests use the engine's default `localStorage`. Replays use `memoryGameStorage`.
-- `lib/dailyStatus.ts` powers the home page's "X of 5 played" strip. It combines the browser's own
+- `lib/dailyStatus.ts` powers the home page's "X of 5 complete" markers, the "Next up" chip and the main button. It combines the browser's own
   daily status with the account's play marks.
 
 ## Where things are
 
 ```
 src/app/
-  page.tsx                  home: hero, today's progress, the latest pack's cards, pack + pass panel
+  page.tsx                  home: the current pack on a map, today's progress, its game cards
   packs/, packs/[id]/       every pack; earlier packs are locked without premium
   how-to-play/              daily format + each game's rules (from the engine catalog)
   play/[game]/page.tsx      one game, today or a premium replay
@@ -72,7 +72,7 @@ src/app/
   account/                  display name, hide from leaderboards
   login/, signup/           credentials auth on public."User" (no email sent)
   admin/                    review drafts, schedule grid, Word Web stock
-src/components/             SiteHeader/SiteNav (header, footer, mobile menu), GameCard, DailyProgress,
+src/components/             SiteHeader/SiteNav (header, footer, menus), PackCover, GameCard, DailyProgress,
                             GamePlayer, ServerScoredPlayers, GuestRoundPlayer, Leaderboard, admin bits
 src/lib/
   games.ts                  premium, which packs/games a visitor may open, replay dates, packsFor
@@ -87,20 +87,27 @@ public/brand, public/art    logo, hero, game card art, pack covers
 
 ## Look and feel
 
-- The theme lives entirely in `src/app/globals.css`. Its tokens are parchment `#F6F0E5`, paper
-  `#FFF9EF`, ink `#101F3A`, Atlas blue `#1855B8`, soft blue `#DCE8F5`, gold `#F4C95D`, sage `#8EAD8B`
-  and slate `#68778B`. Headings use Fraunces and body text uses Inter, both loaded in `layout.tsx`.
+- The theme lives entirely in `src/app/globals.css`. Its tokens are parchment `#FAECD6` (with a paper grain), paper
+  `#FFF6E7`, ink `#101F3A`, Atlas blue `#235A8F`, soft blue `#DBE6EE`, coral `#BF402B` (accents and Play), gold `#F0BD55`, sage `#8EAD8B`
+  and slate `#5C6A7D`. Main buttons are ink. Headings use Source Serif 4 and body text uses Cabin, loaded in
+  `layout.tsx`. The games keep Inter.
 - Site classes start with `g-`. A few plain classes (`.panel`, `.notice`, `.muted`, `.lede`, `.board`,
   `form.auth`) style the simpler pages.
 - **Never style inside `.ag-root`.** That is the game itself. It must look the same here and on ATLAS,
   so game styling changes belong in the engine (`packages/engine/src/styles`).
-- Layouts: three cards then two on wide screens (`cardSpans` in `siteArt.ts`), two per row up to
-  1024px, horizontal cards up to 640px, and a menu button under 860px. Nothing may overflow at 320px.
+- Layouts: a pack's cards share one row on wide screens. Up to 1100px, five become three over two. Up to
+  700px they are horizontal cards in one column. A menu button replaces the navigation under 860px.
+  Nothing may overflow at 320px.
 - Accessibility: keep the skip link, landmarks, `aria-current` on navigation, visible focus, and
   `prefers-reduced-motion`. Status is never shown by colour alone.
-- **Art:** `public/art/games/<game-id>.jpg` (about 12:5), `public/art/pack-<n>.png` (about 156:184,
-  portrait) and `public/art/hero.jpg`. To replace one, use the same path. To add one, also add it to
-  `siteArt.ts`. A game or pack without art falls back to its icon on its accent colour.
+- **Art** (`public/art`). To replace a file, use the same path. To add one, also add it to `siteArt.ts`.
+  A game or pack without art falls back to its icon on its accent colour.
+  - `games/<game-id>.jpg`: 3:2, 1200×800. Keep the top-left quarter quiet (the status chip sits there) and
+    the subject near the centre (phones crop to a narrow strip).
+  - `pack-<n>.png`: the wrapper cut out on a **transparent** background, upright, portrait, about
+    1000×1400. The page adds the tilt and shadow.
+  - `hero-map.jpg`: the painting behind the home page's hero, about 3:1. Keep the left third calm for the
+    title; the top and bottom are cropped on wide screens.
 
 ## Adding to the site
 

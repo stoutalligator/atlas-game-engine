@@ -1,68 +1,66 @@
 import { getLatestPack } from "@stoutalligator/engine/catalog";
-import Image from "next/image";
+import Link from "next/link";
 
 import { DailyProgress } from "@/components/DailyProgress";
 import { GameCard } from "@/components/GameCard";
-import { HomeFeatures } from "@/components/HomeFeatures";
-import { gamesOf, isPremium } from "@/lib/games";
-import { HERO_ART, cardSpans, gameAccent } from "@/lib/siteArt";
-
-export const dynamic = "force-dynamic";
+import { ArrowIcon, LayersIcon } from "@/components/Icons";
+import { PackCover } from "@/components/PackCover";
+import { PlayTodayButton } from "@/components/PlayTodayButton";
+import { gamesOf } from "@/lib/games";
 
 const COUNT_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
 
 /** Today's games: the latest live pack, one puzzle per game per day, for everyone. */
-export default async function HomePage() {
+export default function HomePage() {
   const pack = getLatestPack();
   const games = gamesOf(pack);
-  const premium = await isPremium();
-  const spans = cardSpans(games.length);
-  // "Five daily games: golf, doodles, …" → "golf, doodles, …", for the hero line.
-  const themes = pack.tagline.includes(":")
-    ? pack.tagline.split(":")[1].trim().replace(/\.$/, "")
-    : null;
+  const lineup = games.map((g) => g.id);
 
   return (
     <>
-      <section className="g-hero">
-        <div className="g-hero-art" aria-hidden="true">
-          <Image
-            src={HERO_ART.src}
-            alt={HERO_ART.alt}
-            fill
-            priority
-            sizes="(max-width: 640px) 100vw, 60vw"
-          />
-        </div>
-        <div className="g-hero-copy">
-          <h1 className="g-hero-title">
-            A fresh set of games.
-            <br />
-            Every day.
-          </h1>
-          <p className="g-hero-lede">
-            {COUNT_WORDS[games.length] ?? games.length} daily puzzles{themes ? ` (${themes})` : ""}.
-            A new challenge for each game, every day. Play free, no account needed.
-          </p>
+      <section className="g-hero" aria-labelledby="pack-heading">
+        <div className="g-hero-inner">
+          <div className="g-hero-copy">
+            <div className="g-eyebrow g-eyebrow-accent">Current release</div>
+            <h1 id="pack-heading" className="g-hero-title">
+              {pack.title}
+            </h1>
+            <p className="g-hero-lede">
+              {COUNT_WORDS[games.length] ?? games.length} games. New puzzles daily.
+            </p>
+          </div>
+          <div className="g-hero-pack">
+            <PackCover pack={pack} size="hero" priority />
+          </div>
+          <div className="g-hero-actions">
+            <PlayTodayButton games={lineup} />
+            <Link href="/packs" className="g-textlink">
+              Browse packs
+            </Link>
+          </div>
         </div>
       </section>
 
-      <DailyProgress
-        games={games.map((g) => ({ id: g.id, title: g.title, accent: gameAccent(g.id) }))}
-      />
-
-      <section aria-labelledby="today-heading" className="g-section">
-        <h2 id="today-heading" className="g-sr">
-          Today&apos;s games
-        </h2>
-        <div className="g-grid">
-          {games.map((g, i) => (
-            <GameCard key={g.id} game={g} span={spans[i]} />
+      <section id="today" aria-labelledby="today-heading" className="g-today">
+        <div className="g-today-head">
+          <h2 id="today-heading" className="g-today-title">
+            Today’s puzzles
+          </h2>
+          <span className="g-today-pack">Inside {pack.title}</span>
+          <DailyProgress games={games.map((g) => ({ id: g.id, title: g.title }))} />
+        </div>
+        <div className="g-grid" data-count={games.length}>
+          {games.map((g) => (
+            <GameCard key={g.id} game={g} lineup={lineup} />
           ))}
         </div>
       </section>
 
-      <HomeFeatures pack={pack} premium={premium} />
+      <div className="g-archive">
+        <Link href="/packs" className="g-archive-link">
+          <LayersIcon /> Pack archive <ArrowIcon />
+        </Link>
+      </div>
     </>
   );
 }

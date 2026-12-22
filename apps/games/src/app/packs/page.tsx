@@ -3,8 +3,8 @@ import { getGameInfo } from "@stoutalligator/engine/catalog";
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { PackCover } from "@/components/HomeFeatures";
 import { ArrowIcon, LockIcon } from "@/components/Icons";
+import { PackCover } from "@/components/PackCover";
 import { isPremium } from "@/lib/games";
 
 export const dynamic = "force-dynamic";

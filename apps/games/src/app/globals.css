@@ -1,20 +1,22 @@
 /*
- * ATLAS Games site theme: warm parchment, navy ink, illustrated cards.
+ * ATLAS Games site theme: an old map. Parchment, navy ink, coral marks, illustrated cards.
  * Only this app's own markup is styled here. The games themselves render inside the engine's .ag-root and
  * keep their own styles, so they look and play the same here as on the ATLAS study site.
  */
 :root {
-  --parchment: #f6f0e5;
-  --paper: #fff9ef;
+  --parchment: #faecd6;
+  --paper: #fff6e7;
   --ink: #101f3a;
-  --blue: #1855b8;
-  --blue-deep: #10428f;
-  --soft-blue: #dce8f5;
-  --gold: #f4c95d;
+  --blue: #235a8f;
+  --blue-deep: #17436e;
+  --soft-blue: #dbe6ee;
+  --coral: #bf402b;
+  --coral-deep: #a43420;
+  --gold: #f0bd55;
   --sage: #8ead8b;
-  --slate: #68778b;
-  --line: #e3d8c4;
-  --line-strong: #cdbfa6;
+  --slate: #5c6a7d;
+  --line: #ebd5b2;
+  --line-strong: #d4b88e;
   --shadow: 0 1px 2px rgb(16 31 58 / 0.06), 0 6px 18px rgb(16 31 58 / 0.06);
   --shadow-lift: 0 2px 4px rgb(16 31 58 / 0.08), 0 12px 28px rgb(16 31 58 / 0.1);
   --radius: 14px;
@@ -24,7 +26,7 @@
   --slow: 0.45s;
   --display: var(--font-display), Georgia, "Times New Roman", serif;
   --ui: var(--font-ui), system-ui, -apple-system, "Segoe UI", sans-serif;
-  --wrap: 72rem;
+  --wrap: 80rem;
   --gutter: clamp(1rem, 4vw, 2rem);
 }
 
@@ -47,7 +49,11 @@ body {
   font-size: 1rem;
   line-height: 1.55;
   color: var(--ink);
-  background: var(--parchment);
+  /* Paper grain over the parchment. */
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .36 0 0 0 0 .16 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")
+    var(--parchment);
+  /* The hero is wider than its column. */
+  overflow-x: clip;
 }
 
 img {
@@ -170,18 +176,36 @@ h2 {
 }
 
 .g-btn-primary {
-  background: linear-gradient(180deg, #2563c9 0%, var(--blue) 55%, #134aa3 100%);
+  background: var(--ink);
   color: #fff;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 2px rgb(16 31 58 / 0.18), 0 4px 12px
-    rgb(24 85 184 / 0.22);
+  box-shadow: 0 1px 2px rgb(16 31 58 / 0.18), 0 4px 12px rgb(16 31 58 / 0.16);
 }
 
 .g-btn-primary:hover:not(:disabled) {
   color: #fff;
-  background: linear-gradient(180deg, #2a6ad3 0%, #1a5bc2 55%, var(--blue-deep) 100%);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 2px 4px rgb(16 31 58 / 0.18), 0 8px 20px
-    rgb(24 85 184 / 0.28);
+  background: #1b2f54;
+  box-shadow: 0 2px 4px rgb(16 31 58 / 0.18), 0 8px 20px rgb(16 31 58 / 0.22);
   transform: translateY(-1px);
+}
+
+.g-btn-large {
+  min-height: 3.1rem;
+  padding: 0.7rem 1.75rem;
+  font-family: var(--display);
+  font-size: 1.12rem;
+  font-weight: 700;
+}
+
+.g-textlink {
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 1.05rem;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.35em;
+}
+
+.g-textlink:hover {
+  color: var(--coral);
 }
 
 .g-btn-ghost {
@@ -196,15 +220,14 @@ h2 {
 
 .g-btn-outline {
   background: var(--paper);
-  color: var(--blue);
-  border-color: color-mix(in srgb, var(--blue) 55%, var(--line));
+  color: var(--ink);
+  border-color: var(--line-strong);
   box-shadow: 0 1px 2px rgb(16 31 58 / 0.06);
 }
 
 .g-btn-outline:hover {
-  background: var(--soft-blue);
-  border-color: var(--blue);
-  color: var(--blue-deep);
+  border-color: var(--ink);
+  color: var(--ink);
   transform: translateY(-1px);
 }
 
@@ -239,6 +262,11 @@ h2 {
   color: #2f5a2c;
 }
 
+.g-chip-next {
+  background: var(--paper);
+  color: var(--coral);
+}
+
 .g-chip-muted {
   background: #ece4d5;
   color: var(--slate);
@@ -252,16 +280,17 @@ h2 {
   color: var(--slate);
 }
 
+.g-eyebrow-accent {
+  color: var(--coral);
+}
+
 /* ---------- Header ---------- */
 
+/* No z-index: the home page's pack overlaps the header, and the menus below sit above both. */
 .g-header {
-  position: sticky;
-  top: 0;
-  z-index: 20;
-  background: color-mix(in srgb, var(--paper) 86%, transparent);
-  -webkit-backdrop-filter: saturate(1.4) blur(12px);
-  backdrop-filter: saturate(1.4) blur(12px);
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  position: relative;
+  background: var(--parchment);
+  border-bottom: 1px solid var(--line-strong);
 }
 
 .g-header-inner {
@@ -310,8 +339,8 @@ h2 {
 
 .g-nav {
   display: flex;
-  gap: 0.25rem;
-  margin: 0 auto;
+  gap: 0.5rem;
+  margin-left: auto;
 }
 
 .g-nav-link {
@@ -324,11 +353,7 @@ h2 {
 }
 
 .g-nav-link:hover {
-  color: var(--blue);
-}
-
-.g-nav-link[aria-current="page"] {
-  color: var(--blue);
+  color: var(--coral);
 }
 
 .g-nav-link[aria-current="page"]::after {
@@ -337,16 +362,56 @@ h2 {
   left: 0.85rem;
   right: 0.85rem;
   bottom: 0.15rem;
-  height: 2.5px;
+  height: 3px;
   border-radius: 2px;
-  background: var(--blue);
+  background: var(--coral);
 }
 
 .g-account {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.35rem;
   flex: none;
+}
+
+.g-account-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.g-account-button:hover {
+  border-color: var(--ink);
+}
+
+.g-account-panel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 30;
+  display: grid;
+  min-width: 11rem;
+  padding: 0.4rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lift);
+}
+
+.g-account-panel[hidden] {
+  display: none;
+}
+
+.g-account-panel .g-btn {
+  justify-content: flex-start;
 }
 
 .g-menu-button {
@@ -373,6 +438,7 @@ h2 {
   top: 100%;
   left: 0;
   right: 0;
+  z-index: 30;
   background: var(--paper);
   border-bottom: 1px solid var(--line);
   box-shadow: var(--shadow-lift);
@@ -397,8 +463,8 @@ h2 {
 }
 
 .g-menu-link[aria-current="page"] {
-  color: var(--blue);
-  box-shadow: inset 3px 0 0 var(--blue);
+  color: var(--coral);
+  box-shadow: inset 3px 0 0 var(--coral);
   padding-left: 0.75rem;
 }
 
@@ -417,6 +483,26 @@ h2 {
   max-width: var(--wrap);
   margin: 0 auto;
   padding: 1.5rem var(--gutter) 3.5rem;
+}
+
+/* Every page but home opens on a band of the same coastline, faded into the parchment. */
+.g-main:not(:has(.g-hero)) {
+  position: relative;
+  isolation: isolate;
+}
+
+.g-main:not(:has(.g-hero))::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: calc(50% - 50vw);
+  width: 100vw;
+  height: 17rem;
+  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);
+  mask-image: linear-gradient(to bottom, #000 30%, transparent);
+  background: linear-gradient(to right, rgb(250 236 214 / 0.92) 35%, rgb(250 236 214 / 0.25)),
+    url("/art/hero-map.jpg") center 45% / cover no-repeat;
 }
 
 .g-section {
@@ -457,105 +543,160 @@ h2 {
   color: var(--blue);
 }
 
-/* ---------- Hero ---------- */
+/* ---------- Home: hero ---------- */
 
+/* Full width: a map from edge to edge, its content on the page column. */
 .g-hero {
+  margin: -1.5rem calc(50% - 50vw) 0;
+  position: relative;
+}
+
+/*
+ * The painting is full strength behind the hero, and carries on past it: up under the header and down
+ * into today's puzzles, fading out as it goes.
+ */
+.g-hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -4.25rem 0 -7rem;
+  background: url("/art/hero-map.jpg") center 55% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 4.75rem,
+    #000 calc(100% - 9rem),
+    rgb(0 0 0 / 0.2) calc(100% - 5.5rem),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 4.75rem,
+    #000 calc(100% - 9rem),
+    rgb(0 0 0 / 0.2) calc(100% - 5.5rem),
+    transparent
+  );
+}
+
+body:has(.g-hero) .g-header {
+  border-bottom-color: transparent;
+}
+
+/* The header's words stay above the painting; its own background sits under it. */
+body:has(.g-hero) .g-header-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.g-hero-inner {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  align-items: center;
-  gap: 1.5rem;
-  min-height: 14rem;
-  margin-bottom: 1.25rem;
+  grid-template: "copy pack ." auto "actions pack ." auto / minmax(0, 1fr) auto minmax(0, 1.15fr);
+  align-content: center;
+  gap: 1.5rem 2.5rem;
+  max-width: var(--wrap);
+  min-height: 21rem;
+  margin: 0 auto;
+  padding: 1.75rem var(--gutter);
 }
 
 .g-hero-copy {
-  grid-column: 1;
-  grid-row: 1;
-  position: relative;
-  z-index: 1;
-  padding: 1rem 0;
-}
-
-.g-hero-art {
-  grid-column: 2;
-  grid-row: 1;
-  position: relative;
-  height: 100%;
-  min-height: 14rem;
-  border-radius: var(--radius);
-  overflow: hidden;
-  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 18%);
-  mask-image: linear-gradient(to right, transparent 0, #000 18%);
-}
-
-.g-hero-art img {
-  object-fit: cover;
-  object-position: right center;
+  grid-area: copy;
+  align-self: end;
 }
 
 .g-hero-title {
-  font-size: clamp(2rem, 4.2vw, 3.1rem);
-  text-wrap: balance;
-  line-height: 1.05;
-  margin-bottom: 0.75rem;
+  margin: 0.2rem 0 0.35rem;
+  font-size: clamp(3rem, 7vw, 5.5rem);
+  letter-spacing: -0.03em;
+  line-height: 0.98;
 }
 
 .g-hero-lede {
   margin: 0;
-  max-width: 30rem;
-  color: var(--slate);
-  font-size: 1.1rem;
+  font-size: clamp(1.1rem, 2vw, 1.45rem);
 }
 
-/* ---------- Daily progress strip ---------- */
+.g-hero-actions {
+  grid-area: actions;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.9rem 1.75rem;
+}
+
+.g-hero-pack {
+  grid-area: pack;
+  align-self: center;
+  position: relative;
+  z-index: 1;
+  /* Taller than the hero: it breaks both rules, over the header and into the section below. */
+  margin: -4rem 0 -2.5rem;
+  transform: rotate(8deg);
+  pointer-events: none;
+}
+
+/* ---------- Home: today's puzzles ---------- */
+
+.g-today {
+  margin-top: 2.25rem;
+  scroll-margin-top: 1rem;
+}
+
+.g-today-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.g-today-title {
+  margin: 0;
+  font-size: clamp(1.9rem, 3.6vw, 2.75rem);
+}
+
+.g-today-pack {
+  padding-left: 1.5rem;
+  border-left: 1px solid var(--line-strong);
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 1.3rem;
+}
 
 .g-progress {
   display: flex;
   align-items: center;
-  gap: 1rem 1.75rem;
   flex-wrap: wrap;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 0.85rem 1.25rem;
-}
-
-.g-progress-date {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.g-progress-cal {
-  width: 2rem;
-  height: 2rem;
-  color: var(--blue);
+  gap: 0.5rem 1.1rem;
+  margin-left: auto;
+  font-weight: 600;
 }
 
 .g-progress-day {
-  font-family: var(--display);
-  font-weight: 700;
-  font-size: 1.15rem;
-  line-height: 1.2;
-  min-height: 1.2em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 7.2rem;
+}
+
+.g-progress-cal {
+  width: 1.5rem;
+  height: 1.5rem;
 }
 
 .g-progress-count {
-  font-weight: 650;
-  color: var(--ink);
-  padding-left: 1.75rem;
-  border-left: 1px solid var(--line);
-  min-height: 1.5em;
+  min-width: 8.5rem;
+  padding-left: 1.1rem;
+  border-left: 1px solid var(--line-strong);
 }
 
 .g-progress-track {
   display: flex;
   align-items: center;
-  gap: 0;
   list-style: none;
-  margin: 0 0 0 auto;
+  margin: 0;
   padding: 0;
 }
 
@@ -566,30 +707,33 @@ h2 {
 
 .g-progress-step + .g-progress-step::before {
   content: "";
-  width: clamp(0.75rem, 3vw, 2.25rem);
-  height: 2px;
+  width: 1.1rem;
+  height: 1.5px;
   background: var(--line-strong);
 }
 
 .g-progress-dot {
+  --done: #4f7a45;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.5rem;
+  height: 1.5rem;
   border-radius: 50%;
-  border: 2px solid var(--dot);
+  border: 1.5px solid var(--slate);
   background: var(--paper);
-  color: var(--ink);
+  color: #fff;
 }
 
 .g-progress-step[data-state="in-progress"] .g-progress-dot {
-  background: linear-gradient(to right, var(--dot) 50%, var(--paper) 50%);
+  border-color: var(--done);
+  background: linear-gradient(to right, var(--done) 50%, transparent 50%);
 }
 
 .g-progress-step[data-state="finished"] .g-progress-dot,
 .g-progress-step[data-state="solved"] .g-progress-dot {
-  background: var(--dot);
+  border-color: var(--done);
+  background: var(--done);
 }
 
 .g-progress-check {
@@ -599,16 +743,23 @@ h2 {
 
 /* ---------- Game cards ---------- */
 
+/* A pack is 3 to 5 games: one row on wide screens. */
 .g-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 1.25rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.1rem;
   margin-top: 1.5rem;
 }
 
+.g-grid[data-count="4"] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.g-grid[data-count="5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
 .g-card {
-  --span: 2;
-  grid-column: span var(--span);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -621,14 +772,6 @@ h2 {
   overflow: hidden;
   transition: transform var(--slow) var(--ease), box-shadow var(--slow) var(--ease), border-color
     var(--fast) var(--ease);
-}
-
-.g-card[data-span="3"] {
-  --span: 3;
-}
-
-.g-card[data-span="6"] {
-  --span: 6;
 }
 
 .g-card:hover {
@@ -645,14 +788,9 @@ h2 {
 
 .g-card-art {
   position: relative;
-  aspect-ratio: 12 / 5;
+  aspect-ratio: 3 / 2;
   background: color-mix(in srgb, var(--accent) 30%, var(--paper));
   border-bottom: 1px solid var(--line);
-}
-
-.g-card[data-span="3"] .g-card-art,
-.g-card[data-span="6"] .g-card-art {
-  aspect-ratio: 5 / 1;
 }
 
 .g-card-art img {
@@ -677,12 +815,13 @@ h2 {
   display: flex;
   flex-direction: column;
   flex: 1;
-  padding: 1rem 1.15rem 1.05rem;
+  min-width: 0;
+  padding: 0.8rem 0.95rem 0.95rem;
 }
 
 .g-card-title {
-  font-size: 1.4rem;
-  margin: 0 0 0.25rem;
+  font-size: 1.5rem;
+  margin: 0 0 0.2rem;
 }
 
 .g-card-desc {
@@ -695,7 +834,8 @@ h2 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem;
+  gap: 0.5rem;
+  min-height: 2.1rem;
   margin-top: auto;
 }
 
@@ -706,87 +846,73 @@ h2 {
   color: var(--slate);
   font-size: 0.88rem;
   font-weight: 550;
+  white-space: nowrap;
 }
 
 .g-card-cta {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  color: var(--blue);
-  font-weight: 700;
-  font-size: 0.95rem;
+  font-weight: 650;
+  font-size: 0.92rem;
+  white-space: nowrap;
 }
 
-.g-card:hover .g-card-cta {
-  color: var(--blue-deep);
+.g-card-cta-play {
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  background: var(--coral);
+  color: #fff;
+  transition: background-color var(--fast) var(--ease);
+}
+
+.g-card:hover .g-card-cta-play {
+  background: var(--coral-deep);
 }
 
 .g-card-chip {
+  display: flex;
   position: absolute;
   top: 0.75rem;
   left: 0.75rem;
 }
 
-.g-card-chevron {
-  display: none;
-}
+/* ---------- Home: way into the archive ---------- */
 
-/* ---------- Pack + pass panel ---------- */
-
-.g-features {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1fr);
-  gap: 1.75rem;
-  align-items: center;
-  margin-top: 2.25rem;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 1.5rem;
-}
-
-.g-feature {
+.g-archive {
   display: flex;
-  gap: 1.25rem;
   align-items: center;
-  min-width: 0;
+  gap: 1.75rem;
+  margin-top: 2.25rem;
 }
 
-.g-feature-divider {
-  align-self: stretch;
-  width: 1px;
-  background: var(--line);
+.g-archive::before,
+.g-archive::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line-strong);
 }
 
-.g-feature-body {
-  min-width: 0;
+.g-archive-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 1.05rem;
+  text-decoration: none;
 }
 
-.g-feature-body p {
-  margin: 0 0 0.9rem;
-  color: var(--slate);
+.g-archive-link:hover {
+  color: var(--coral);
 }
+
+/* ---------- Pack covers ---------- */
 
 .g-feature-title {
   font-size: 1.45rem;
   margin: 0.15rem 0 0.35rem;
-}
-
-.g-pass-art {
-  flex: none;
-  width: 4.5rem;
-  height: 4.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: #fbefd0;
-}
-
-.g-pass-art img {
-  width: 3.4rem;
-  height: auto;
 }
 
 .g-pack-cover {
@@ -796,6 +922,24 @@ h2 {
   overflow: hidden;
   box-shadow: var(--shadow);
   background: var(--soft-blue);
+}
+
+/* Cover art is a cut-out wrapper on a clear background: no box around it. */
+.g-pack-cover[data-art] {
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 4px 8px rgb(16 31 58 / 0.25));
+}
+
+.g-pack-cover-hero {
+  width: 16.5rem;
+  aspect-ratio: 156 / 220;
+}
+
+.g-pack-cover-hero[data-art] {
+  filter: drop-shadow(0 14px 20px rgb(16 31 58 / 0.35));
 }
 
 .g-pack-cover-md {
@@ -809,7 +953,7 @@ h2 {
 }
 
 .g-pack-cover img {
-  object-fit: cover;
+  object-fit: contain;
 }
 
 .g-pack-cover-blank {
@@ -819,7 +963,8 @@ h2 {
   flex-direction: column;
   justify-content: space-between;
   padding: 0.6rem;
-  background: linear-gradient(160deg, var(--soft-blue), #c9d9ec);
+  background: linear-gradient(rgb(255 246 231 / 0.55), rgb(255 246 231 / 0.15)),
+    url("/art/hero-map.jpg") 80% center / cover;
 }
 
 .g-pack-cover-name {
@@ -888,7 +1033,6 @@ h2 {
 .g-pack-row-go {
   display: flex;
   gap: 0.5rem;
-  color: var(--blue);
 }
 
 .g-pack-row-go .g-icon {
@@ -988,10 +1132,22 @@ h2 {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 4rem;
+  height: 4rem;
   border-radius: 50%;
+  border: 2px solid var(--gold);
   background: color-mix(in srgb, var(--accent) 35%, var(--paper));
+}
+
+.g-rule-icon,
+.g-play-icon {
+  position: relative;
+  overflow: hidden;
+}
+
+.g-rule-icon img,
+.g-play-icon img {
+  object-fit: cover;
 }
 
 .g-rule-icon svg {
@@ -1030,11 +1186,11 @@ h2 {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 3.5rem;
-  height: 3.5rem;
+  width: 5rem;
+  height: 5rem;
   border-radius: 50%;
   background: color-mix(in srgb, var(--accent) 35%, var(--paper));
-  border: 1px solid var(--line);
+  border: 2px solid var(--gold);
 }
 
 .g-play-icon svg {
@@ -1089,6 +1245,8 @@ h2 {
 }
 
 .g-stage {
+  /* The games inherit their text font from here, not the site's. */
+  font-family: var(--font-game), system-ui, sans-serif;
   margin-top: 1rem;
   background: var(--paper);
   border: 1px solid var(--line);
@@ -1232,7 +1390,7 @@ form.auth input:focus-visible {
 form.auth button,
 button.buy {
   min-height: 2.85rem;
-  background: linear-gradient(180deg, #2563c9 0%, var(--blue) 55%, #134aa3 100%);
+  background: var(--ink);
   color: #fff;
   border: 0;
   border-radius: 999px;
@@ -1240,14 +1398,14 @@ button.buy {
   font: inherit;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 4px 12px rgb(24 85 184 / 0.22);
+  box-shadow: 0 4px 12px rgb(16 31 58 / 0.16);
   transition: box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease);
 }
 
 form.auth button:hover:not(:disabled),
 button.buy:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), 0 8px 20px rgb(24 85 184 / 0.28);
+  box-shadow: 0 8px 20px rgb(16 31 58 / 0.22);
 }
 
 form.auth button:active:not(:disabled),
@@ -1287,8 +1445,13 @@ button.buy:disabled {
 /* ---------- Footer ---------- */
 
 .g-footer {
-  border-top: 1px solid var(--line);
-  background: var(--paper);
+  border-top: 4px solid var(--gold);
+  background: #173052;
+}
+
+.g-footer .g-brand,
+.g-footer .g-brand:hover {
+  color: #fff6e7;
 }
 
 .g-footer-inner {
@@ -1310,12 +1473,12 @@ button.buy:disabled {
 }
 
 .g-footer-links a {
-  color: var(--slate);
+  color: #d5dfea;
   text-decoration: none;
 }
 
 .g-footer-links a:hover {
-  color: var(--blue);
+  color: var(--gold);
   text-decoration: underline;
 }
 
@@ -1712,7 +1875,7 @@ form.auth input:focus-visible {
   padding: 0.9rem 1rem;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
-  background: #fffdf8;
+  background: var(--paper);
 }
 
 .g-swatches {
@@ -1879,7 +2042,7 @@ form.auth input:focus-visible {
   min-height: 3.1rem;
   padding: 0.45rem 0.75rem;
   border-radius: var(--radius-sm);
-  background: #fffdf8;
+  background: var(--paper);
   border: 1px solid transparent;
   animation: g-page-in var(--slow) var(--ease) both;
 }
@@ -2070,44 +2233,47 @@ form.auth input:focus-visible {
   }
 }
 
-/* ---------- Tablet: two cards a row ---------- */
+/* ---------- Tablet: three cards a row, and five as three over two ---------- */
 
-@media (max-width: 1024px) {
-  .g-grid {
+@media (max-width: 1100px) {
+  .g-grid[data-count="5"] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .g-grid[data-count="5"] > .g-card {
+    grid-column: span 2;
+  }
+
+  .g-grid[data-count="5"] > .g-card:nth-child(4) {
+    grid-column: 2 / span 2;
+  }
+
+  .g-grid[data-count="4"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .g-card,
-  .g-card[data-span="3"] {
-    --span: 1;
+  /* A fade behind the text, which reaches further into the painting here. */
+  .g-hero::before {
+    background: linear-gradient(to right, rgb(251 226 190 / 0.85) 30%, rgb(251 226 190 / 0) 60%),
+      url("/art/hero-map.jpg") center 60% / cover no-repeat;
   }
 
-  .g-card[data-span="6"] {
-    --span: 2;
+  /* The pack stays clear of the navigation. */
+  .g-hero-pack {
+    margin: 0 0 -1.5rem;
   }
 
-  /* Five cards: the last one spans the row. */
-  .g-card:last-child:nth-child(odd) {
-    --span: 2;
+  .g-pack-cover-hero {
+    width: 13.5rem;
   }
 
-  .g-card .g-card-art,
-  .g-card[data-span="3"] .g-card-art {
-    aspect-ratio: 12 / 5;
+  .g-hero-inner {
+    grid-template-columns: minmax(0, 1.2fr) auto minmax(0, 0.4fr);
   }
 
-  .g-card:last-child:nth-child(odd) .g-card-art,
-  .g-card[data-span="6"] .g-card-art {
-    aspect-ratio: 5 / 1;
-  }
-
-  .g-features {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .g-feature-divider {
-    width: auto;
-    height: 1px;
+  .g-progress {
+    width: 100%;
+    margin-left: 0;
   }
 
   .g-steps {
@@ -2127,48 +2293,6 @@ form.auth input:focus-visible {
     display: inline-flex;
   }
 
-  .g-hero {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-  }
-
-  .g-hero-copy,
-  .g-hero-art {
-    grid-column: 1;
-  }
-
-  .g-hero-art {
-    grid-row: 1;
-    width: 100%;
-    height: auto;
-    min-height: 0;
-    aspect-ratio: 556 / 202;
-    -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 70%, transparent 100%);
-  }
-
-  .g-hero-copy {
-    grid-row: 2;
-    padding-top: 0.25rem;
-  }
-
-  .g-progress-track {
-    margin-left: 0;
-    width: 100%;
-  }
-
-  .g-progress-step {
-    flex: 1;
-  }
-
-  .g-progress-step:first-child {
-    flex: none;
-  }
-
-  .g-progress-step + .g-progress-step::before {
-    flex: 1;
-  }
-
   .g-rules {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2176,35 +2300,58 @@ form.auth input:focus-visible {
 
 /* ---------- Phone: horizontal cards in one column ---------- */
 
-@media (max-width: 640px) {
-  .g-grid {
+@media (max-width: 700px) {
+  /* Mostly the calm parchment side of the painting, behind the text. */
+  .g-hero::before {
+    background: linear-gradient(to right, rgb(251 226 190 / 0.9) 40%, rgb(251 226 190 / 0) 95%),
+      url("/art/hero-map.jpg") 35% 60% / cover no-repeat;
+  }
+
+  .g-hero-inner {
+    grid-template: "copy pack" auto "actions actions" auto / minmax(0, 1fr) auto;
+    gap: 1.5rem 1rem;
+    min-height: 0;
+  }
+
+  .g-hero-copy {
+    align-self: center;
+  }
+
+  .g-hero-pack {
+    margin: 0;
+  }
+
+  .g-pack-cover-hero {
+    width: clamp(6rem, 30vw, 9rem);
+  }
+
+  .g-today-pack {
+    display: none;
+  }
+
+  .g-grid,
+  .g-grid[data-count] {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.75rem;
   }
 
-  .g-card,
-  .g-card[data-span="3"],
-  .g-card[data-span="6"],
-  .g-card:last-child:nth-child(odd) {
-    --span: 1;
+  .g-grid[data-count] > .g-card,
+  .g-grid[data-count="5"] > .g-card:nth-child(4) {
+    grid-column: auto;
     flex-direction: row;
-    align-items: stretch;
   }
 
-  .g-card .g-card-art,
-  .g-card[data-span="3"] .g-card-art,
-  .g-card[data-span="6"] .g-card-art,
-  .g-card:last-child:nth-child(odd) .g-card-art {
+  .g-card .g-card-art {
     flex: none;
     width: 34%;
-    max-width: 8.5rem;
+    max-width: 10rem;
     aspect-ratio: auto;
     border-bottom: 0;
     border-right: 1px solid var(--line);
   }
 
   .g-card-body {
-    padding: 0.75rem 2.25rem 0.75rem 0.9rem;
+    padding: 0.75rem 0.9rem;
   }
 
   .g-card-title {
@@ -2214,10 +2361,6 @@ form.auth input:focus-visible {
   .g-card-desc {
     margin-bottom: 0.5rem;
     font-size: 0.9rem;
-  }
-
-  .g-card-cta {
-    display: none;
   }
 
   .g-card-chip {
@@ -2230,46 +2373,8 @@ form.auth input:focus-visible {
     padding: 0.15rem 0.45rem;
   }
 
-  .g-card-chevron {
-    display: block;
-    position: absolute;
-    right: 0.75rem;
-    top: 50%;
-    transform: translateY(-50%);
-    width: 1.25rem;
-    height: 1.25rem;
-    color: var(--blue);
-  }
-
-  .g-progress {
-    padding: 0.8rem 1rem;
-    gap: 0.75rem 1rem;
-  }
-
-  .g-progress-count {
-    padding-left: 1rem;
-  }
-
-  .g-features {
-    padding: 1.15rem;
-    gap: 1.25rem;
-  }
-
-  .g-feature {
-    align-items: flex-start;
-  }
-
   .g-pack-cover-md {
     width: 5.5rem;
-  }
-
-  .g-pass-art {
-    width: 3.5rem;
-    height: 3.5rem;
-  }
-
-  .g-pass-art img {
-    width: 2.6rem;
   }
 
   .g-pack-row {
@@ -2287,7 +2392,7 @@ form.auth input:focus-visible {
 
   .g-rule-head .g-card-time {
     width: 100%;
-    padding-left: 3.6rem;
+    padding-left: 4.85rem;
   }
 
   .g-pack-head {
@@ -2311,17 +2416,27 @@ form.auth input:focus-visible {
 }
 
 @media (max-width: 380px) {
-  .g-progress-date {
-    width: 100%;
-  }
-
   .g-progress-count {
     padding-left: 0;
     border-left: 0;
   }
 
-  .g-feature {
-    flex-direction: column;
+  .g-card-body {
+    padding: 0.7rem;
+  }
+
+  .g-card-chip .g-chip {
+    letter-spacing: 0;
+    text-transform: none;
+  }
+
+  .g-card-foot {
+    gap: 0.25rem;
+  }
+
+  .g-card-time,
+  .g-card-cta {
+    font-size: 0.84rem;
   }
 }
 

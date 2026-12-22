@@ -82,7 +82,7 @@ Skip this section for games that generate their puzzle from the date.
 Most of the site picks up a new catalog game by itself. Cards, How to Play, `/play/<id>`, leaderboards
 and the progress strip all read from the catalog and packs. To finish the job:
 
-- **Card art:** add `public/art/games/<id>.jpg` (about 12:5), plus an entry in `GAME_ART` and
+- **Card art:** add `public/art/games/<id>.jpg` (3:2, 1200×800), plus an entry in `GAME_ART` and
   `GAME_ACCENT` in `src/lib/siteArt.ts`. Without art the card shows the icon on the accent colour.
 - **Server-scored games** need a player component in `components/ServerScoredPlayers.tsx`, their
   server actions in `app/play/actions.ts`, a branch in `app/play/[game]/page.tsx` (`SERVER_SCORED`),
