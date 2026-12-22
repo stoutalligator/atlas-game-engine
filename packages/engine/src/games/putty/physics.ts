@@ -230,7 +230,7 @@ export const BODIES: Record<ItemId, Body> = {
     r: 0.038,
     area: 0.0022,
     cd: 0.6,
-    v: [13, 23],
+    v: [13, 43],
     up: [6, 12],
     e: 0.25,
     mu: 0.3,
@@ -369,6 +369,9 @@ function attitude(f: Flight, a: number, nose: number, bank: number): void {
 
 /** How fast flat things spin as they leave, rad/s. */
 const FLAT_SPIN: Partial<Record<ItemId, number>> = { frisbee: 42, boomerang: 55, puck: 12 };
+
+/** What a slapped puck keeps of its speed as it slaps down on grass. */
+const PUCK_KEEP = 0.6;
 
 /** What a swing sends off, and how. */
 function launch(
@@ -884,7 +887,7 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
     const hit = Math.max(0, -vn);
     if (B.kind === "bag" || flat) {
       // A bag flops and slides an inch or two; a disc slaps down and skids.
-      const keep = B.kind === "bag" ? 0.12 : item === "puck" ? 0.86 : 0.62;
+      const keep = B.kind === "bag" ? 0.12 : item === "puck" ? PUCK_KEEP : 0.62;
       const gripped = Math.max(
         0,
         flatSpeed() - (B.kind === "bag" ? 0.8 : 0.35) * hit * T.grip * 0.6,

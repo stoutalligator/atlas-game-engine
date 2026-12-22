@@ -362,7 +362,7 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     radius: 0.04,
     release: 0.03,
     lie: {},
-    blurb: "Slides far along the fairway, under branches · best on snow and ice",
+    blurb: "A full slap clears the rough, then slides far · best on snow and ice",
     con: "Rough and sand stop it (not on snow)",
   },
   plane: {

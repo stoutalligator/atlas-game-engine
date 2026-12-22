@@ -751,7 +751,12 @@ export function PuttyPlay({
       const strokes = Math.min(maxStrokes(hole.par), s.strokes + 1 + (penalty ? 1 : 0));
       const spot = penalty ? s.spot : res.end;
       if (strokes >= maxStrokes(hole.par) || bag.length === 0) {
-        setBanner(bag.length === 0 ? "Out of items" : "Picked up");
+        const why = bag.length === 0 ? "Out of items" : `Picked up at ${maxStrokes(hole.par)}`;
+        setBanner(
+          penalty
+            ? `${res.outcome === "oob" ? "Out of bounds!" : LIQUIDS[hole.liquid].banner.replace(/ \+1 stroke$/, "")} ${why}`
+            : why,
+        );
         const next = {
           ...s,
           strokes: maxStrokes(hole.par),
@@ -894,9 +899,34 @@ export function PuttyPlay({
   };
 
   /**
+   * Where something that runs along the ground (croquet, the puck) would stop,
+   * played over the course as it lies: rough or sand on the way stops it well
+   * short of its reach. Worked out again only when the aim or power moves.
+   */
+  const ran = useRef({ key: "", to: { x: 0, y: 0 } as Vec2 });
+  const runsTo = (it: ItemId, aim: number, power: number): Vec2 => {
+    const { spot } = saveRef.current;
+    const a = Math.round(aim * 200) / 200;
+    const p = Math.max(0.02, Math.round(power * 40) / 40);
+    const key = `${it} ${a} ${p} ${spot.x} ${spot.y}`;
+    if (ran.current.key !== key)
+      ran.current = {
+        key,
+        to: simulate(hole, spot, it, swing(a, p), { record: false, dt: 1 / 120 }).stop,
+      };
+    return ran.current.to;
+  };
+  /** How hard a swing being wound up would hit now; full before it starts. */
+  const wound = (it: ItemId) => {
+    const c = live.current.ctl;
+    return SPECS[it].control === "pendulum" && c.stage === "drag"
+      ? malletPower(malletBack(performance.now() / 1000 - c.t0))
+      : 1;
+  };
+
+  /**
    * A line along the ground for things that only roll or slide (croquet, the
-   * puck), as long as the shot would run on the flat: for a
-   * swung one, as far as the swing so far; for the puck, its full slide.
+   * puck), as far as the shot would run: a full one, or the swing so far.
    */
   const guide = () => {
     const it = itemRef.current;
@@ -908,17 +938,16 @@ export function PuttyPlay({
     const swung = SPECS[it].control === "pendulum";
     const back = swung && c.stage === "drag" ? malletBack(performance.now() / 1000 - c.t0) : 0;
     const p = swung && c.stage === "drag" ? croquetSwing(back, c.x - c.x0, size.current.w) : null;
-    const roll = reach(it, lie, hole);
     const angle = L.yawTarget + L.yawNudge + (p?.aimOff ?? 0);
     // Near the pin it shows where the putt will stop: at the hole for a full swing.
     const near = approachFor(hole, S.spot, it, angle, lie);
-    const share = p ? malletPower(back) : swung ? 0.25 : 1;
+    const stop = near ? null : runsTo(it, angle, p ? malletPower(back) : 1);
     return {
       from: S.spot,
       angle,
       length: near
         ? Math.max(0.3, targetFor(near, p ? malletPower(back) : 1))
-        : Math.max(1.5, roll * share),
+        : Math.max(1.5, stop ? Math.hypot(stop.x - S.spot.x, stop.y - S.spot.y) : 0),
     };
   };
 
@@ -1279,7 +1308,7 @@ export function PuttyPlay({
         L.shot.el += dt * L.shot.rate * slow;
         const el = L.shot.el;
         while (L.shot.played < res.events.length && res.events[L.shot.played].t <= el) {
-          const ev = res.events[L.shot.played];
+          const ev = res.events[L.shot.played++];
           const sfx =
             ev.kind === "splash" && hole.liquid !== "water"
               ? hole.liquid === "lava"
@@ -1308,7 +1337,6 @@ export function PuttyPlay({
               dir: at.h,
             });
           }
-          L.shot.played++;
         }
         const f = frameAt(res, Math.min(el, res.duration));
         const f0 = frameAt(res, Math.max(0, Math.min(el, res.duration) - 0.05));
@@ -1600,6 +1628,7 @@ export function PuttyPlay({
   // The side map (always up, like a golf game's course strip) and the full
   // map when it is open. Each is drawn again only when something on it moved.
   const sideMap = phase !== "intro";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runsTo and wound read the hole and refs
   useEffect(() => {
     if (!sideMap && !showMap) return;
     let raf = 0;
@@ -1616,7 +1645,8 @@ export function PuttyPlay({
       const a = L.yawTarget + L.yawNudge;
       const it = itemRef.current;
       const at = L.pose ?? S.spot;
-      const key = `${w}x${h} ${a.toFixed(3)} ${it} ${at.x.toFixed(1)},${at.y.toFixed(1)} ${S.log.length}`;
+      const power = it && groundOnly(it) && !L.shot ? Math.round(wound(it) * 40) / 40 : 1;
+      const key = `${w}x${h} ${a.toFixed(3)} ${it} ${power} ${at.x.toFixed(1)},${at.y.toFixed(1)} ${S.log.length}`;
       if (drawn.get(cv) === key) return;
       drawn.set(cv, key);
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
@@ -1625,12 +1655,13 @@ export function PuttyPlay({
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const lie = lieAt(hole, S.spot.x, S.spot.y);
-      const d = it ? (approachFor(hole, S.spot, it, a, lie)?.full ?? reach(it, lie, hole)) : 0;
+      const near = it ? approachFor(hole, S.spot, it, a, lie) : null;
+      const d = near ? targetFor(near, power) : it ? reach(it, lie, hole) : 0;
+      const full = { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d };
       drawPlan(ctx, hole, w, h, {
         ball: L.pose ? { x: L.pose.x, y: L.pose.y } : S.spot,
         trail: S.log.map((l) => l.from),
-        aim:
-          it && !L.shot ? { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d } : null,
+        aim: it && !L.shot ? (!near && groundOnly(it) ? runsTo(it, a, power) : full) : null,
         compact,
       });
     };
@@ -1833,9 +1864,15 @@ export function PuttyPlay({
   };
 
   const cancel = () => {
-    if (live.current.ctl.stage !== "idle") hush();
     live.current.ctl = idleCtl();
     setEngaged(false);
+  };
+  /** The browser took the touch away: whatever it was doing is dropped. */
+  const lost = () => {
+    const { stage } = live.current.ctl;
+    if (stage !== "drag" && stage !== "pan") return;
+    hush();
+    cancel();
   };
 
   useEffect(() => {
@@ -1883,7 +1920,11 @@ export function PuttyPlay({
       : null;
   const aiming = phase === "aim" && !save.done;
   const pick = (id: ItemId) => {
-    if (!aiming || live.current.ctl.stage !== "idle") return;
+    if (!aiming) return;
+    // (A tossed ball comes down by itself first.) A swing or a turn still held
+    // is dropped: its finger may have left without the page being told.
+    if (live.current.ctl.stage === "up") return;
+    cancel();
     audio.unlock();
     setToast(null);
     setItem((cur) => (cur === id ? null : id));
@@ -1903,7 +1944,8 @@ export function PuttyPlay({
           }}
           onPointerMove={onMove}
           onPointerUp={onUp}
-          onPointerCancel={cancel}
+          onPointerCancel={lost}
+          onLostPointerCapture={lost}
           aria-label="Putty hole. Pick an item from the bag, then play it."
         />
         {phase !== "intro" && (

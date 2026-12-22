@@ -278,4 +278,10 @@ describe("Putty real physics", () => {
     const near = { x: h.pin.x, y: h.pin.y - 3 };
     expect(naturalSwing(h, near, "croquet", sw, rng)).toBe(sw);
   });
+
+  it("a full slap shot clears the rough in front of a tee; a slide doesn't", () => {
+    const h = range({ fairwayFrom: 45 });
+    expect(shot(h, "puck").stop.y).toBeGreaterThan(90);
+    expect(shot(h, "puck", {}, 0.5).stop.y).toBeLessThan(20);
+  });
 });
