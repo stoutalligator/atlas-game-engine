@@ -1,11 +1,12 @@
 import type { GamesDb } from "../../../db/client.js";
 import type { Prisma } from "../../../db/generated/client.js";
-import { dayPlan as puttyDayPlan } from "../day.js";
+import { SLOT_VARIANTS, holePlan, holesOn, slotOf } from "../day.js";
 import {
   PUTTY_SCHEDULE_DAYS,
   PUTTY_VARIANTS,
   type PuttyCandidate,
   puttyCandidates,
+  puttyHoleId,
   puttyHoleSummary,
 } from "../schedule.js";
 import { PUTTY_BUG_CATEGORIES, PUTTY_REJECT_REASONS } from "./constants.js";
@@ -32,6 +33,9 @@ import { type PuttyFeatureFeedback, suggestionPlan } from "./suggestionPlan.js";
 //
 // Today and tomorrow (UTC) are never planned or changed: they may already be
 // someone's hole. Unplanned days play variant 0.
+//
+// From THREE_HOLES_EPOCH each date has three holes ("slots"): its own, on the schedule row itself, and
+// the two beside it, in the row's secondId and thirdId. Each is suggested, reviewed and picked by itself.
 
 export { type PuttyFeatureFeedback, suggestionPlan };
 
@@ -54,7 +58,11 @@ const holeData = (c: PuttyCandidate) => ({
 const checkOne = (date: string, variant: number): PuttyCandidate | null =>
   puttyCandidates(date, {
     count: 1,
-    skip: Array.from({ length: PUTTY_VARIANTS }, (_, v) => v).filter((v) => v !== variant),
+    slot: slotOf(variant),
+    skip: Array.from(
+      { length: PUTTY_VARIANTS },
+      (_, v) => slotOf(variant) * PUTTY_VARIANTS + v,
+    ).filter((v) => v !== variant),
   })[0] ?? null;
 
 export interface PuttyRefreshResult {
@@ -81,12 +89,26 @@ export async function refreshPuttyHoles(db: GamesDb): Promise<PuttyRefreshResult
       variant: true,
       fingerprint: true,
       schedule: { select: { puzzleDate: true } },
+      asSecond: { select: { puzzleDate: true } },
+      asThird: { select: { puzzleDate: true } },
     },
   });
   for (const row of rows) {
     if (puttyHoleSummary(row.puzzleDate, row.variant).fingerprint === row.fingerprint) continue;
     if (row.schedule) {
       await db.puttySchedule.delete({ where: { puzzleDate: row.schedule.puzzleDate } });
+      out.freed.push(row.puzzleDate);
+    }
+    // (One of the two beside it only gives up its own place.)
+    for (const [day, place] of [
+      [row.asSecond, "secondId"],
+      [row.asThird, "thirdId"],
+    ] as const) {
+      if (!day) continue;
+      await db.puttySchedule.updateMany({
+        where: { puzzleDate: day.puzzleDate, [place]: row.id },
+        data: { [place]: null },
+      });
       out.freed.push(row.puzzleDate);
     }
     const c = checkOne(row.puzzleDate, row.variant);
@@ -197,33 +219,40 @@ export async function suggestPuttyHoles(
       select: { puzzleDate: true, variant: true, status: true },
     }),
     db.puttySchedule.findMany({
-      where: { puzzleDate: { gte: start, lte: last }, unreviewed: false },
-      select: { puzzleDate: true },
+      where: { puzzleDate: { gte: start, lte: last } },
+      select: { puzzleDate: true, holeId: true, secondId: true, thirdId: true },
     }),
     puttyFeedback(db),
   ]);
-  const settled = new Set(planned.map((p) => p.puzzleDate));
+  const planOf = new Map(planned.map((p) => [p.puzzleDate, [p.holeId, p.secondId, p.thirdId]]));
   const out: PuttySuggestResult = { created: [], short: [] };
   for (let i = 0; i < days; i++) {
     const date = addDays(start, i);
-    if (settled.has(date)) continue;
-    const mine = rows.filter((r) => r.puzzleDate === date);
-    // An approved hole covers the date: the schedule step will plan it.
-    if (mine.some((r) => r.status === "approved")) continue;
-    const live = mine.filter((r) => r.status === "draft").length;
-    const { want, lean } = suggestionPlan(feedback.get(puttyDayPlan(date).feature));
-    if (live >= want) continue;
-    const need = want - live;
-    const found = puttyCandidates(date, {
-      count: need + (lean ? 2 : 0),
-      skip: mine.map((r) => r.variant),
-      runs: opts.runs,
-    });
-    const pick = byLean(found, lean).slice(0, need);
-    if (pick.length < need) out.short.push(date);
-    for (const c of pick) {
-      await db.puttyHole.create({ data: { id: c.id, ...holeData(c) } });
-      out.created.push(c.id);
+    for (let slot = 0; slot < holesOn(date); slot++) {
+      const mine = rows.filter((r) => r.puzzleDate === date && slotOf(r.variant) === slot);
+      // An approved hole covers its place: it's planned, or the schedule step will plan it.
+      if (mine.some((r) => r.status === "approved")) continue;
+      // (So does one planned whose row is gone.)
+      const plannedId = planOf.get(date)?.[slot];
+      if (plannedId && !rows.some((r) => puttyHoleId(r.puzzleDate, r.variant) === plannedId))
+        continue;
+      const live = mine.filter((r) => r.status === "draft").length;
+      const { feature } = holePlan(date, slot * SLOT_VARIANTS);
+      const { want, lean } = suggestionPlan(feedback.get(feature));
+      if (live >= want) continue;
+      const need = want - live;
+      const found = puttyCandidates(date, {
+        count: need + (lean ? 2 : 0),
+        slot,
+        skip: mine.map((r) => r.variant),
+        runs: opts.runs,
+      });
+      const pick = byLean(found, lean).slice(0, need);
+      if (pick.length < need && !out.short.includes(date)) out.short.push(date);
+      for (const c of pick) {
+        await db.puttyHole.create({ data: { id: c.id, ...holeData(c) } });
+        out.created.push(c.id);
+      }
     }
   }
   return out;
@@ -231,7 +260,7 @@ export async function suggestPuttyHoles(
 
 export interface PuttyScheduleResult {
   added: Array<{ date: string; holeId: string; unreviewed: boolean }>;
-  /** Dates left open (nothing approved yet): they play variant 0 if never planned. */
+  /** Dates with a hole still open (nothing approved yet): it plays the engine's default if never planned. */
   open: string[];
   through: string | null;
 }
@@ -266,40 +295,55 @@ export async function schedulePutty(
     }),
     db.puttySchedule.findMany({
       where: { puzzleDate: { gte: start } },
-      select: { puzzleDate: true },
+      select: { puzzleDate: true, secondId: true, thirdId: true },
     }),
   ]);
-  const taken = new Set(planned.map((p) => p.puzzleDate));
+  const rowOf = new Map(planned.map((p) => [p.puzzleDate, p]));
   const out: PuttyScheduleResult = { added: [], open: [], through: null };
+  const full: string[] = planned
+    .filter((p) => holesOn(p.puzzleDate) === 1 || (p.secondId && p.thirdId))
+    .map((p) => p.puzzleDate);
   for (let i = 0; i < days; i++) {
     const date = addDays(start, i);
-    if (taken.has(date)) continue;
+    if (full.includes(date)) continue;
     const mine = holes.filter((h) => h.puzzleDate === date);
-    let pick = fairest(mine.filter((h) => h.status === "approved"));
-    let unreviewed = false;
-    if (!pick && date === first) {
-      pick = fairest(mine);
-      unreviewed = !!pick;
+    /** The hole for one place: approved, or on the last chance the fairest one waiting. */
+    const pickFor = (slot: number) => {
+      const here = mine.filter((h) => slotOf(h.variant) === slot);
+      const approved = fairest(here.filter((h) => h.status === "approved"));
+      const pick = approved ?? (date === first ? fairest(here) : undefined);
+      return pick && { id: pick.id, variant: pick.variant, unreviewed: !approved };
+    };
+    let row = rowOf.get(date);
+    if (!row) {
+      const pick = pickFor(0);
+      if (pick) {
+        const { id: holeId, variant, unreviewed } = pick;
+        await db.puttySchedule.create({ data: { puzzleDate: date, holeId, variant, unreviewed } });
+        row = { puzzleDate: date, secondId: null, thirdId: null };
+        out.added.push({ date, holeId, unreviewed });
+      }
     }
-    if (!pick) {
-      out.open.push(date);
-      continue;
+    if (row && holesOn(date) > 1) {
+      for (const [slot, place] of [
+        [1, "secondId"],
+        [2, "thirdId"],
+      ] as const) {
+        if (row[place]) continue;
+        const pick = pickFor(slot);
+        if (!pick) continue;
+        await db.puttySchedule.update({
+          where: { puzzleDate: date },
+          data: { [place]: pick.id, ...(pick.unreviewed && { unreviewed: true }) },
+        });
+        row = { ...row, [place]: pick.id };
+        out.added.push({ date, holeId: pick.id, unreviewed: pick.unreviewed });
+      }
     }
-    await db.puttySchedule.create({
-      data: { puzzleDate: date, holeId: pick.id, variant: pick.variant, unreviewed },
-    });
-    taken.add(date);
-    out.added.push({ date, holeId: pick.id, unreviewed });
+    if (row && (holesOn(date) === 1 || (row.secondId && row.thirdId))) full.push(date);
+    else out.open.push(date);
   }
-  const all = (
-    await db.puttySchedule.findMany({
-      where: { puzzleDate: { gte: start } },
-      select: { puzzleDate: true },
-    })
-  )
-    .map((p) => p.puzzleDate)
-    .sort();
-  out.through = all[all.length - 1] ?? null;
+  out.through = full.sort()[full.length - 1] ?? null;
   return out;
 }
 

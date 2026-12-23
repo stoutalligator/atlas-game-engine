@@ -11,6 +11,7 @@ import { memoryGameStorage } from "@/lib/memoryGameStorage";
 export function AdminPreview(
   props:
     | { game: "putty"; date: string; variant: number }
+    | { game: "putty-course"; date: string; variants: readonly number[] }
     | { game: "box-plot"; date: string; picture: unknown }
     | { game: "doodle"; variantId: string; date: string },
 ) {
@@ -40,6 +41,18 @@ export function AdminPreview(
         storage={storage}
       />
     );
+  if (props.game === "putty-course") {
+    const [variant, ...sides] = props.variants;
+    return (
+      <AtlasGame
+        game="putty"
+        date={props.date}
+        packs={[{ date: props.date, variant, sides }]}
+        puttyNote="Admin preview"
+        storage={storage}
+      />
+    );
+  }
   if (props.game === "box-plot")
     return (
       <AtlasGame

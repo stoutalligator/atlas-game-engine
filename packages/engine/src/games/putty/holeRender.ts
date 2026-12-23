@@ -9,6 +9,7 @@ import {
   OASIS_MOWN,
   type Patch,
   type Vec2,
+  archAt,
   deckHalf,
   fairwayHalfAt,
   fairwayMidAt,
@@ -31,6 +32,7 @@ import {
   tracePoly,
   tracePolyline,
 } from "./render.js";
+import { rockEdge } from "./rocks.js";
 import { PARKS } from "./scene/looks.js";
 import type { Mat3 } from "./spin3d.js";
 import { THEMES } from "./themes.js";
@@ -44,6 +46,8 @@ export interface ItemPose {
   /** Heading and climb (radians) of travel. */
   h: number;
   pitch: number;
+  /** A loose spiral: how far its nose swings round its line, and where in the swing it is (radians). */
+  wobble?: [number, number];
   /** Turn so far (a ball's roll, a disc's spin). */
   spin: number;
   /** A ball's 3D turn (the softball), so its seams roll over the turf the way it moves. */
@@ -78,12 +82,14 @@ export interface HoleScene {
   now: number;
   /** The item being played, or resting at the spot. */
   obj: ItemPose | null;
+  /** Another player's item, seen through, with their name over it. */
+  ghost?: { pose: ItemPose; name: string } | null;
   /** Where the next shot is from. */
   spot: Vec2;
   /** Where the shot is aimed: a ring on the ground. */
   aim: { to: Vec2; r: number; strong: boolean } | null;
-  /** A straight guide along the ground (croquet). */
-  guide: { from: Vec2; angle: number; length: number } | null;
+  /** A guide along the ground (croquet): straight, or along the `path` a putt will take. */
+  guide: { from: Vec2; angle: number; length: number; path?: Vec2[] } | null;
   /** The day's holiday dressing, if any. */
   holiday?: Holiday | null;
 }
@@ -174,14 +180,22 @@ export function drawAids(
 ): void {
   ctx.clearRect(0, 0, P.view.w, P.view.h);
   if (st.obj?.tracer && st.obj.tracer.length > 1) drawTracer(ctx, P, st.obj.tracer);
+  if (st.ghost) drawGhost(ctx, P, st.ghost, st.obj);
   if (st.guide) {
-    const { from, angle, length } = st.guide;
+    const { from, angle, length, path } = st.guide;
     const pts: V3[] = [];
-    for (let d = 0.3; d <= length; d += 0.25) {
-      const x = from.x + Math.cos(angle) * d;
-      const y = from.y + Math.sin(angle) * d;
-      pts.push([x, y, groundZ(h, x, y) + 0.01]);
-    }
+    const add = (x: number, y: number) => pts.push([x, y, groundZ(h, x, y) + 0.01]);
+    if (path && path.length > 1) {
+      let last = from;
+      for (const q of path) {
+        // (Clear of the ball, then a point every 12 cm or so.)
+        if (Math.hypot(q.x - last.x, q.y - last.y) < (pts.length ? 0.12 : 0.3)) continue;
+        add(q.x, q.y);
+        last = q;
+      }
+    } else
+      for (let d = 0.3; d <= length; d += 0.25)
+        add(from.x + Math.cos(angle) * d, from.y + Math.sin(angle) * d);
     ctx.save();
     ctx.strokeStyle = "rgba(255,255,255,0.85)";
     ctx.lineWidth = 2;
@@ -214,6 +228,8 @@ export function drawAids(
     }
     ctx.restore();
   }
+  /** What the view follows. */
+  const on = st.ghost?.pose ?? st.obj;
   if (Math.hypot(h.pin.x - P.cam.x, h.pin.y - P.cam.y) > 40)
     drawTargetMarker(
       ctx,
@@ -222,9 +238,9 @@ export function drawAids(
       h.pin.y,
       groundZ(h, h.pin.x, h.pin.y) + 2.6,
       // From the item wherever it is, so it counts down as a shot flies in.
-      Math.hypot(h.pin.x - (st.obj ?? st.spot).x, h.pin.y - (st.obj ?? st.spot).y),
+      Math.hypot(h.pin.x - (on ?? st.spot).x, h.pin.y - (on ?? st.spot).y),
       THEMES[h.theme].flag,
-      st.obj ? (P.project([st.obj.x, st.obj.y, st.obj.z])?.slice(0, 2) as [number, number]) : null,
+      on ? (P.project([on.x, on.y, on.z])?.slice(0, 2) as [number, number]) : null,
     );
   drawWeather(ctx, P, h.weather, h.seed, st.now);
   if (h.weather === "night") nightLights(ctx, P, h, st);
@@ -258,8 +274,47 @@ function nightLights(ctx: CanvasRenderingContext2D, P: Projector, h: GolfHole, s
   ctx.restore();
 }
 
+/** The ghost's glow, its streak and whose it is; and "You" over the player's own while both are in view. */
+function drawGhost(
+  ctx: CanvasRenderingContext2D,
+  P: Projector,
+  { pose, name }: { pose: ItemPose; name: string },
+  own: ItemPose | null,
+) {
+  if (pose.tracer && pose.tracer.length > 1) drawTracer(ctx, P, pose.tracer, "165,243,252");
+  const c = P.project([pose.x, pose.y, pose.z]);
+  if (!c) return;
+  ctx.save();
+  const r = 26;
+  const g = ctx.createRadialGradient(c[0], c[1], 0, c[0], c[1], r);
+  g.addColorStop(0, "rgba(165,243,252,0.45)");
+  g.addColorStop(1, "rgba(165,243,252,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(c[0] - r, c[1] - r, r * 2, r * 2);
+  ctx.font = "700 13px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  const tag = (x: number, y: number, text: string, back: string, ink: string) => {
+    const w = ctx.measureText(text).width + 16;
+    const left = Math.max(6, Math.min(P.view.w - w - 6, x - w / 2));
+    ctx.fillStyle = back;
+    ctx.beginPath();
+    ctx.roundRect(left, y - 11, w, 22, 11);
+    ctx.fill();
+    ctx.fillStyle = ink;
+    ctx.fillText(text, left + w / 2, y + 0.5);
+  };
+  const o = own && P.project([own.x, own.y, own.z]);
+  if (o && o[0] > 0 && o[0] < P.view.w && o[1] > 0 && o[1] < P.view.h) {
+    // Under its item, so the two tags never cover each other.
+    tag(o[0], o[1] + 34, "You", "rgba(255,255,255,0.92)", "#0f172a");
+  }
+  tag(c[0], c[1] - 36, name, "rgba(8,51,68,0.85)", "#cffafe");
+  ctx.restore();
+}
+
 /** A fading white streak behind the item through the air. */
-function drawTracer(ctx: CanvasRenderingContext2D, P: Projector, pts: V3[]) {
+function drawTracer(ctx: CanvasRenderingContext2D, P: Projector, pts: V3[], rgb = "255,255,255") {
   const sp = pts.map((p) => P.project(p));
   ctx.save();
   ctx.lineCap = "round";
@@ -268,7 +323,7 @@ function drawTracer(ctx: CanvasRenderingContext2D, P: Projector, pts: V3[]) {
     const b = sp[k];
     if (!a || !b) continue;
     const u = k / (sp.length - 1);
-    ctx.strokeStyle = `rgba(255,255,255,${(0.75 * u * u).toFixed(3)})`;
+    ctx.strokeStyle = `rgba(${rgb},${(0.75 * u * u).toFixed(3)})`;
     ctx.lineWidth = 0.8 + 2.6 * u;
     ctx.beginPath();
     ctx.moveTo(a[0], a[1]);
@@ -358,7 +413,7 @@ export function drawPlan(
   const ellipse = (p: Patch, color: string, grow = 0) => {
     ctx.fillStyle = color;
     ctx.beginPath();
-    patchPts(p, 0, p.shape ? 48 : 28, grow).forEach(([x, y], i) =>
+    patchPts(p, 0, p.course ? 160 : p.shape ? 48 : 28, grow).forEach(([x, y], i) =>
       i ? ctx.lineTo(X({ x, y }), Y({ x, y })) : ctx.moveTo(X({ x, y }), Y({ x, y })),
     );
     ctx.closePath();
@@ -414,7 +469,26 @@ export function drawPlan(
     }
   } else {
     band(-18, h.length + 38, () => h.corridor, col.rough);
+    const hill = h.terrain.forms.find((f) => f.spiral);
+    if (hill) {
+      // A spiral hill, paler the higher it is.
+      for (const [r, by] of [
+        [hill.r + hill.w + 9, 0.05],
+        [hill.r * 0.72, 0.11],
+        [(hill.spiral?.top ?? 0) + 5, 0.17],
+      ])
+        ellipse({ x: hill.x, y: hill.y, rx: r, ry: r, rot: 0 }, shade(col.rough, by));
+    }
     fairway();
+    for (const t of h.trails ?? []) {
+      ctx.strokeStyle = col.fairway;
+      ctx.lineCap = "round";
+      ctx.lineWidth = t.half * 2 * k;
+      ctx.beginPath();
+      ctx.moveTo(X(t.a), Y(t.a));
+      ctx.lineTo(X(t.b) + 0.01, Y(t.b));
+      ctx.stroke();
+    }
   }
   for (const side of [1, -1] as const) {
     if (!seaOn(sea, side)) continue;
@@ -448,6 +522,40 @@ export function drawPlan(
   for (const wt of h.water) {
     ellipse(wt, col.water);
     if (wt.isle) ellipse(wt.isle, col.rough);
+  }
+  for (const o of h.rocks ?? []) {
+    // From above: its widest, with a paler top.
+    for (const [up, color, grow] of [
+      [0.2, shade(col.rock, -0.3), 1],
+      [0.6, shade(col.rock, 0.1), 0.72],
+    ] as const) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      for (let k = 0; k < 24; k++) {
+        const t = (k / 24) * Math.PI * 2;
+        const r = Math.max(rockEdge(o, t, up * o.high), rockEdge(o, t, 0.77 * o.high)) * grow;
+        const q = { x: o.x + Math.cos(t + o.rot) * r, y: o.y + Math.sin(t + o.rot) * r };
+        ctx.lineTo(X(q), Y(q));
+      }
+      ctx.fill();
+    }
+  }
+  for (const arch of h.arches ?? []) {
+    // The arch from above: rock from end to end, its span a little paler over the way through.
+    const { x, y, rot: way, thick } = arch;
+    const [left, right] = [archAt(arch, 0), archAt(arch, Math.PI)];
+    const slab = (from: number, to: number, deep: number, color: string) => {
+      ctx.strokeStyle = color;
+      ctx.lineCap = "butt";
+      ctx.lineWidth = Math.max(small ? 2.5 : 4, deep * k);
+      const at = (u: number) => ({ x: x - Math.sin(way) * u, y: y + Math.cos(way) * u });
+      ctx.beginPath();
+      ctx.moveTo(X(at(from)), Y(at(from)));
+      ctx.lineTo(X(at(to)), Y(at(to)));
+      ctx.stroke();
+    };
+    slab(-right.out, left.out, thick + 1.5, shade(col.rock, -0.3));
+    slab(-right.open, left.open, thick * 0.6, shade(col.rock, 0.25));
   }
   ellipse(h.green, col.fringe, Math.max(FRINGE, 1 / k));
   ellipse(h.green, col.green);

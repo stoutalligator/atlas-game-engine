@@ -20,8 +20,11 @@ import {
   type Swing,
   bagOf,
   groundOnly,
+  isDisc,
+  isReal,
   reach,
   simulate,
+  spirals,
   swing,
 } from "./items.js";
 
@@ -98,18 +101,20 @@ export function bestShot(h: GolfHole, from: Vec2, bag: ItemId[], dt = 1 / 60): P
           ? [0.1, 0.5, 0.9]
           : batted
             ? [0.5, 0.75, 0.95]
-            : [0.5];
+            : item === "fieldgoal"
+              ? [0.5, 1]
+              : [0.5];
     const curves =
       item === "boomerang"
         ? [0, -0.5, 0.5, -1, 1]
-        : item === "frisbee" || item === "soccer"
+        : isDisc(item) || item === "soccer"
           ? [0, -0.7, 0.7]
           : [0];
     for (const [ti, base] of targets.entries()) {
       for (const off of ti === 0 ? [-0.03, 0, 0.03] : [-0.06, 0, 0.06]) {
         // With real physics, near the pin: the power a player's assisted shot gets.
         const near =
-          h.kit === 3 && !batted && ti === 0 && approachFor(h, from, item, base + off, lie);
+          isReal(h) && !batted && ti === 0 && approachFor(h, from, item, base + off, lie);
         const tries = near
           ? [0.75, 1, powerFor(h, from, item, swing(base + off, 0.5, {}), near.full, dt)]
           : powers;
@@ -169,11 +174,11 @@ export function playHole(h: GolfHole, noise = 0, seed = 1): BotRound {
         ...plan.swing,
         aim: plan.swing.aim + gauss(rng) * w.aim * noise,
         power: Math.max(
-          h.kit === 3 ? 0.0005 : 0.02,
+          isReal(h) ? 0.0005 : 0.02,
           plan.swing.power * (1 + gauss(rng) * w.power * near * noise),
         ),
         curve: Math.max(-1, Math.min(1, plan.swing.curve + gauss(rng) * w.curve * noise)),
-        spiral: plan.item === "football" ? Math.max(0, 1 - Math.abs(gauss(rng)) * 0.3 * noise) : 1,
+        spiral: spirals(plan.item) ? Math.max(0, 1 - Math.abs(gauss(rng)) * 0.3 * noise) : 1,
       };
       res = simulate(h, at, plan.item, sw, { record: false, dt: 1 / 120 });
     }

@@ -17,9 +17,10 @@ import {
 } from "./games/box-plot/logic.js";
 import { boxPlotScheduledPicture } from "./games/box-plot/schedule.js";
 import { type CubeStep, cubeRushForDate, replayCubeRush } from "./games/cube-rush/daily.js";
-import { holeFor } from "./games/putty/day.js";
-import { puttyScheduledVariant } from "./games/putty/schedule.js";
-import { verifyPuttyRound } from "./games/putty/verify.js";
+import { LATE_UNTIL, THREE_HOLES_EPOCH, holeFor } from "./games/putty/day.js";
+import type { KeptCourse, KeptRound } from "./games/putty/ghost.js";
+import { puttyCourse, puttyScheduledVariant } from "./games/putty/schedule.js";
+import { verifyPuttyCourse, verifyPuttyRound } from "./games/putty/verify.js";
 import { generateRiskPool, isComplete } from "./games/risk-pool/logic.js";
 import { seafarerPuzzle } from "./games/seafarer/packs/index.js";
 import { scoreRoute } from "./games/seafarer/rules.js";
@@ -42,8 +43,10 @@ export interface VerifiedScore {
   days?: number;
   cargo?: number;
   restarts?: number;
-  /** Putty: the first shot's distance in metres, if it stayed in play. */
+  /** Putty: the first shot's distance in metres, if it stayed in play (the longest of a day of three). */
   firstShot?: number;
+  /** Putty: the round with its swings, for others to watch once they have finished. */
+  round?: KeptRound | KeptCourse;
 }
 
 export interface VerifyInput {
@@ -149,13 +152,37 @@ export function verifyGameResult({
         return score ? { solved: true, moves: taps.length, ...score } : null;
       }
       case "putty": {
-        // The round must be on the hole the host scheduled for the date.
+        // The round must be on the holes the host scheduled for the date.
+        if (date >= THREE_HOLES_EPOCH && Array.isArray(proof.holes)) {
+          const day = verifyPuttyCourse(date, puttyCourse(packs, date), proof);
+          if (!day) return null;
+          return {
+            // (Everyone who plays all three has a score, holed out or not.)
+            solved: true,
+            moves: day.strokes,
+            par: day.par,
+            correct: day.holed,
+            total: day.holes,
+            ...(day.firstShot === null ? {} : { firstShot: day.firstShot }),
+            round: day.round,
+          };
+        }
         const variant = puttyScheduledVariant(packs, date) ?? 0;
         if (proof.variant !== variant) return null;
-        const round = verifyPuttyRound(holeFor(date, variant), proof);
+        // (A round begun before the rules changed is checked by the ones it began with.)
+        const before = proof.kit === undefined && date <= LATE_UNTIL;
+        // From the first day of three, one hole counts only if it was begun on an engine that had just one.
+        if (date >= THREE_HOLES_EPOCH && !before) return null;
+        const round = verifyPuttyRound(holeFor(date, variant, before), proof);
         if (!round) return null;
         const { holed, strokes, par, firstShot } = round;
-        return { solved: holed, moves: strokes, par, ...(firstShot === null ? {} : { firstShot }) };
+        return {
+          solved: holed,
+          moves: strokes,
+          par,
+          ...(firstShot === null ? {} : { firstShot }),
+          ...(holed && round.round && { round: round.round }),
+        };
       }
       case "black-swan":
         // Scored on the host's server as each answer is locked in (see scoreGuess):
@@ -330,6 +357,7 @@ export {
   PUTTY_VARIANTS,
   parsePuttyHoleId,
   puttyCandidates,
+  puttyCourse,
   puttyFingerprint,
   puttyHoleId,
   puttyHoleSummary,
@@ -340,7 +368,7 @@ export type {
   PuttyCandidateOptions,
   PuttyHoleSummary,
 } from "./games/putty/schedule.js";
-export { verifyPuttyRound } from "./games/putty/verify.js";
-export type { PuttyProof, PuttyVerified } from "./games/putty/verify.js";
+export { verifyPuttyCourse, verifyPuttyRound } from "./games/putty/verify.js";
+export type { PuttyCourseProof, PuttyProof, PuttyVerified } from "./games/putty/verify.js";
 export type { HoleCheck as PuttyHoleCheck } from "./games/putty/bot.js";
-export { PUTTY_EPOCH, dayPlan as puttyDayPlan } from "./games/putty/day.js";
+export { PUTTY_EPOCH, THREE_HOLES_EPOCH, dayPlan as puttyDayPlan } from "./games/putty/day.js";

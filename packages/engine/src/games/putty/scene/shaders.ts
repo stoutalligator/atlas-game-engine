@@ -92,11 +92,11 @@ export const GROUND = `
 #define MAXE 16
 uniform vec4 uSand[MAXE]; uniform float uSandR[MAXE]; uniform vec4 uSandS[MAXE]; /* shapes: bend, lobes deep, how many, where */ uniform int uSandN;
 uniform vec4 uGreen; uniform float uGreenR; uniform vec4 uGreenS;
-uniform vec4 uPond[4]; uniform float uPondR[4]; uniform vec4 uPondS[4]; uniform float uPondZ[4]; uniform int uPondN;
+uniform vec4 uPond[6]; uniform float uPondR[6]; uniform vec4 uPondS[6]; uniform float uPondZ[6]; uniform int uPondN;
 uniform vec4 uIsle; uniform float uIsleR; uniform vec4 uIsleS;
 uniform vec4 uFw; /* half, wobble, from, length */
 uniform vec4 uFwV; /* how much its width varies slowly and quickly, and over what lengths */ uniform vec2 uFwM; /* wander: how far, over what length */ uniform vec3 uSplit; uniform vec2 uGap[3];
-uniform float uCorr; uniform vec2 uPin; uniform vec2 uTee;
+uniform float uCorr; uniform vec2 uPin; uniform float uCup; uniform vec2 uTee;
 uniform vec3 cFair,cRough,cGreen,cOut,cSand,cFar,cRock;
 const vec3 cDeepBank=vec3(.05,.16,.24);
 uniform int uLiquid; /* 0 water, 1 lava, 2 crevasse, 3 trench */
@@ -107,6 +107,9 @@ vec4 gnd(vec2 p){
   vec2 q=(p-uBox.xy)/uBox.z; vec2 c=clamp(q,vec2(0.),vec2(uGn)-1.001); ivec2 i=ivec2(floor(c)); vec2 f=c-vec2(i);
   return mix(mix(texelFetch(uGnd,i,0),texelFetch(uGnd,i+ivec2(1,0),0),f.x),mix(texelFetch(uGnd,i+ivec2(0,1),0),texelFetch(uGnd,i+ivec2(1,1),0),f.x),f.y);
 }
+#ifdef RIVER
+uniform float uRiverZ; /* how far off its bank is in the ground's last channel */
+#endif
 float oasis(vec2 p);
 /* signed distance to a patch's edge (negative inside), about: an ellipse, bent and lobed by its shape */
 float ell(vec4 e,float r,vec4 sh,vec2 p){
@@ -131,6 +134,9 @@ float fwEdge(vec2 sd){
   for(int i=0;i<3;i++) d=max(d,min(s-uGap[i].x,uGap[i].y-s));
   return d;
 }
+/* how far outside the nearest other stretch of fairway (a capsule each) */
+uniform vec4 uTrail[2]; uniform float uTrailR[2]; uniform int uTrailN;
+float trail(vec2 p){ float r=1e5; for(int i=0;i<uTrailN;i++){ vec2 a=uTrail[i].xy,b=uTrail[i].zw-a,q=p-a; r=min(r,length(q-b*clamp(dot(q,b)/max(dot(b,b),1e-4),0.,1.))-uTrailR[i]); } return r; }
 `;
 export const GROUND_COL = `
 float edge(float d){float w=max(fwidth(d),.03);return 1.-smoothstep(-w,w,d);}
@@ -140,7 +146,7 @@ Gr ground(vec3 p,vec2 sd,float up){
   float D=length(p-uCam);
   vec4 big=nz(p.xy/190.), mid=nz(p.xy/37.+.3), fine=nz(p.xy/6.1), tiny=nz(p.xy/1.3+.5);
   float wob=(mid.r-.5)*1.2;
-  float fw=fwEdge(sd);
+  float fw=min(fwEdge(sd),trail(p.xy));
   float tee=max(abs(p.x-uTee.x)-4.,abs(p.y-uTee.y-1.)-5.);
   /* rough and what lies past the boundary */
   float out_=smoothstep(uCorr-3.,uCorr+7.,abs(sd.y)+wob*5.);
@@ -229,9 +235,12 @@ Gr ground(vec3 p,vec2 sd,float up){
     g.bump.xy-=dir*m*smoothstep(-1.8,0.,e)*.55;
   }
   /* wet sandy banks */
-  for(int i=0;i<uPondN;i++){
-    float e=ell(uPond[i],uPondR[i],uPondS[i],p.xy);
-    float hgt=p.z-uPondZ[i];
+  for(int i=0;i<=uPondN;i++){
+    float e=9.,hgt=0.;
+    if(i<uPondN){ e=ell(uPond[i],uPondR[i],uPondS[i],p.xy); hgt=p.z-uPondZ[i]; }
+#ifdef RIVER
+    else { e=gnd(p.xy).a; hgt=p.z-uRiverZ; }
+#endif
     if(e<6.){
       float bank=1.-smoothstep(.16,.5,hgt+(fine.r-.5)*.3);
       vec3 bc=cSand*mix(.5,.95,smoothstep(.0,.3,hgt))*(.85+.3*fine.b);
@@ -248,8 +257,8 @@ Gr ground(vec3 p,vec2 sd,float up){
     float da=smoothstep(-.1,.1,sin(an*14.));
     float fw2=max(fwidth(pd),.012);
     g.c=mix(g.c,vec3(1.1),(1.-smoothstep(.018,.018+fw2,abs(pd-1.)))*da*.9);
-    g.c=mix(g.c,vec3(.9),1.-smoothstep(.075,.075+fw2,pd));
-    g.c=mix(g.c,vec3(.01,.02,.01),1.-smoothstep(.058,.058+fw2,pd));
+    g.c=mix(g.c,vec3(.9),1.-smoothstep(uCup+.016,uCup+.016+fw2,pd));
+    if(fwidth(pd)>=uCup*.4) g.c=mix(g.c,vec3(.01,.02,.01),1.-smoothstep(uCup,uCup+fw2,pd));
   }
   return g;
 }
@@ -264,6 +273,8 @@ export const TERRAIN_FS = `
 in vec3 vP; in vec3 vN; in vec2 vSd; out vec4 o; uniform float uClip;
 void main(){
   if(vP.z<uClip) discard;
+  /* open over the cup, whose inside is drawn below (far off, a dark spot does) */
+  { float pd=length(vP.xy-uPin); if(fwidth(pd)<uCup*.4&&pd<uCup) discard; }
   vec3 n=normalize(vN);
   Gr g=ground(vP,vSd,n.z);
   float D=length(vP-uCam);
@@ -288,10 +299,48 @@ void main(){
   o=vec4(tone(haze(c,vP)),1.);
 }`;
 
+export const CUP_VS = `#version 300 es
+in vec3 aPos; uniform mat4 uVP; out vec3 vP;
+void main(){vP=aPos;gl_Position=uVP*vec4(aPos,1.);}`;
+
+/**
+ * The inside of the cup, seen through the gap in the green: a patch over the
+ * gap follows each line of sight down to the wall, the floor or the stick, and
+ * writes that depth, so a ball can drop in and be hidden by the near edge.
+ */
+export const CUP_FS = `
+in vec3 vP; out vec4 o;
+uniform mat4 uVP; uniform vec2 uPin; uniform float uCup; uniform vec4 uCupZ; /* height at the pin, slope, how deep */
+void main(){
+  vec3 d=normalize(vP-uCam); vec2 q=vP.xy-uPin;
+  q*=min(1.,uCup*.999/max(length(q),1e-4)); /* (the green is a hair off the patch: start from the edge) */
+  float a=max(dot(d.xy,d.xy),1e-6),b=dot(q,d.xy),c=dot(q,q)-uCup*uCup;
+  float t=(-b+sqrt(max(b*b-a*c,0.)))/a;
+  float tf=d.z<-1e-4?(uCupZ.x-uCupZ.w-vP.z)/d.z:1e6;
+  bool onFloor=tf<t; if(onFloor) t=tf;
+  vec3 h=vP+d*t; vec2 e=h.xy-uPin;
+  vec3 n=onFloor?vec3(0.,0.,1.):vec3(-e/max(length(e),1e-4),0.);
+  float down=max(0.,uCupZ.x+dot(uCupZ.yz,e)-h.z);
+  /* earth at the top, then the white liner */
+  float px=max(fwidth(down),.002);
+  vec3 alb=mix(vec3(.16,.09,.045),vec3(.62),smoothstep(.028-px,.028+px,down));
+  if(onFloor) alb=vec3(.2);
+  float rs=.024,cs=dot(q,q)-rs*rs,ds=b*b-a*cs;
+  if(ds>0.){ float ts=(-b-sqrt(ds))/a; if(ts>0.&&ts<t){ t=ts; h=vP+d*t; e=h.xy-uPin; n=vec3(e/rs,0.); down=max(0.,uCupZ.x-h.z); alb=vec3(.85); } }
+  /* the sun only reaches as far down as it slants in over the edge */
+  vec2 s=e+uSun.xy*down/max(uSun.z,.05);
+  float lit=1.-smoothstep(uCup*.94,uCup*1.04,length(s));
+  float open=mix(.9,.06,smoothstep(0.,uCupZ.w*.8,down));
+  vec3 col=alb*(uSunCol*max(dot(n,uSun),0.)*lit*mix(1.,.45,smoothstep(0.,uCupZ.w,down))+mix(uAmbDown,uAmbUp,.7)*open);
+  if(length(vP.xy-uPin)>uCup) h=vP+d*.1; /* outside the gap the green hides it */
+  vec4 k=uVP*vec4(h,1.); gl_FragDepth=clamp(k.z/k.w*.5+.5,0.,1.);
+  o=vec4(tone(haze(col,h)),1.);
+}`;
+
 export const OBJ_VS = `#version 300 es
 in vec3 aPos; in vec3 aNor; in vec4 aCol; in vec2 aUv;
 in vec4 iPos; in vec4 iTint; /* xyz scale ; rgb rot */
-uniform mat4 uVP; uniform float uTime; uniform float uWind; uniform vec2 uFlagN;
+uniform mat4 uVP; uniform float uTime; uniform float uWind; uniform vec2 uFlagN; uniform vec3 uLean;
 out vec3 vP; out vec3 vN; out vec4 vC; out vec2 vUv; out float vH;
 void main(){
   float c=cos(iTint.a),s=sin(iTint.a);
@@ -301,8 +350,10 @@ void main(){
 #else
   float sw=sin(uTime*1.4+iPos.x*.37+iPos.y*.21+q.z*.3)*uWind*q.z*q.z*.004;
 #endif
-  if(aCol.a>.15&&aCol.a<.22){ float w=sin(uTime*5.-aUv.x*6.)*.07*aUv.x*iPos.w; q.xy+=vec2(-s,c)*0.+uFlagN*w; q.z-=.12*aUv.x*aUv.x*iPos.w; sw=0.; }
+  if(aCol.a>.15&&aCol.a<.22){ float w=(sin(uTime*5.-aUv.x*6.)*.07+sin(uTime*23.-aUv.x*9.)*uLean.z)*aUv.x*iPos.w; q.xy+=vec2(-s,c)*0.+uFlagN*w; q.z-=.12*aUv.x*aUv.x*iPos.w; sw=0.; }
   if(aCol.a<.6) sw=0.;
+  /* a flagstick knocked: it bends from the cup up */
+  float bend=aPos.z/2.2; q.xy+=uLean.xy*bend*bend*iPos.w;
   vP=iPos.xyz+q+vec3(sw,sw*.4,0.);
   vN=vec3(aNor.x*c-aNor.y*s,aNor.x*s+aNor.y*c,aNor.z);
   vC=vec4(mix(aCol.rgb,aCol.rgb*iTint.rgb,step(.5,aCol.a)),aCol.a); vUv=aUv; vH=aPos.z;
@@ -365,11 +416,14 @@ void main(){
   if(g.a>-.4) return;
 #endif
   float past=max(abs(sd.y)-uCorr,sd.x-uFw.w-34.); if(uWild<.5&&past>-2.+fract(iR.w*9.1)*4.) return;
-  float fw=fwEdge(sd);
+  float fw=min(fwEdge(sd),trail(w));
   float tee=max(abs(w.x-uTee.x)-4.,abs(w.y-uTee.y-1.)-5.);
   float gd=ell(uGreen,uGreenR,uGreenS,w); if(gd<1.9) return;
   for(int i=0;i<uSandN;i++) if(ell(uSand[i],uSandR[i],uSandS[i],w)<.5) return;
   for(int i=0;i<uPondN;i++) if(ell(uPond[i],uPondR[i],uPondS[i],w)<1.9) return;
+#ifdef RIVER
+  if(g.a<1.9) return;
+#endif
 #ifdef OASES
   float oa=oasis(w); if(oa>.99) return; bool mown=oa<.72||tee<.1; bool cut=false;
 #else
@@ -396,13 +450,13 @@ precision mediump float; in vec3 vC; out vec4 o; void main(){o=vec4(vC,1.);}`;
 
 /** The item in play. Drawn a little towards the camera, so blades of grass don't swallow it. */
 export const ITEM_VS = `#version 300 es
-in vec3 aPos; in vec3 aNor; in vec4 aCol; uniform mat4 uVP; uniform mat3 uRot; uniform vec3 uAt,uCamV; uniform float uSize;
+in vec3 aPos; in vec3 aNor; in vec4 aCol; uniform mat4 uVP; uniform mat3 uRot; uniform vec3 uAt,uCamV; uniform float uSize; uniform float uPull; /* how far in front of the grass it is kept, metres */
 out vec3 vP; out vec3 vN; out vec3 vO; out vec4 vC;
 void main(){ vO=aPos; vN=uRot*aNor; vP=uAt+uRot*aPos*uSize; vC=aCol; gl_Position=uVP*vec4(vP,1.);
-  vec4 n=uVP*vec4(vP+normalize(uCamV-vP)*.4,1.); gl_Position.z=n.z/n.w*gl_Position.w; }`;
-/** uKind: 0 its own colours, 1 golf ball, 2 stitched ball, 3 croquet ball, 4 soccer ball, 5 tennis ball, 6 frisbee, 7 puck, 8 bag, 9 lacrosse ball, 10 paper plane. */
+  vec4 n=uVP*vec4(vP+normalize(uCamV-vP)*uPull,1.); gl_Position.z=n.z/n.w*gl_Position.w; }`;
+/** uKind: 0 its own colours, 1 golf ball, 2 stitched ball, 3 croquet ball, 4 soccer ball, 5 tennis ball, 6 frisbee, 7 puck, 8 bag, 9 lacrosse ball, 10 paper plane, 11 volleyball, 12 flying ring. */
 export const ITEM_FS = `
-in vec3 vP; in vec3 vN; in vec3 vO; in vec4 vC; out vec4 o; uniform int uKind; uniform vec3 uSeam[48]; uniform vec3 uPatch[12];
+in vec3 vP; in vec3 vN; in vec3 vO; in vec4 vC; out vec4 o; uniform int uKind; uniform float uGhost; /* 1: another player's, pale and seen through */ uniform vec3 uSeam[48]; uniform vec3 uPatch[12];
 void main(){
   vec3 n=normalize(vN),v=normalize(vP-uCam); if(dot(n,v)>0.&&uKind==0) n=-n;
   vec3 alb=vC.rgb; vec3 q=normalize(vO);
@@ -420,6 +474,13 @@ void main(){
   if(uKind==7){ float r=length(vO.xy); float bar=smoothstep(.13,.1,abs(vO.y))*step(r,.78)+smoothstep(.13,.1,abs(vO.x-.3))*step(abs(vO.y),.5)*step(r,.78); alb=mix(alb,vec3(.8,.82,.86),clamp(bar,0.,1.)*step(.2,abs(vO.z))); }
   if(uKind==8){ float d=min(abs(vO.x-vO.y),abs(vO.x+vO.y)); alb=mix(alb,vec3(.93,.9,.84),smoothstep(.1,.07,d)*step(max(abs(vO.x),abs(vO.y)),.55)); }
   if(uKind==9){ float w=fwidth(q.z)+.01; alb=mix(alb,vec3(.95),smoothstep(.09+w,.09-w,abs(q.z))*step(.0,sin(atan(q.y,q.x)*3.))); }
+  if(uKind==11){
+    /* three bands on each of six faces, each face's running across its neighbours' */
+    vec3 a=abs(q); vec2 f; if(a.x>a.y&&a.x>a.z) f=q.yz/a.x; else if(a.y>a.z) f=q.zx/a.y; else f=q.xy/a.z;
+    float w=fwidth(f.x)+.02; float b=step(.34,abs(f.x)); vec3 band=mix(vec3(.92,.7,.05),f.x>0.?vec3(.04,.16,.62):vec3(.9),b);
+    float seam=min(abs(abs(f.x)-.34),1.-max(abs(f.x),abs(f.y))); alb=mix(vec3(.12,.13,.18),band,smoothstep(.0,.03+min(w,.1),seam));
+  }
+  if(uKind==12){ float an=atan(vO.y,vO.x); alb=mix(alb,vec3(.95),smoothstep(.86,.92,cos(an*3.))); }
   float ao=mix(.5,1.,smoothstep(-1.,.3,n.z));
   vec3 c=litAt(alb,n,1.,ao,vP)+lin(vec3(.35,.6,.3))*max(-n.z,0.)*.3*alb;
   if(uKind==10) c+=alb*uSunCol*.3; /* paper: the light comes through */
@@ -428,6 +489,7 @@ void main(){
 #endif
   vec3 h=normalize(uSun-v); c+=uSunCol*pow(max(dot(n,h),0.),46.)*.3;
   o=vec4(tone(haze(c,vP)),1.);
+  if(uGhost>0.){ float rim=pow(1.-abs(dot(n,v)),1.4); float g=dot(o.rgb,vec3(.3,.59,.11)); o=vec4(mix(mix(o.rgb,vec3(g),.5),vec3(.65,.95,1.),.45+.4*rim),.5+.45*rim); }
 }`;
 
 export const SKY_VS = `#version 300 es
@@ -515,6 +577,9 @@ void main(){
   vec3 v=vP-uCam; float D=length(v); v/=D;
   float shoreD=-1e3;
   for(int i=0;i<uPondN;i++) shoreD=max(shoreD,-ell(uPond[i],uPondR[i],uPondS[i],vP.xy));
+#ifdef RIVER
+  shoreD=max(shoreD,-gnd(vP.xy).a);
+#endif
   if(uIsle.z>0.) shoreD=min(shoreD,ell(uIsle,uIsleR,uIsleS,vP.xy));
 #ifdef SEA
   if(uSea==1){ vec2 lo=uBox.xy,hi=uBox.xy+vec2(uGn-1)*uBox.z; shoreD=gnd(vP.xy).a+length(vP.xy-clamp(vP.xy,lo,hi))*uBox.w; }

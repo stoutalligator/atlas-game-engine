@@ -25,7 +25,7 @@ export const EVENTS: readonly GamesEvent[] = [
     summary: "Hit the longest first shot in the daily Putty.",
     rules: [
       "Play the daily Putty as usual while signed in. Nothing extra to enter.",
-      "The first shot of each day's finished round counts, with any item.",
+      "The first shot of each finished round counts, with any item. On a day of three holes, your longest of the three does.",
       "A first shot into water or out of bounds doesn't count.",
       "Your longest one of the week is your score.",
     ],

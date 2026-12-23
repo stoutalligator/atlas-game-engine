@@ -4,15 +4,17 @@
 // Every date has a handful of possible holes, numbered by `variant` (0, 1, 2…).
 // A host reviews them, schedules one per date and passes the schedule to the
 // game as `{ date, variant }` rows. Days without a row play variant 0.
+// From `THREE_HOLES_EPOCH` a day has three holes: `variant` is the day's own, and
+// the row's `sides` are the variants of the two beside it (12–23, then 24–35).
 
 import { hashString } from "../../core/rng.js";
 import { type HoleCheck, checkHole } from "./bot.js";
-import { dayPlan, holeFor } from "./day.js";
+import { SLOT_VARIANTS, courseOrder, dayPlan, holeFor, holesOn, slotOf } from "./day.js";
 import { FEATURES, type GolfHole, featureName } from "./hole.js";
 import { THEMES, WEATHER } from "./themes.js";
 
-/** Variants a date can have (0 … PUTTY_VARIANTS − 1). */
-export const PUTTY_VARIANTS = 12;
+/** Variants each of a date's holes can have (the day's own: 0 … PUTTY_VARIANTS − 1). */
+export const PUTTY_VARIANTS = SLOT_VARIANTS;
 /** How far ahead a host plans holes, in days. */
 export const PUTTY_SCHEDULE_DAYS = 21;
 
@@ -26,7 +28,7 @@ export function parsePuttyHoleId(id: string): { date: string; variant: number } 
   const m = /^(\d{4}-\d{2}-\d{2})~(\d{1,2})$/.exec(id);
   if (!m) return null;
   const variant = Number(m[2]);
-  return isVariant(variant) ? { date: m[1], variant } : null;
+  return variant < PUTTY_VARIANTS * holesOn(m[1]) ? { date: m[1], variant } : null;
 }
 
 /** The variant the host scheduled for `date` (rows are `{ date, variant }`, raw JSON), if any. */
@@ -37,6 +39,31 @@ export function puttyScheduledVariant(scheduled: readonly unknown[], date: strin
     if (r.date === date && isVariant(r.variant)) return r.variant;
   }
   return null;
+}
+
+/** A variant of the given slot (1 or 2), from raw JSON. */
+const isSide = (v: unknown, slot: number): v is number =>
+  Number.isInteger(v) && (v as number) >= 0 && slotOf(v as number) === slot;
+
+/** Where the first of a slot's holes isn't a fair one to play unplanned, the one that is. */
+const SIDE_DEFAULT: Record<string, number> = { "2026-12-24~1": 14 };
+
+/**
+ * The day's holes in the order they're played, as variants: what the host scheduled, and the
+ * default for any it didn't. One before `THREE_HOLES_EPOCH`, three from then.
+ */
+export function puttyCourse(scheduled: readonly unknown[], date: string): number[] {
+  const main = puttyScheduledVariant(scheduled, date) ?? 0;
+  const row = scheduled.find(
+    (r) => !!r && typeof r === "object" && (r as { date?: unknown }).date === date,
+  ) as { sides?: unknown } | undefined;
+  const sides = Array.isArray(row?.sides) ? row.sides : [];
+  const bySlot = [main];
+  for (const slot of [1, 2]) {
+    const v: unknown = sides[slot - 1];
+    bySlot.push(isSide(v, slot) ? v : (SIDE_DEFAULT[`${date}~${slot}`] ?? slot * SLOT_VARIANTS));
+  }
+  return courseOrder(date).map((slot) => bySlot[slot]);
 }
 
 /**
@@ -122,6 +149,8 @@ export interface PuttyCandidateOptions {
   count?: number;
   /** Variants to skip (already suggested, or rejected). */
   skip?: Iterable<number>;
+  /** Which of the day's holes: 0 its own (default), 1 or 2 those beside it. */
+  slot?: number;
   /** Bot rounds with a person's wobble per hole (default 6). */
   runs?: number;
 }
@@ -135,7 +164,8 @@ export function puttyCandidates(date: string, opts: PuttyCandidateOptions = {}):
   const count = opts.count ?? 2;
   const skip = new Set(opts.skip ?? []);
   const out: PuttyCandidate[] = [];
-  for (let v = 0; v < PUTTY_VARIANTS && out.length < count; v++) {
+  const from = (opts.slot ?? 0) * PUTTY_VARIANTS;
+  for (let v = from; v < from + PUTTY_VARIANTS && out.length < count; v++) {
     if (skip.has(v)) continue;
     const hole = holeFor(date, v);
     const check = checkHole(hole, opts.runs);

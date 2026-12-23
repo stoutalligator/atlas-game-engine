@@ -12,7 +12,16 @@
 
 import { type Rng, mulberry32 } from "../../core/rng.js";
 import type { ItemId } from "./items.js";
-import { fairwayShape, greenOutline, pondShape, route, sandShape } from "./layout.js";
+import {
+  SPIRAL,
+  fairwayShape,
+  greenOutline,
+  pondShape,
+  route,
+  sandShape,
+  spiralHill,
+} from "./layout.js";
+import { type Rock, type RockKind, inRock, rockNormal } from "./rocks.js";
 import {
   type DayLook,
   type DecorKind,
@@ -75,6 +84,8 @@ export interface Patch {
   bank?: number;
   /** Its outline, when it isn't a plain ellipse. */
   shape?: Shape;
+  /** A river: points down its middle, close together, and half its width at each. (`ry` is then about half its width, `rx` its reach.) */
+  course?: { x: number; y: number; half: number }[];
 }
 
 /** A bump on the green. */
@@ -156,12 +167,45 @@ export interface Sea {
  * A ring: a ridge `w` wide whose crest runs round a circle of radius `r`.
  */
 export interface Landform {
-  kind: "mesa" | "ring";
+  kind: "mesa" | "ring" | "spiral";
   x: number;
   y: number;
   r: number;
   w: number;
   h: number;
+  /**
+   * A spiral: a hill with a ramp `w` either side winding up it from a circle of radius `r` to its
+   * flat top. The angle the ramp starts at, which way round it goes (1 anticlockwise), how far
+   * (radians), how far out it ends, and the flat top's radius.
+   */
+  spiral?: { from: number; dir: 1 | -1; round: number; end: number; top: number };
+}
+
+/** Another stretch of mown fairway besides the one down the line: `half` wide either side of a to b. */
+export interface Trail {
+  a: Vec2;
+  b: Vec2;
+  half: number;
+}
+
+/**
+ * A natural arch of solid rock standing across the hole. Shots go through its opening (an arch
+ * `gap` either side of the middle and `high` tall), over its top, or round its ends.
+ */
+export interface Arch extends Vec2 {
+  /** The way through it. */
+  rot: number;
+  /** Half its width, half the opening's, the opening's height, its own, and how thick it is. */
+  half: number;
+  gap: number;
+  high: number;
+  top: number;
+  thick: number;
+  /** The ground it stands on. */
+  z: number;
+  /** What the weather's done to it: which leg is the stout one (1 the left), and where its lumps come. */
+  stout: 1 | -1;
+  worn: number;
 }
 
 /** What gives a hole its character. */
@@ -203,7 +247,14 @@ export type HoleFeature =
   | "splitFairway"
   | "steppingStones"
   | "redan"
-  | "biarritz";
+  | "biarritz"
+  // Joined from `MORE_KINDS_EPOCH`.
+  | "crossroads"
+  | "snakeRiver"
+  | "theDare"
+  | "treetopTee"
+  | "spiralHill"
+  | "rockArch";
 
 export interface FeatureSpec {
   name: string;
@@ -227,6 +278,9 @@ export const RARE_V2_EPOCH = "2027-01-11";
 
 /** The Monday the newer kinds of hole join the weekly draw. */
 export const NEW_KINDS_EPOCH = "2026-12-28";
+
+/** The Monday these join it: Crossroads, Snake River, The Dare, Treetop Tee, Spiral Hill and Rock Arch. */
+export const MORE_KINDS_EPOCH = "2027-01-04";
 
 export const FEATURES: Record<HoleFeature, FeatureSpec> = {
   classic: { name: "Parkland", pars: [3, 4, 5] },
@@ -301,6 +355,12 @@ export const FEATURES: Record<HoleFeature, FeatureSpec> = {
   steppingStones: { name: "Stepping Stones", pars: [4, 5], since: NEW_KINDS_EPOCH },
   redan: { name: "The Redan", pars: [3], since: NEW_KINDS_EPOCH },
   biarritz: { name: "Biarritz", pars: [3, 4], since: NEW_KINDS_EPOCH },
+  crossroads: { name: "Crossroads", pars: [4, 5], since: MORE_KINDS_EPOCH },
+  snakeRiver: { name: "Snake River", pars: [4, 5], since: MORE_KINDS_EPOCH },
+  theDare: { name: "The Dare", pars: [4], since: MORE_KINDS_EPOCH, length: [322, 348] },
+  treetopTee: { name: "Treetop Tee", pars: [3], since: MORE_KINDS_EPOCH, length: [150, 185] },
+  spiralHill: { name: "Spiral Hill", pars: [4], since: MORE_KINDS_EPOCH },
+  rockArch: { name: "Rock Arch", pars: [3, 4], since: MORE_KINDS_EPOCH },
 };
 
 /**
@@ -383,7 +443,7 @@ export function featureName(h: Pick<GolfHole, "feature" | "theme">): string {
   return FEATURES[h.feature].name;
 }
 
-/** A rare hole's different physics, for its title card. Other holes have none. */
+/** What's different about a hole, for its title card: a rare one's physics, or the choice it offers. */
 export function holeRule(h: Pick<GolfHole, "feature">): string | undefined {
   switch (h.feature) {
     case "moon":
@@ -392,6 +452,18 @@ export function holeRule(h: Pick<GolfHole, "feature">): string | undefined {
       return "Icy fairway · the ball rolls further";
     case "underwater":
       return "Underwater · shots carry a little shorter · the current pushes like wind";
+    case "crossroads":
+      return "Two ways home · round the woods, or through the gap";
+    case "snakeRiver":
+      return "One river, three crossings · pick your side";
+    case "theDare":
+      return "Short, if you dare · straight at it is all water";
+    case "treetopTee":
+      return "Over the treetops to the clearing";
+    case "spiralHill":
+      return "Follow the ramp round, or fly straight up";
+    case "rockArch":
+      return "Solid rock · go through it, over it or round it";
     default:
       return undefined;
   }
@@ -445,6 +517,14 @@ export interface GolfHole {
   oases?: Patch[];
   /** Under the sea: share of the usual carry and roll a shot keeps in the water. */
   murk?: number;
+  /** The line winds round in on itself, so it stops at the green. */
+  wound?: true;
+  /** More fairway than the line's own: a second way through. */
+  trails?: Trail[];
+  /** Rock arches across the hole, nearest the tee first. */
+  arches?: Arch[];
+  /** Rocks of other shapes standing on it. */
+  rocks?: Rock[];
   /** The items dealt for this hole (from `BAG_EPOCH`; before it, the classic nine). */
   bag?: ItemId[];
   /** Which tuning of the items it's played with: 2 with a dealt bag (see `specOf`). */
@@ -480,6 +560,15 @@ export const lieName = (h: Pick<GolfHole, "liquid" | "oases" | "ice">, lie: Lie)
 export const HOLE_RADIUS = 1;
 /** The cup itself, for a ball rolling over it slowly. */
 export const CUP_RADIUS = 0.054;
+/**
+ * The cup from `RULES_EPOCH` (kit 4): wider than life, as the balls are drawn,
+ * so one that looks like it's over the hole falls in it.
+ */
+export const WIDE_CUP = 0.09;
+/** How far down a ball in the wide cup comes to rest. */
+export const CUP_DEPTH = 0.15;
+/** How big a ball (radius, metres) is drawn at the bottom of the wide cup: it has to fit beside the stick. */
+export const seated = (r: number) => Math.min(r, (WIDE_CUP - 0.024) / 2);
 /** Width of the fringe round the green. */
 export const FRINGE = 1.8;
 /** How far past the pin the hole stays in bounds. */
@@ -512,6 +601,7 @@ const lobes = (S: Shape, t: number) =>
 
 /** Normalised radius: 1 on the patch's edge. */
 export const patchRadius = (p: Patch, x: number, y: number, grow = 0): number => {
+  if (p.course) return riverRadius(p, p.course, x, y, grow);
   const [u, v0] = patchLocal(p, x, y);
   const S = p.shape;
   const v = S ? v0 - bendAt(p, S, u) : v0;
@@ -522,13 +612,93 @@ export const patchRadius = (p: Patch, x: number, y: number, grow = 0): number =>
 };
 
 export const inPatch = (p: Patch, x: number, y: number, grow = 0): boolean => {
-  if (p.shape) return patchRadius(p, x, y, grow) <= 1;
+  if (p.shape || p.course) return patchRadius(p, x, y, grow) <= 1;
   const [u, v] = patchLocal(p, x, y);
   return (u / (p.rx + grow)) ** 2 + (v / (p.ry + grow)) ** 2 <= 1;
 };
 
+/** Across a river at a point: 1 at its bank, as `patchRadius`. */
+function riverRadius(
+  p: Patch,
+  C: NonNullable<Patch["course"]>,
+  x: number,
+  y: number,
+  grow: number,
+): number {
+  const away = Math.hypot(x - p.x, y - p.y) - p.rx;
+  if (away > 40) return 1 + away / p.ry;
+  let best = Number.POSITIVE_INFINITY;
+  for (let i = 0; i + 1 < C.length; i++) {
+    const a = C[i];
+    const b = C[i + 1];
+    const ex = b.x - a.x;
+    const ey = b.y - a.y;
+    const u = clamp(((x - a.x) * ex + (y - a.y) * ey) / (ex * ex + ey * ey || 1), 0, 1);
+    // (Out from the bank in metres, so it's as wide a slope down to a narrow stretch as a wide one.)
+    const out = Math.hypot(x - a.x - ex * u, y - a.y - ey * u) - lerp(a.half, b.half, u);
+    if (out < best) best = out;
+  }
+  return Math.max(0, 1 + (best - grow) / (p.ry + grow));
+}
+
+/** A spot on a river's bank (`side` 1 its left), `at` points down its course. */
+export function riverBank(
+  C: NonNullable<Patch["course"]>,
+  at: number,
+  side: 1 | -1,
+  grow = 0,
+  k = 1,
+): Vec2 {
+  const i = Math.min(C.length - 2, Math.max(0, Math.floor(at)));
+  const u = at - i;
+  const before = C[Math.max(0, i - (u < 0.5 ? 1 : 0))];
+  const after = C[Math.min(C.length - 1, i + (u < 0.5 ? 1 : 2))];
+  const l = Math.hypot(after.x - before.x, after.y - before.y) || 1;
+  const w = (lerp(C[i].half, C[i + 1].half, u) + grow) * k * side;
+  return {
+    x: lerp(C[i].x, C[i + 1].x, u) - ((after.y - before.y) / l) * w,
+    y: lerp(C[i].y, C[i + 1].y, u) + ((after.x - before.x) / l) * w,
+  };
+}
+
+/** A river winding smoothly past `marks` (cutting inside each, as a spline does), about `half` wide either side. */
+function river(marks: Vec2[], half: number, rng: Rng): Patch {
+  const course: NonNullable<Patch["course"]> = [];
+  const STEPS = 7;
+  const [p1, p2] = [rng() * 6, rng() * 6];
+  for (let i = 1; i + 2 < marks.length; i++)
+    for (let k = 0; k < STEPS + (i + 3 === marks.length ? 1 : 0); k++) {
+      const t = k / STEPS;
+      const w = [
+        (1 - t) ** 3 / 6,
+        (3 * t ** 3 - 6 * t * t + 4) / 6,
+        (-3 * t ** 3 + 3 * t * t + 3 * t + 1) / 6,
+        t ** 3 / 6,
+      ];
+      const sum = (of: (v: Vec2) => number) =>
+        w.reduce((z, c, n) => z + c * of(marks[i - 1 + n]), 0);
+      // Broader round one bend than the next.
+      const n = course.length;
+      const wide = 1 + 0.16 * Math.sin(n * 0.31 + p1) + 0.09 * Math.sin(n * 0.83 + p2);
+      course.push({ x: sum((v) => v.x), y: sum((v) => v.y), half: half * wide });
+    }
+  const xs = course.map((c) => c.x);
+  const ys = course.map((c) => c.y);
+  const x = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const y = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const rx = Math.max(...course.map((c) => Math.hypot(c.x - x, c.y - y))) + half;
+  return { x, y, rx, ry: half, rot: 0, bank: 8, course };
+}
+
 /** The point at angle `t` round a patch, `k` of the way out to its edge. */
 export function patchEdge(p: Patch, t: number, grow = 0, k = 1): Vec2 {
+  if (p.course) {
+    // Up one bank and back down the other.
+    const n = p.course.length - 1;
+    const u = (((t / (Math.PI * 2)) % 1) + 1) % 1;
+    const at = (u < 0.5 ? u * 2 : 2 - u * 2) * n;
+    return riverBank(p.course, at, u < 0.5 ? 1 : -1, grow, k);
+  }
   const S = p.shape;
   const f = S ? k * lobes(S, t) : k;
   const u = Math.cos(t) * (p.rx + grow) * f;
@@ -554,7 +724,7 @@ function segmentLengths(L: Vec2[]): Float64Array {
 
 /** Where a point sits against the centre line: distance along it and signed offset (left positive). */
 export function alongLine(
-  h: Pick<GolfHole, "line">,
+  h: Pick<GolfHole, "line" | "wound">,
   x: number,
   y: number,
 ): { s: number; d: number } {
@@ -574,7 +744,8 @@ export function alongLine(
     // The first and last segments run on past their ends.
     let t = ((x - a.x) * ex + (y - a.y) * ey) / (len * len);
     if (i > 0 && t < 0) t = 0;
-    if (i < last && t > 1) t = 1;
+    // (Not where the line winds in on itself: past its end is another turn of it.)
+    if ((i < last || h.wound) && t > 1) t = 1;
     const dx = x - (a.x + ex * t);
     const dy = y - (a.y + ey * t);
     const q = dx * dx + dy * dy;
@@ -582,6 +753,7 @@ export function alongLine(
       near = q;
       s = s0 + t * len;
       d = (ex * (y - a.y) - ey * (x - a.x)) / len;
+      if (h.wound) d = Math.sign(d || 1) * Math.sqrt(q);
     }
     s0 += len;
   }
@@ -642,6 +814,17 @@ export function onFairway(h: GolfHole, s: number, d: number): boolean {
   if (isle > 0 && off < isle) return false;
   return !h.fairway?.gaps?.some(([a, b]) => s > a && s < b);
 }
+
+/** How far outside a trail's edge a point is (negative on it). */
+export function trailEdge(t: Trail, x: number, y: number): number {
+  const dx = t.b.x - t.a.x;
+  const dy = t.b.y - t.a.y;
+  const u = clamp(((x - t.a.x) * dx + (y - t.a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return Math.hypot(x - t.a.x - dx * u, y - t.a.y - dy * u) - t.half;
+}
+/** Whether a point is on a trail, or within `grow` of one. */
+export const onTrail = (h: Pick<GolfHole, "trails">, x: number, y: number, grow = 0): boolean =>
+  !!h.trails?.some((t) => trailEdge(t, x, y) <= grow);
 
 export function inBounds(h: GolfHole, x: number, y: number): boolean {
   const { s, d } = alongLine(h, x, y);
@@ -713,6 +896,7 @@ export function lieAt(h: GolfHole, x: number, y: number): Lie {
     }
     return "sand";
   }
+  if (onTrail(h, x, y)) return "fairway";
   if (onFairway(h, s, d)) {
     // The mowing stops short of the bluff above the water.
     if (past <= -BLUFF - 2) return "fairway";
@@ -828,10 +1012,40 @@ function formsAt(forms: Landform[], x: number, y: number): number {
   let z = 0;
   for (const f of forms) {
     const d = Math.hypot(x - f.x, y - f.y);
-    if (f.kind === "mesa") z += f.h * smooth((f.r - d) / f.w + 0.5);
+    if (f.kind === "spiral") z += spiralZ(f, x, y, d);
+    else if (f.kind === "mesa") z += f.h * smooth((f.r - d) / f.w + 0.5);
     else if (Math.abs(d - f.r) < f.w) z += (f.h * (1 + Math.cos((Math.PI * (d - f.r)) / f.w))) / 2;
   }
   return z;
+}
+
+/** How steeply a spiral hill's sides fall from its ramp, metres along for each one down. */
+const SPIRAL_SIDE = 1.5;
+
+/** A spiral hill's height: its flat top, the ramp winding up to it, and the banks between them. */
+function spiralZ(f: Landform, x: number, y: number, d: number): number {
+  const S = f.spiral;
+  if (!S || d > f.r + f.w + f.h * SPIRAL_SIDE + 12) return 0;
+  const { u, r } = rampAt(f, S, Math.atan2(y - f.y, x - f.x));
+  const ramp = f.h * u;
+  // Down from the top to the ramp's inner edge, along the ramp, and down to the ground outside it.
+  const inner = Math.max(S.top + 1, r - f.w);
+  const outer = Math.max(inner, r + f.w);
+  if (d <= S.top) return f.h;
+  if (d < inner) return ramp + (f.h - ramp) * (1 - smooth((d - S.top) / (inner - S.top)));
+  if (d <= outer) return ramp;
+  return ramp * (1 - smooth((d - outer) / (ramp * SPIRAL_SIDE + 5)));
+}
+
+/** At an angle round a spiral hill: how far up the ramp is there (0 to 1), and how far out. */
+function rampAt(f: Landform, S: NonNullable<Landform["spiral"]>, angle: number) {
+  const full = Math.PI * 2;
+  const a = ((((angle - S.from) * S.dir) % full) + full) % full;
+  // Past the ramp's end it's level for the turn in to the green, then the hillside comes back
+  // down to where the ramp starts.
+  const over = S.round + 0.5;
+  const u = a <= over ? Math.min(1, a / S.round) : 1 - smooth((a - over) / (full - over));
+  return { u, r: lerp(f.r, S.end, u) };
 }
 
 /** The land sampled on a 2 m grid (it's smooth at that scale), built once per hole. */
@@ -947,6 +1161,85 @@ export function treeShape(t: Tree): { trunk: number; canopy: number; low: number
   return { trunk: 0.08 * s, canopy: 0.8 * s, low: 0.75 * s, top: 2.15 * s };
 }
 
+/** Main masses of a broadleaf tree's canopy: x, y, z, r in tree sizes, before it's turned. */
+export const PUFFS: readonly (readonly [number, number, number, number])[] = [
+  [0, 0, 1.42, 0.6],
+  [-0.36, 0.1, 1.22, 0.42],
+  [0.38, -0.06, 1.28, 0.42],
+  [0.05, 0.38, 1.24, 0.42],
+  [-0.06, -0.38, 1.2, 0.42],
+  [0.02, 0.02, 1.78, 0.38],
+  [-0.24, -0.22, 1.6, 0.34],
+  [0.27, 0.22, 1.62, 0.34],
+  [0.32, -0.32, 1.06, 0.27],
+  [-0.34, 0.33, 1.05, 0.27],
+];
+/** How flat those are, top to bottom. */
+export const PUFF_SQUASH = 0.88;
+/** A pine's skirts of needles: how many, and for the one `u` of the way up, its reach, foot and rise. */
+export const PINE_TIERS = 7;
+export const pineTier = (u: number) => ({
+  r: 0.56 * (1 - u) ** 0.85 + 0.09,
+  z: 0.3 + 1.52 * u,
+  rise: 0.52 - 0.18 * u,
+});
+/** Where a palm's trunk leans to at its top, in tree sizes. */
+export const PALM_TOP = [0.2, 0.05, 1.86] as const;
+
+/** Which way each tree is turned, in order: as it's drawn, and so as it's hit. */
+export function treeTurns(h: Pick<GolfHole, "seed" | "trees">): { shade: number; turn: number }[] {
+  const rng = mulberry32(h.seed);
+  return h.trees.map(() => ({ shade: rng(), turn: rng() * 6.28 }));
+}
+
+/**
+ * Whether something `r` across its middle is in a tree's leaves or against its trunk: the shapes
+ * drawn, not a cylinder round them (from kit 4). `x`, `y` and `z` are from the foot of the tree.
+ */
+function touches(
+  t: Tree,
+  turn: number,
+  reef: boolean,
+  x: number,
+  y: number,
+  z: number,
+  r: number,
+): "trunk" | "canopy" | null {
+  const s = t.s;
+  const c = Math.cos(turn);
+  const n = Math.sin(turn);
+  const [u, v, w, q] = [(x * c + y * n) / s, (y * c - x * n) / s, z / s, r / s];
+  const out = Math.hypot(u, v);
+  if (w < -0.1) return null;
+  if (reef) return w < 1.95 && out < 0.16 + 0.12 * w + q ? "canopy" : null;
+  if (t.kind === "palm") {
+    const [px, py, top] = PALM_TOP;
+    const k = Math.min(1, Math.max(0, w / top)) ** 2;
+    if (w < top && Math.hypot(u - px * k, v - py * k) < 0.06 + q) return "trunk";
+    // The fronds arch up and over from its top, thinning towards their tips.
+    const d = Math.hypot(u - px, v - py);
+    return d < 0.74 + q &&
+      Math.abs(w - (top + 0.12 + 0.12 * d - 0.95 * d * d)) < 0.2 * (1 - d / 1.1) + q
+      ? "canopy"
+      : null;
+  }
+  if (t.kind === "pine") {
+    if (w < 1.9 && out < 0.07 * (1 - w / 2.2) + q) return "trunk";
+    for (let k = 0; k < PINE_TIERS; k++) {
+      const { r: reach, z: foot, rise } = pineTier(k / (PINE_TIERS - 1));
+      // (Its edge is ragged: a little in from the points.)
+      if (w > foot - 0.05 - q && out < reach * 0.92 * Math.min(1, (foot + rise - w) / rise) + q)
+        return "canopy";
+    }
+    return null;
+  }
+  if (w < 1.25 && out < 0.08 + q) return "trunk";
+  for (const [px, py, pz, pr] of PUFFS)
+    if ((u - px) ** 2 + (v - py) ** 2 + ((w - pz) / PUFF_SQUASH) ** 2 < (pr + q) ** 2)
+      return "canopy";
+  return null;
+}
+
 export interface TreeHit {
   tree: Tree;
   kind: "canopy" | "trunk";
@@ -956,21 +1249,25 @@ export interface TreeHit {
 }
 
 const GRID = 16;
-const grids = new WeakMap<GolfHole, Map<number, Tree[]>>();
+type Standing = { t: Tree; turn: number };
+const grids = new WeakMap<GolfHole, Map<number, Standing[]>>();
 const cellKey = (i: number, j: number) => (i + 2048) * 4096 + (j + 2048);
 
-function treeGrid(h: GolfHole): Map<number, Tree[]> {
+function treeGrid(h: GolfHole): Map<number, Standing[]> {
   const hit = grids.get(h);
   if (hit) return hit;
-  const m = new Map<number, Tree[]>();
-  for (const t of h.trees) {
-    const reach = treeShape(t).canopy + 0.5;
+  const m = new Map<number, Standing[]>();
+  const turns = treeTurns(h);
+  for (const [k, t] of h.trees.entries()) {
+    const one = { t, turn: turns[k].turn };
+    // (A palm's fronds reach furthest, from the top of a trunk that leans.)
+    const reach = Math.max(treeShape(t).canopy, t.s) + 0.5;
     for (let i = Math.floor((t.x - reach) / GRID); i <= Math.floor((t.x + reach) / GRID); i++)
       for (let j = Math.floor((t.y - reach) / GRID); j <= Math.floor((t.y + reach) / GRID); j++) {
-        const k = cellKey(i, j);
-        const list = m.get(k);
-        if (list) list.push(t);
-        else m.set(k, [t]);
+        const key = cellKey(i, j);
+        const list = m.get(key);
+        if (list) list.push(one);
+        else m.set(key, [one]);
       }
   }
   grids.set(h, m);
@@ -981,7 +1278,8 @@ function treeGrid(h: GolfHole): Map<number, Tree[]> {
 export function treeAt(h: GolfHole, x: number, y: number, z: number, r: number): TreeHit | null {
   const list = treeGrid(h).get(cellKey(Math.floor(x / GRID), Math.floor(y / GRID)));
   if (!list) return null;
-  for (const t of list) {
+  const real = (h.kit ?? 0) >= 4;
+  for (const { t, turn } of list) {
     const dx = x - t.x;
     const dy = y - t.y;
     const d = Math.hypot(dx, dy);
@@ -989,11 +1287,176 @@ export function treeAt(h: GolfHole, x: number, y: number, z: number, r: number):
     const nx = d > 1e-6 ? dx / d : 1;
     const ny = d > 1e-6 ? dy / d : 0;
     const zt = z - (t.z ?? 0);
+    if (real) {
+      const kind = d < t.s + r ? touches(t, turn, h.theme === "reef", dx, dy, zt, r) : null;
+      if (kind) return { tree: t, kind, nx, ny };
+      continue;
+    }
     if (zt < sh.top && d < sh.trunk + r) return { tree: t, kind: "trunk", nx, ny };
     if (zt > sh.low && zt < sh.top && d < sh.canopy) return { tree: t, kind: "canopy", nx, ny };
   }
   return null;
 }
+
+// ── the arch ──────────────────────────────────────────────────────────────
+
+/**
+ * An arch's outline at an angle up from the ground on its left (seen going through it): how far
+ * out its opening is, how far its top or side is, how thick it is there and how far it's bowed
+ * along the way through. Shots and the mesh both use this, so what's seen is what's hit.
+ */
+export function archAt(a: Arch, angle: number) {
+  const t = clamp(angle, 0, Math.PI);
+  const c = Math.cos(t) * a.stout;
+  const s = Math.sin(t);
+  // One leg is a broad buttress sloping to the ground, the other slim and steep.
+  const k = smooth((c + 1) / 2);
+  const half = a.half * lerp(0.8, 1.28, k);
+  const square = lerp(3.4, 1.75, k);
+  const lumps = (n: number, by: number) => Math.sin(n * t + a.worn * (n + by));
+  const out =
+    (1 / ((Math.abs(c) / half) ** square + (s / a.top) ** square) ** (1 / square)) *
+    (1 + 0.075 * lumps(3, 0) + 0.05 * lumps(5, 1) + 0.03 * lumps(9, 2));
+  // The opening leans off the middle, higher at one shoulder.
+  const gap = a.gap * lerp(1.18, 0.88, k);
+  const open =
+    (1 / Math.hypot(c / gap, s / a.high)) *
+    (1 - 0.13 * s * c + 0.045 * lumps(4, 3) + 0.03 * lumps(7, 4));
+  return {
+    open,
+    out: Math.max(out, open + 2.2),
+    thick: a.thick * (0.72 + 0.5 * (1 - s) * lerp(0.6, 1.5, k) + 0.1 * lumps(3, 5)),
+    bow: a.thick * (0.2 * s * Math.sin(a.worn * 3) + 0.08 * lumps(2, 6)),
+  };
+}
+
+/** A point in an arch's own frame: along the way through, to its left, and up. */
+function archFrame(a: Arch, x: number, y: number, z: number): [number, number, number] {
+  const c = Math.cos(a.rot);
+  const s = Math.sin(a.rot);
+  return [(x - a.x) * c + (y - a.y) * s, -(x - a.x) * s + (y - a.y) * c, Math.max(0, z - a.z)];
+}
+
+/** Whether a point is in an arch's rock, or within `r` of it (about). */
+export function inArch(a: Arch, x: number, y: number, z: number, r = 0): boolean {
+  const [v, u, up] = archFrame(a, x, y, z);
+  if (Math.abs(v) > a.thick * 1.6 + r || Math.abs(u) > a.half * 1.6 + r || up > a.top * 1.4 + r)
+    return false;
+  const at = archAt(a, Math.atan2(up, u));
+  if (Math.abs(v - at.bow) > at.thick / 2 + r) return false;
+  const d = Math.hypot(u, up);
+  return d > at.open - r && d < at.out + r;
+}
+
+/** Which way a point just outside an arch was pushed off it: out of the face it's nearest. */
+export function archNormal(a: Arch, x: number, y: number, z: number): [number, number, number] {
+  const c = Math.cos(a.rot);
+  const s = Math.sin(a.rot);
+  const [v, u, up] = archFrame(a, x, y, z);
+  const at = archAt(a, Math.atan2(up, u));
+  const side = v < at.bow ? -1 : 1;
+  const d = Math.hypot(u, up);
+  if (Math.abs(v - at.bow) >= at.thick / 2 && d > at.open && d < at.out)
+    return [c * side, s * side, 0];
+  // Straight off the outline there: into the opening, or away from the outside.
+  const inside = d < (at.open + at.out) / 2;
+  const past = (du: number, dz: number) => {
+    const [p, q] = [u + du, Math.max(0, up + dz)];
+    const o = archAt(a, Math.atan2(q, p));
+    return inside ? o.open - Math.hypot(p, q) : Math.hypot(p, q) - o.out;
+  };
+  const e = 0.05;
+  const nu = past(e, 0) - past(-e, 0);
+  const nz = up < e ? 0 : past(0, e) - past(0, -e);
+  const l = Math.hypot(nu, nz) || 1;
+  return [(-s * nu) / l, (c * nu) / l, nz / l];
+}
+
+/** Something of solid rock that shots bounce off: an arch, or a rock of another shape. */
+export type Solid = { arch: Arch; rock?: undefined } | { rock: Rock; arch?: undefined };
+
+/** The rock a point is in, or within `r` of. */
+export function solidAt(
+  h: Pick<GolfHole, "arches" | "rocks">,
+  x: number,
+  y: number,
+  z: number,
+  r = 0,
+): Solid | undefined {
+  const arch = h.arches?.find((a) => inArch(a, x, y, z, r));
+  if (arch) return { arch };
+  const rock = h.rocks?.find((o) => inRock(o, x, y, z, r));
+  return rock && { rock };
+}
+
+/** Which way a point just outside it was pushed off it. */
+export const solidNormal = (s: Solid, x: number, y: number, z: number) =>
+  s.arch ? archNormal(s.arch, x, y, z) : rockNormal(s.rock, x, y, z);
+
+/** The way down off its top for something there, going (vx, vy): on over an arch or a slab, out from the middle of the rest. */
+export function wayOff(s: Solid, x: number, y: number, vx: number, vy: number): Vec2 {
+  const { rot } = s.arch ?? s.rock;
+  if (s.arch || s.rock.kind === "slab") {
+    const on = vx * Math.cos(rot) + vy * Math.sin(rot) < 0 ? -1 : 1;
+    return { x: Math.cos(rot) * on, y: Math.sin(rot) * on };
+  }
+  const d = Math.hypot(x - s.rock.x, y - s.rock.y);
+  const v = Math.hypot(vx, vy);
+  if (d < 0.3) return v > 1e-3 ? { x: vx / v, y: vy / v } : { x: Math.cos(rot), y: Math.sin(rot) };
+  return { x: (x - s.rock.x) / d, y: (y - s.rock.y) / d };
+}
+
+/** And those with other rocks standing about, up to a few, beside the fairway or on it. */
+const ROCK_GUESTS: HoleFeature[] = [
+  "classic",
+  "valley",
+  "plateau",
+  "punchbowl",
+  "highTee",
+  "links",
+  "sBend",
+  "elbow",
+  "switchback",
+  "splitFairway",
+  "lakeDogleg",
+  "snakeRiver",
+  "rockArch",
+];
+
+/** A rock of a kind at a spot, about facing back down the hole there. */
+function makeRock(rng: Rng, kind: RockKind, p: Vec2, way: number): Rock {
+  const size = () => {
+    if (kind === "boulder") {
+      const a = 3 + rng() * 3;
+      return { a, b: a * (0.75 + rng() * 0.45), high: a * (0.85 + rng() * 0.35) };
+    }
+    if (kind === "spire") {
+      const a = 2.4 + rng() * 1.3;
+      return { a, b: a * (0.85 + rng() * 0.4), high: 11 + rng() * 7 };
+    }
+    if (kind === "slab")
+      return { a: 1.5 + rng() * 0.8, b: 5.5 + rng() * 3.5, high: 4.5 + rng() * 3 };
+    const a = 3 + rng() * 1.3;
+    return { a, b: a * (0.85 + rng() * 0.3), high: 7.5 + rng() * 3.5 };
+  };
+  const rot = kind === "slab" ? way + (rng() - 0.5) * 0.7 : rng() * Math.PI * 2;
+  return { kind, x: p.x, y: p.y, rot, ...size(), z: 0, worn: rng() * 6 };
+}
+
+/** Ordinary kinds of hole that can also have an arch or two standing on them (from `MORE_KINDS_EPOCH`). */
+const ARCH_GUESTS: HoleFeature[] = [
+  "classic",
+  "plateau",
+  "punchbowl",
+  "highTee",
+  "links",
+  "sBend",
+  "elbow",
+  "switchback",
+  "snakeRiver",
+];
+/** And those a winding river can run through instead of their usual water. */
+const RIVER_GUESTS: HoleFeature[] = ["classic", "plateau", "punchbowl", "highTee", "rockArch"];
 
 // ── generation ────────────────────────────────────────────────────────────
 
@@ -1003,6 +1466,8 @@ export interface HoleOptions {
   /** 3, 4 or 5 (5 if not given). */
   par?: number;
   feature?: HoleFeature;
+  /** Whether arches, other rocks and winding rivers can turn up on other kinds of hole too, and more than one arch. */
+  mixed?: boolean;
   /** 2: bends, greens and hazards of every shape (days from `COURSE_EPOCH`). Else the plainer layouts. */
   layout?: number;
 }
@@ -1016,7 +1481,7 @@ const LENGTHS: Record<number, { min: number; max: number; spread: number }> = {
 
 export function generateHole(
   seed: number,
-  { level, look: day, par: parIn, feature: featureIn, layout }: HoleOptions,
+  { level, look: day, par: parIn, feature: featureIn, layout, mixed }: HoleOptions,
 ): GolfHole {
   const rng = mulberry32(seed);
   for (let k = 0; k < 4; k++) rng();
@@ -1035,6 +1500,24 @@ export function generateHole(
   /** Signature holes keep the shapes of the real ones, and decks run straight. */
   const free = layout === 2 && !FEATURES[feature].signature;
   const winding = free && !is("skyIslands", "rooftops");
+  // What else turns up on this one, drawn apart so the rest of the hole is as it would have been.
+  const extra = mulberry32(seed ^ 0x2f6e2b1d);
+  const [riverRoll, archRoll, moreRoll] = [extra(), extra(), extra()];
+  const guestRiver = !!mixed && par >= 4 && RIVER_GUESTS.includes(feature) && riverRoll < 0.2;
+  /** Arches beyond a Rock Arch hole's first. */
+  const moreArches = !mixed
+    ? 0
+    : is("rockArch")
+      ? moreRoll < 0.35
+        ? 0
+        : par === 3 || guestRiver || moreRoll < 0.75
+          ? 1
+          : 2
+      : ARCH_GUESTS.includes(feature) && archRoll < 0.22
+        ? par === 5 && moreRoll < 0.4
+          ? 2
+          : 1
+        : 0;
 
   // Length and shape: short and straight early in the week, long with doglegs later.
   const L = LENGTHS[par];
@@ -1045,6 +1528,8 @@ export function generateHole(
     : Math.round(
         (lerp(L.min, L.max, lv) + rng() * L.spread) *
           (is("moon") ? MOON_LENGTH : is("underwater") ? UNDERWATER_LENGTH : 1) *
+          // (Measured the long way round; the short cut is a good fifth less.)
+          (is("crossroads") ? (par === 4 ? 1.18 : 1.05) : 1) *
           (free ? lerp(0.93, 1.08, rng()) : 1),
       );
   const laid = winding
@@ -1106,8 +1591,11 @@ export function generateHole(
   if (is("links")) fairwayHalf *= 1.15;
   // Longer shots stray further: the Moon's hole is wider to match.
   if (is("moon")) fairwayHalf *= 1.3;
+  // Room for woods between two ways round, a lake inside a curve, or a ramp up a hill.
+  if (is("crossroads", "theDare")) fairwayHalf = Math.min(fairwayHalf, 14);
+  if (is("spiralHill")) fairwayHalf = RAMP_HALF;
   const walled = is("canyon", "volcano");
-  const corridor = is("chute")
+  let corridor = is("chute")
     ? fairwayHalf + 13 + rng() * 4
     : walled
       ? fairwayHalf + 15 + rng() * 6
@@ -1143,7 +1631,7 @@ export function generateHole(
       green.swale = { dir: endHeading, at: (rng() - 0.5) * 5, w: 7.5, deep: 0.75 + rng() * 0.25 };
     }
   }
-  const plainGreen = is("biarritz", "redan");
+  const plainGreen = is("biarritz", "redan", "spiralHill");
   if (!plainGreen && level >= 1 && rng() < 0.3 + lv * 0.5) {
     green.tier = {
       dir: endHeading + (rng() < 0.7 ? 0 : ((rng() < 0.5 ? -1 : 1) * Math.PI) / 2),
@@ -1254,6 +1742,36 @@ export function generateHole(
       hole.length - Math.max(green.rx, green.ry),
     );
 
+  if (is("crossroads")) {
+    // The short cut: a narrow ride straight through the woods inside the curve.
+    const a = pointAlong(hole, hole.length * 0.1).p;
+    const b = pointAlong(hole, hole.length * 0.9).p;
+    hole.trails = [{ a, b, half: lerp(8.5, 6, lv) + rng() }];
+    const off = Math.max(
+      ...[0.3, 0.4, 0.5, 0.6, 0.7].map((t) =>
+        Math.abs(alongLine(hole, lerp(a.x, b.x, t), lerp(a.y, b.y, t)).d),
+      ),
+    );
+    corridor = hole.corridor = Math.max(corridor, off + 26);
+  }
+  if (is("spiralHill")) {
+    hole.wound = true;
+    corridor = hole.corridor = 46;
+    // Wide up to the foot of the hill; the ramp is the line's own fairway.
+    const foot = pointAlong(hole, SPIRAL.foot - 14).p;
+    hole.trails = [{ a: { x: 0, y: hole.fairwayFrom + 14 }, b: foot, half: lerp(17, 13, lv) }];
+    // (The ramp's own starts well inside that, not poking out of its end.)
+    hole.fairwayFrom += 40;
+    hole.fairway = { sway: 0, wave: 40, slow: 0.05, fast: 0.03 };
+  }
+  if (is("treetopTee")) {
+    // Nothing mown till the clearing.
+    hole.fairwayFrom = hole.length + 1;
+    const at = { x: green.x, y: green.y };
+    const out = Math.max(green.rx, green.ry) + 8;
+    hole.trails = [{ a: pointAlong(hole, hole.length - 14).p, b: at, half: out }];
+  }
+
   const clearOfTeeAndGreen = (x: number, y: number, r: number) =>
     Math.hypot(x - hole.tee.x, y - hole.tee.y) > r + 12 && patchRadius(green, x, y, r + 3) > 1;
   const sideOffset = (s: number, d: number): Vec2 => {
@@ -1294,12 +1812,12 @@ export function generateHole(
       rot: green.rot,
       isle,
     });
-  } else if (laid?.sweep && is("cape", "horseshoe")) {
+  } else if (laid?.sweep && is("cape", "horseshoe", "theDare")) {
     // A lake filling the inside of the curve: the more of it a shot dares to
     // carry, the shorter the hole.
     const { side, radius, centre } = laid.sweep;
     const gap = fairwayHalf + 3;
-    if (is("horseshoe")) {
+    if (is("horseshoe", "theDare")) {
       const r = radius - gap - 4;
       hole.water.push({
         ...centre,
@@ -1326,6 +1844,45 @@ export function generateHole(
         shape: { bend, amp: 0.03, n: 3, ph: rng() * 6 },
       });
     }
+  } else if (is("snakeRiver") || guestRiver) {
+    // In at one side, over to the far edge of the fairway, back again, and out at the other: up one
+    // edge there's one crossing, up the middle three.
+    const side = rng() < 0.5 ? -1 : 1;
+    const leg = clamp(hole.length * (0.125 + rng() * 0.02), 42, 66);
+    // (On a par 4 a good drive clears it all.)
+    // (And past the arch, where there's one near the tee.)
+    const first =
+      hole.length *
+      (is("rockArch")
+        ? lerp(0.42, 0.47, rng())
+        : par === 4
+          ? lerp(0.17, 0.21, rng())
+          : lerp(0.27, 0.34, rng()));
+    // Round each bend it runs up the edge of the fairway a way before it swings back.
+    const wide = () => (fairwayHalf + 3) * (1.08 + rng() * 0.22);
+    const [a, b] = [wide(), wide()];
+    const off = () => (rng() - 0.5) * 0.16;
+    const marks: [number, number][] = [
+      [-corridor - 60, -0.5 + off()],
+      [-corridor - 25, -0.1 + off()],
+      [-corridor * 0.5, 0.2 + off()],
+      [a, 0.12 + off()],
+      [a * 1.05, 0.92 + off()],
+      [-b, 1.08 + off()],
+      [-b * 1.05, 1.9 + off()],
+      [corridor * 0.5, 1.86 + off()],
+      [corridor + 25, 2.3 + off()],
+      [corridor + 60, 2.7 + off()],
+    ];
+    hole.water.push(
+      river(
+        marks.map(([d, k]) => sideOffset(first + leg * k, side * d)),
+        4.6 + rng(),
+        rng,
+      ),
+    );
+  } else if (is("treetopTee", "spiralHill")) {
+    // Dry: the woods, or the climb, are enough.
   } else if (is("steppingStones")) {
     // A creek through every break in the fairway.
     for (const [a, b] of hole.fairway?.gaps ?? []) {
@@ -1491,6 +2048,7 @@ export function generateHole(
   }
   if (
     level >= 4 &&
+    !guestRiver &&
     !is("island", "lakeCarry", "coast", "causeway", ...NO_GREEN_POND) &&
     rng() < 0.25 + lv * 0.3
   ) {
@@ -1521,6 +2079,28 @@ export function generateHole(
       }
   if (is("skyIslands", "rooftops")) makeDecks(hole, rng, is("skyIslands"));
   if (is("dunes")) makeOases(hole, rng);
+  if (is("rockArch")) {
+    // Early enough that every tee shot has it to reckon with.
+    const { p, a } = pointAlong(hole, 58 + rng() * 14);
+    hole.arches = [makeArch(rng, p, a, lv)];
+    hole.water = hole.water.filter((w) => patchRadius(w, p.x, p.y, 26) > 1);
+  }
+  // More of them further on, off to one side or the other, wherever there's dry ground and room.
+  for (let k = 0, tries = 0; k < moreArches && tries < 24; tries++) {
+    const s = lerp(55, hole.length - 48, extra());
+    const { a } = pointAlong(hole, s);
+    const p = sideOffset(s, (extra() - 0.5) * 1.3 * fairwayHalf);
+    const next = makeArch(extra, p, a + (extra() - 0.5) * 0.5, lv);
+    const clear = next.half * 1.35 + 5;
+    if (Math.hypot(p.x - green.x, p.y - green.y) < clear + Math.max(green.rx, green.ry) + 8)
+      continue;
+    if (hole.water.some((w) => patchRadius(w, p.x, p.y, clear) < 1)) continue;
+    if (hole.arches?.some((o) => Math.hypot(o.x - p.x, o.y - p.y) < 75)) continue;
+    hole.arches = [...(hole.arches ?? []), next].sort(
+      (m, n) => alongLine(hole, m.x, m.y).s - alongLine(hole, n.x, n.y).s,
+    );
+    k++;
+  }
   makeTerrain(hole, mulberry32(seed ^ 0x5bd1e995), free);
   const sea = hole.sea;
   if (sea) {
@@ -1553,7 +2133,8 @@ export function generateHole(
       !hole.decks.some((d) => d.play && onDeck(d, b.x, b.y, Math.max(b.rx, b.ry) + 2)));
   // The dunes are all sand already.
   const sandy = !is("dunes", "postageStamp", "goldenBell", "roadHole", "cliffCarry", "churchPews");
-  const fb = par === 3 || !sandy ? 0 : 1 + Math.floor(rng() * (1 + level * 0.4));
+  const fb =
+    par === 3 || !sandy || is("spiralHill") ? 0 : 1 + Math.floor(rng() * (1 + level * 0.4));
   for (let k = 0; k < fb; k++) {
     const s = (lerp(0.42, 0.68, rng()) + (k ? 0.1 : 0)) * hole.length;
     const side = rng() < 0.5 ? -1 : 1;
@@ -1612,7 +2193,19 @@ export function generateHole(
     }
     hole.sand.push(b);
   }
-  if (free && sandy && !is("island")) greenSand(hole, rng, lv, endHeading, (b) => wet(b, 4));
+  if (is("spiralHill")) {
+    // Sand on the flat, where a drive comes down.
+    for (const side of [-1, 1]) {
+      const c = sideOffset(SPIRAL.foot * (0.72 + rng() * 0.12), side * (11 + rng() * 5));
+      hole.sand.push({
+        ...c,
+        rx: 7 + rng() * 3,
+        ry: 4 + rng() * 2,
+        rot: rng() * 3,
+        shape: sandShape(rng),
+      });
+    }
+  } else if (free && sandy && !is("island")) greenSand(hole, rng, lv, endHeading, (b) => wet(b, 4));
   const gb = is("island") || !sandy || free ? 0 : 1 + Math.floor(rng() * (1.5 + lv * 2));
   for (let k = 0; k < gb; k++) {
     const a = endHeading + Math.PI + (rng() - 0.5) * Math.PI * 1.6;
@@ -1639,6 +2232,35 @@ export function generateHole(
   const treeKinds: Tree["kind"][] = kinds.length ? kinds : ["palm"];
   // Nothing grows on the Moon.
   const bare = is("moon");
+  if (mixed && ROCK_GUESTS.includes(feature)) {
+    // Drawn apart, so the rest of the hole is as it would have been.
+    const own = mulberry32(seed ^ 0x51c3a9d7);
+    for (let k = 0; k < 3; k++) own();
+    const most = own() < 0.24 ? 1 + Math.floor(own() * (par === 3 ? 2 : par === 4 ? 3 : 4)) : 0;
+    const kinds: RockKind[] = ["boulder", "spire", "slab", "perched"];
+    const rocks: Rock[] = [];
+    for (let tries = 0; rocks.length < most && tries < 40; tries++) {
+      const s = lerp(45, hole.length - 30, own());
+      const d = (own() < 0.5 ? -1 : 1) * fairwayHalfAt(hole, s) * lerp(0.2, 1.25, own());
+      const kind = kinds[Math.floor(own() * kinds.length)];
+      const o = makeRock(own, kind, sideOffset(s, d), pointAlong(hole, s).a);
+      const wide = Math.max(o.a, o.b) * 1.15;
+      const near = (q: Vec2, room: number) => Math.hypot(q.x - o.x, q.y - o.y) < wide + room;
+      if (
+        near(hole.tee, 34) ||
+        near(green, Math.max(green.rx, green.ry) + 10) ||
+        Math.abs(alongLine(hole, o.x, o.y).d) > corridor - wide - 4 ||
+        hole.water.some((w) => patchRadius(w, o.x, o.y, wide + 3) < 1) ||
+        hole.sand.some((b) => patchRadius(b, o.x, o.y, wide + 1.5) < 1) ||
+        hole.arches?.some((a) => near(a, a.half * 1.35 + 6)) ||
+        // Room to go between two of them.
+        rocks.some((q) => near(q, Math.max(q.a, q.b) * 1.15 + 8))
+      )
+        continue;
+      rocks.push(o);
+    }
+    if (rocks.length) hole.rocks = rocks;
+  }
   const plant = (x: number, y: number, s: number, lone = false) => {
     if (bare) return;
     if (free && !lone) {
@@ -1646,6 +2268,15 @@ export function generateHole(
       const q = alongLine(hole, x, y);
       for (const side of [-3, 0, 3]) if (onFairway(hole, q.s, q.d + side)) return;
     }
+    if (onTrail(hole, x, y, 2.5)) return;
+    // Not on the hill (a ramp needs room to roll), nor against the arch.
+    const hill = hole.terrain.forms.find((q) => q.spiral);
+    if (hill && Math.hypot(x - hill.x, y - hill.y) < hill.r + hill.w + 10) return;
+    if (hole.arches?.some((o) => Math.hypot(x - o.x, y - o.y) < o.half * 1.35 + 6)) return;
+    if (
+      hole.rocks?.some((o) => Math.hypot(x - o.x, y - o.y) < Math.max(o.a, o.b) * 1.2 + s * 0.8 + 1)
+    )
+      return;
     if (!clearOfTeeAndGreen(x, y, s * 0.8)) return;
     if (hole.decks && !hole.decks.some((d) => d.play && onDeck(d, x, y, 3))) return;
     // In the dunes, palms only round the oases.
@@ -1680,7 +2311,33 @@ export function generateHole(
       plant(c.x, c.y, 4 + rng() * 2.5);
     }
   }
-  const clumps = is("chute", "links")
+  /** Woods, close enough to hide what's past them: from `from` to `to` along the line, between two distances off it. */
+  const woods = (from: number, to: number, at: (s: number) => [number, number]) => {
+    for (let s = from; s < to; s += 8.4) {
+      const [d0, d1] = at(s);
+      for (let d = d0; d < d1; d += 8.4) {
+        const c = sideOffset(s + (rng() - 0.5) * 4, d + (rng() - 0.5) * 4);
+        plant(c.x, c.y, (3.6 + rng() * 1.3) * (is("treetopTee") && s > to - 22 ? 0.8 : 1));
+      }
+    }
+  };
+  if (is("crossroads") && hole.trails && laid?.sweep) {
+    // Between the two ways, and a belt on past the short cut.
+    const { side } = laid.sweep;
+    const [ride] = hole.trails;
+    woods(hole.length * 0.14, hole.length * 0.87, (s) => {
+      const near = fairwayHalfAt(hole, s) + 7;
+      let far = near;
+      for (let d = near; d < corridor - 3; d += 3) {
+        const c = sideOffset(s, side * d);
+        if (trailEdge(ride, c.x, c.y) < 13) far = d;
+      }
+      return side > 0 ? [near, far] : [-far, -near];
+    });
+  }
+  if (is("treetopTee"))
+    woods(42, hole.length - Math.max(green.rx, green.ry) - 26, () => [-corridor + 4, corridor - 4]);
+  const clumps = is("chute", "links", "treetopTee", "spiralHill")
     ? 0
     : Math.round(
         (lerp(3, 10, lv) + rng() * 3) *
@@ -1697,7 +2354,7 @@ export function generateHole(
     for (let t = 0; t < n; t++)
       plant(c.x + (rng() - 0.5) * 16, c.y + (rng() - 0.5) * 16, 3.5 + rng() * 2.5);
   }
-  for (const { c: corner, prev, next } of is("lakeDogleg") ? [] : corners) {
+  for (const { c: corner, prev, next } of is("lakeDogleg", "spiralHill") ? [] : corners) {
     // Inside of a dogleg corner: trees that stop the corner being cut.
     const a0 = Math.atan2(corner.y - prev.y, corner.x - prev.x);
     const a1 = Math.atan2(next.y - corner.y, next.x - corner.x);
@@ -1712,7 +2369,7 @@ export function generateHole(
       plant(c.x, c.y, 4 + rng() * 2.5);
     }
   }
-  if (level >= 4 && par >= 4 && !is("links")) {
+  if (level >= 4 && par >= 4 && !is("links", "spiralHill")) {
     // Now and then a lone tree standing in the fairway.
     const s = lerp(0.3, 0.75, rng()) * hole.length;
     const c = sideOffset(s, (rng() - 0.5) * fairwayHalf);
@@ -1760,6 +2417,7 @@ export function generateHole(
     }
     w.z = low - 0.25;
   }
+  for (const o of [...(hole.arches ?? []), ...(hole.rocks ?? [])]) o.z = groundZ(hole, o.x, o.y);
   for (const t of hole.trees) t.z = groundZ(hole, t.x, t.y);
   // (Scenery on a deck out of play already knows its height.)
   for (const d of hole.decor) d.z ??= groundZ(hole, d.x, d.y);
@@ -1769,6 +2427,8 @@ export function generateHole(
 /** On the Moon: how much longer the hole is, and how strong gravity is. */
 const MOON_LENGTH = 1.9;
 export const MOON_GRAVITY = 0.5;
+/** Half the width of a spiral hill's ramp. */
+const RAMP_HALF = 8;
 /** Rare holes with no pond tucked by the green. */
 const NO_GREEN_POND: HoleFeature[] = [
   "skyIslands",
@@ -1784,10 +2444,29 @@ const NO_GREEN_POND: HoleFeature[] = [
   "cape",
   "horseshoe",
   "steppingStones",
+  "snakeRiver",
+  "theDare",
+  "treetopTee",
+  "spiralHill",
 ];
 /** Under the sea: the hole's a little shorter, and a shot keeps this share of its carry and roll. */
 const UNDERWATER_LENGTH = 0.85;
 export const UNDERWATER_MURK = 0.85;
+
+/** An arch at a spot, facing along the hole there. */
+const makeArch = (rng: Rng, p: Vec2, rot: number, lv: number): Arch => ({
+  x: p.x,
+  y: p.y,
+  rot,
+  half: 17 + rng() * 2.5,
+  gap: lerp(7.6, 6, lv) + rng(),
+  high: 7.2 + rng() * 1.2,
+  top: 11.5 + rng() * 2,
+  thick: 5 + rng() * 1.5,
+  z: 0,
+  stout: rng() < 0.5 ? 1 : -1,
+  worn: 1 + rng() * 5,
+});
 
 /**
  * Islands in the sky or roofs downtown, end to end up the hole with drops
@@ -2129,8 +2808,32 @@ function makeTerrain(h: GolfHole, rng: Rng, free = false) {
       T.forms.push({ kind: "ring", x, y, r: r * 1.05, w: r * 0.35, h: deep * 0.45 });
     }
   }
-  if (f === "cape" || f === "horseshoe") {
-    // Gentle land round a big lake, so its banks aren't cliffs.
+  if (f === "treetopTee")
+    // Up on a crag, over the tops of the trees.
+    T.forms.push(
+      { kind: "mesa", x: h.tee.x, y: h.tee.y, r: 15, w: 44, h: 21 + rng() * 4 },
+      // The green's on a rise, to be seen past the last of them.
+      { kind: "mesa", x: g.x, y: g.y, r: gr + 14, w: 24, h: 5 },
+    );
+  if (f === "spiralHill") {
+    const { x, y, from, dir } = spiralHill(h.line);
+    T.greenFlat = SPIRAL.r + 16;
+    T.forms.push({
+      kind: "spiral",
+      x,
+      y,
+      r: SPIRAL.r,
+      w: RAMP_HALF + 1.5,
+      h: 10 + rng() * 4,
+      spiral: { from, dir, round: SPIRAL.round, end: SPIRAL.end, top: gr + 3.5 },
+    });
+  }
+  if (
+    ["cape", "horseshoe", "theDare", "spiralHill"].includes(f) ||
+    h.arches ||
+    h.water.some((w) => w.course)
+  ) {
+    // Gentle land round a big lake or a river, so its banks aren't cliffs, and under an arch.
     for (const b of T.hills) b.h *= 0.4;
     T.tiltX *= 0.3;
     T.tiltY *= 0.3;
@@ -2150,8 +2853,24 @@ function makeTerrain(h: GolfHole, rng: Rng, free = false) {
       T.forms.push({ kind: "ring", x: g.x, y: g.y, r: gr + 9, w: 9, h: lift * 0.8 });
   }
   // From these tees you look down on what there is to carry.
-  const view = ["cape", "horseshoe", "splitFairway", "steppingStones", "elbow"].includes(f);
-  if (free && (view || (open && T.forms.length < 2 && f !== "highTee" && rng() < 0.3)))
+  const view = [
+    "cape",
+    "horseshoe",
+    "splitFairway",
+    "steppingStones",
+    "elbow",
+    "crossroads",
+    "snakeRiver",
+    "theDare",
+  ].includes(f);
+  if (
+    free &&
+    (view ||
+      (open &&
+        T.forms.length < 2 &&
+        !["highTee", "treetopTee", "rockArch"].includes(f) &&
+        rng() < 0.3))
+  )
     T.forms.push({
       kind: "mesa",
       x: h.tee.x,

@@ -6,15 +6,33 @@
 // the strokes adding up, and a holed round ending in the cup.
 
 import { maxStrokes } from "./bot.js";
+import { holeFor } from "./day.js";
+import { type KeptCourse, type KeptRound, type RoundShot, keepRound } from "./ghost.js";
 import { type GolfHole, HOLE_RADIUS, type Vec2 } from "./hole.js";
-import { type ItemId, type Outcome, bagOf, planeTailwind, reach } from "./items.js";
+import {
+  type ItemId,
+  type Outcome,
+  bagOf,
+  cupCounts,
+  holedStrokes,
+  planeTailwind,
+  reach,
+} from "./items.js";
+import { fitsCup } from "./physics.js";
 
 export interface PuttyProof {
   /** Which of the date's holes was played. */
   variant: number;
-  log: { item: ItemId; from: Vec2; to: Vec2; outcome: Outcome }[];
+  log: RoundShot[];
   strokes: number;
   holed: boolean;
+  /** The kit its hole was played with (rounds from engines before `RULES_EPOCH`'s rules have none). */
+  kit?: number;
+}
+
+/** A day of three holes: a proof for each, in the order they're played. */
+export interface PuttyCourseProof {
+  holes: PuttyProof[];
 }
 
 export interface PuttyVerified {
@@ -25,6 +43,8 @@ export interface PuttyVerified {
   par: number;
   /** Metres from the tee to where the first shot stopped; null if it found water or went out. */
   firstShot: number | null;
+  /** The round to keep for others to watch: null if its swings don't bear it out. */
+  round: KeptRound | null;
 }
 
 const OUTCOMES: readonly string[] = ["rest", "holed", "water", "oob"];
@@ -65,7 +85,11 @@ export function verifyPuttyRound(hole: GolfHole, proof: unknown): PuttyVerified 
     if (strokes >= most) return null;
     if (outcome === "holed") {
       if (!near(shot.to, hole.pin, HOLE_RADIUS + 0.05)) return null;
-      strokes += 1;
+      // In the cup itself: only something that fits, at the bottom of it.
+      const cup = shot.cup === true;
+      if (cup && !(cupCounts(hole) && fitsCup(item as ItemId) && near(shot.to, hole.pin, 0.02)))
+        return null;
+      strokes = holedStrokes(strokes, cup);
     } else {
       const penalty = outcome === "water" || outcome === "oob";
       strokes = Math.min(most, strokes + (penalty ? 2 : 1));
@@ -82,5 +106,49 @@ export function verifyPuttyRound(hole: GolfHole, proof: unknown): PuttyVerified 
     first.outcome === "water" || first.outcome === "oob"
       ? null
       : Math.hypot(first.to.x - first.from.x, first.to.y - first.from.y);
-  return { holed, strokes: final, shots: log.length, par: hole.par, firstShot };
+  const round = keepRound(hole, log as RoundShot[]);
+  return { holed, strokes: final, shots: log.length, par: hole.par, firstShot, round };
+}
+
+export interface PuttyCourseVerified {
+  /** Strokes in all: a hole not holed counts its cap. */
+  strokes: number;
+  par: number;
+  /** Holes holed out, of all the holes played. */
+  holed: number;
+  holes: number;
+  /** The longest first shot of the day's holes, metres; null if none stayed in play. */
+  firstShot: number | null;
+  round: KeptCourse;
+}
+
+/** Checks a day of three against its holes (variants, in the order they're played). */
+export function verifyPuttyCourse(
+  date: string,
+  variants: readonly number[],
+  proof: unknown,
+): PuttyCourseVerified | null {
+  if (!isObj(proof) || !Array.isArray(proof.holes)) return null;
+  const played = proof.holes as unknown[];
+  if (played.length !== variants.length) return null;
+  const out: PuttyVerified[] = [];
+  for (const [i, variant] of variants.entries()) {
+    const p = played[i];
+    if (!isObj(p) || p.variant !== variant) return null;
+    const v = verifyPuttyRound(holeFor(date, variant), p);
+    if (!v) return null;
+    out.push(v);
+  }
+  const drives = out.flatMap((v) => (v.firstShot === null ? [] : [v.firstShot]));
+  return {
+    strokes: out.reduce((s, v) => s + v.strokes, 0),
+    par: out.reduce((s, v) => s + v.par, 0),
+    holed: out.filter((v) => v.holed).length,
+    holes: out.length,
+    firstShot: drives.length ? Math.max(...drives) : null,
+    round: {
+      holes: out.map((v) => ({ strokes: v.strokes, ...v.round })),
+      whole: out.every((v) => v.round),
+    },
+  };
 }
