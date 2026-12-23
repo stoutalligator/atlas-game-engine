@@ -354,7 +354,7 @@ describe("Putty items", () => {
 
   it("an arrow and a javelin stick where they land", () => {
     const h = field();
-    expect(ITEMS).toHaveLength(15);
+    expect(ITEMS).toHaveLength(21);
     expect(CLASSIC_BAG).toHaveLength(9);
     expect(ITEMS.filter(sticks)).toEqual(["bow", "javelin"]);
     for (const it of ["bow", "javelin"] as ItemId[]) {
@@ -573,7 +573,13 @@ describe("Putty approach assist", () => {
   };
 
   it("is for the items whose landing isn't set directly, near the pin and aimed at it", () => {
-    expect(ITEMS.filter((it) => !assisted(it))).toEqual(["lacrosse", "bow", "javelin", "football"]);
+    expect(ITEMS.filter((it) => !assisted(it))).toEqual([
+      "vortex",
+      "lacrosse",
+      "bow",
+      "javelin",
+      "football",
+    ]);
     const h = flat({ x: 0, y: 2000 });
     const at = (d: number) => ({ x: 0, y: 2000 - d });
     expect(approachFor(h, at(40), "driver", UP)).not.toBeNull();

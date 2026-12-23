@@ -49,12 +49,28 @@ export default async function ReviewListPage({ params }: { params: Promise<{ gam
             detail: `${v.source.category}, ${v.difficulty}`,
           }));
 
+  // Putty: a day's three holes can be played, and approved, together.
+  const days = game === "putty" ? [...new Set(items.map((i) => i.id.slice(0, 10)))] : [];
+
   return (
     <>
       <p>
         <Link href="/admin">Admin</Link>
       </p>
       <h1>{REVIEW_TITLES[game]}: drafts</h1>
+      {days.length > 0 && (
+        <>
+          <h2>Whole days</h2>
+          <ul>
+            {days.map((d) => (
+              <li key={d}>
+                <Link href={`/admin/putty/${d}`}>Play all of {d}</Link>
+              </li>
+            ))}
+          </ul>
+          <h2>One hole at a time</h2>
+        </>
+      )}
       {items.length === 0 ? (
         <p className="muted">Nothing waiting.</p>
       ) : (

@@ -1,6 +1,6 @@
 "use server";
 
-import type { BlackSwanDay, DoodleDay, DoodleResult } from "@stoutalligator/engine";
+import type { BlackSwanDay, DoodleDay, DoodleResult, PuttyBestRound } from "@stoutalligator/engine";
 import { isGameId } from "@stoutalligator/engine/catalog";
 import {
   blackSwanLeaderboard,
@@ -15,6 +15,7 @@ import {
   openOutlierSlot,
   outlierDistribution,
   playMarks,
+  puttyBestRound,
   puttyLeaderboard,
   recordGameFinish,
   recordGameStart,
@@ -70,6 +71,13 @@ export async function saveDailyGameSave(key: string, value: unknown): Promise<bo
 export async function removeDailyGameSave(key: string): Promise<void> {
   const userId = await signedInUserId();
   if (userId) await removeGameSave(gamesDb, userId, String(key));
+}
+
+/** Putty's best round of the day, to watch as a ghost; null for a guest or before the player's own is in. */
+export async function getPuttyBestRound(date: string): Promise<PuttyBestRound | null> {
+  const userId = await signedInUserId();
+  if (!userId || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  return puttyBestRound(gamesDb, date, userId, { view: "global", circle: [userId] });
 }
 
 // ── Doodle ───────────────────────────────────────────────────────────────────

@@ -503,7 +503,7 @@ h2 {
   -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent);
   mask-image: linear-gradient(to bottom, #000 30%, transparent);
   background: linear-gradient(to right, rgb(250 236 214 / 0.92) 35%, rgb(250 236 214 / 0.25)),
-    url("/art/hero-map.jpg") center 45% / cover no-repeat;
+    url("/art/hero-map.webp") center 45% / cover no-repeat;
 }
 
 .g-section {
@@ -561,7 +561,7 @@ h2 {
   position: absolute;
   z-index: -1;
   inset: -4.25rem 0 -7rem;
-  background: url("/art/hero-map.jpg") center 55% / cover no-repeat;
+  background: url("/art/hero-map.webp") center 55% / cover no-repeat;
   -webkit-mask-image: linear-gradient(
     to bottom,
     transparent,
@@ -1007,7 +1007,7 @@ body:has(.g-hero) .g-header-inner {
   justify-content: space-between;
   padding: 0.6rem;
   background: linear-gradient(rgb(255 246 231 / 0.55), rgb(255 246 231 / 0.15)),
-    url("/art/hero-map.jpg") 80% center / cover;
+    url("/art/hero-map.webp") 80% center / cover;
 }
 
 .g-pack-cover-name {
@@ -2320,7 +2320,7 @@ form.auth input:focus-visible {
   /* A fade behind the text, which reaches further into the painting here. */
   .g-hero::before {
     background: linear-gradient(to right, rgb(251 226 190 / 0.85) 30%, rgb(251 226 190 / 0) 60%),
-      url("/art/hero-map.jpg") center 60% / cover no-repeat;
+      url("/art/hero-map.webp") center 60% / cover no-repeat;
   }
 
   /* The pack stays clear of the navigation. */
@@ -2369,7 +2369,7 @@ form.auth input:focus-visible {
   /* Mostly the calm parchment side of the painting, behind the text. */
   .g-hero::before {
     background: linear-gradient(to right, rgb(251 226 190 / 0.9) 40%, rgb(251 226 190 / 0) 95%),
-      url("/art/hero-map.jpg") 35% 60% / cover no-repeat;
+      url("/art/hero-map.webp") 35% 60% / cover no-repeat;
   }
 
   .g-hero-inner {

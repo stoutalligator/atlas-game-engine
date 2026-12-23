@@ -15,6 +15,102 @@ repo overview see the [README](../README.md); to add a game see [adding-a-game.m
 | Putty | `putty` | Holes and schedule in the `games` schema |
 | Seafarer | `seafarer` | Built-in monthly hex packs (`scripts/build-seafarer-pack.ts`); design in [seafarer.md](seafarer.md) |
 
+## Putty rules by date
+
+A day's hole never changes once it can be played, so each change to the rules starts on a date and
+older holes keep theirs. A hole's `kit` says which it uses (it is part of the hole's fingerprint).
+
+| `kit` | From | What it adds |
+|---|---|---|
+| 2 | `BAG_EPOCH` | A dealt bag of nine |
+| 3 | 2026-12-22 | Real ball physics |
+| 4 | 2026-12-24 (`RULES_EPOCH`) | The cup bonus, a full flagstick, new items, one item per sport |
+
+- **Cup bonus.** Stopping in the 1 m ring holes out. Dropping in the cup itself also takes a stroke
+  off, never below 1. Only items narrower than the cup can drop (`fitsCup`). "Hole in one" always
+  means one shot played, not two less the bonus. The server takes the bonus only when the last
+  shot ended at the cup with an item that fits.
+- **Wide cup.** From `kit` 4 the cup is 9 cm in radius (`WIDE_CUP`; 5.4 cm before), to match balls drawn
+  larger than life. A ball that fits drops if it dies anywhere over it. Which items fit has not changed.
+  The green is open there, and `CUP_FS` draws the inside, so the ball sinks out of sight.
+- **Flagstick.** Light balls spring back off it and heavy ones push through; it is firm at the bottom
+  and bends at the top, and the flag slows what hits it.
+- **One item per sport** (`sportOf`): driver or wedge, Aeroring or frisbee, football, Vortex or field goal.
+  Softball and baseball are separate sports. The id `frisbee` is the older name of the Aeroring's
+  flight, kept for days before the change; the newer, shorter frisbee is `flyer`.
+- **Field goal kick** (`fieldgoal`). A football kicked off a tee, end over end (`tumbles`): about 50 m, high, with
+  a hop that can go anywhere. It finishes only in the ring. The first tap stops a marker sweeping a diamond
+  (`kickMarker`), which decides how straight it goes (`strike`): dead straight on the green, a little wide and wobbly on
+  the yellow, far off on the red. Then a swipe up kicks it, and where that ends picks the kick (`fieldGoalSwing`):
+  low down a dinky one, the middle of the screen a hard one that goes furthest, near the top a high lob. Once
+  stopped, the marker and the aim are kept till the kick, so there are no second goes.
+- **Soccer.** How far the swipe goes is its power (`kickSwing`), whatever its speed: from the ball to a little past the
+  middle of the screen is all of it.
+- **Discs** (Aeroring, frisbee, boomerang, paper plane). From `kit` 4 they stop within about half a metre of landing,
+  except on ice.
+- **Trees.** From `kit` 4 shots hit a tree's leaves and trunk as drawn (`touches`, with `PUFFS`, `pineTier` and
+  `PALM_TOP`), turned the way each one is (`treeTurns`). Before, it was a cylinder round them. The mesh uses the same
+  numbers, so change them there.
+- **Puck.** It slides far only on winter courses (`wintry`: alpine, glacier or snow). On grass it grips
+  about twice as hard as it did before `kit` 4.
+- **Putting.** From `kit` 4 slopes on the green turn a rolling ball half as much, and near the pin the
+  aim line is the path the putt will take (`puttPath`), not a straight line.
+- **Baseball.** From `kit` 4 it hops off the turf about half as high.
+- **Loose spirals.** A football or Vortex let go outside the green on its meter (`TIGHT`) wobbles in flight.
+- **Rounds in progress.** A round begun on an engine without `kit` in its save is finished, and
+  checked, by the rules it began with, for puzzle dates up to `LATE_UNTIL`.
+- **`LAUNCH_DEALS`** re-deals seven bags on 2026-12-24 and 25, whose holes were already scheduled, so
+  the bot can finish them in about par, and `SIDE_DEFAULT` plays another second hole on 12-24. Later days go through review as usual.
+- **Highlight reel** (`reel.ts`). Under par, or a hole in one, the last shot is shown again before the
+  scorecard. Every camera path is checked against the ground and trees before it plays. It does not
+  start by itself for players who prefer reduced motion.
+
+- **Newest kinds of hole**, from the week of 2027-01-04 (`MORE_KINDS_EPOCH`; earlier weeks are drawn as
+  they were):
+  - *Crossroads*: the line curls round a wood, and a narrow mown ride (`trails`) runs straight through it.
+  - *Snake River*: one winding river, drawn along a smooth `course` (`riverBank` is its shape for lies, heights and
+    drawing). One crossing up an edge, three up the middle.
+  - *The Dare*: a curl round a lake, short enough to drive straight over.
+  - *Treetop Tee*: a high tee, woods, and a round green on a rise in a clearing.
+  - *Spiral Hill*: a `spiral` landform with the fairway as its ramp. The line is `wound`: it stops at the
+    green rather than running on, since past its end is another turn of itself.
+  - *Rock Arch*: solid rock (`Arch`). `inArch` is its shape for shots and cameras, `arch` in
+    `scene/meshes.ts` its mesh; change them together. `archAt` gives its two unlike legs.
+  - *Mixed in* (`mixed`, from the same week): a Rock Arch hole can have two or three arches, one or two can stand on
+    other ordinary kinds (`ARCH_GUESTS`), and a winding river can run through some (`RIVER_GUESTS`). About one hole
+    in twelve has one of those.
+  - *Rocks* (`rocks.ts`, also `mixed`): boulders, spires, slabs on edge and boulders balanced on a neck of stone, one to
+    four on about a quarter of the ordinary kinds (`ROCK_GUESTS`). `rockEdge` is their one shape, for shots, cameras,
+    the mesh and the map. Whole shapes, such as Spiral Hill (left or right), stay kinds of their own.
+
+### Three holes a day
+
+From `THREE_HOLES_EPOCH` (2026-12-24) a day is a par 3, a par 4 and a par 5 in the same park and weather,
+par 12 in all. To move the start, change that one date (never to a day already being played).
+
+- **Slots.** Slot 0 is the day's own hole, exactly as it was before; slots 1 and 2 are the two beside it.
+  Variants 0–11 are slot 0, 12–23 slot 1 and 24–35 slot 2 (`slotOf`), so `date~variant` ids still name any hole.
+  `courseOrder` is the order they are played in; a rare or signature hole is last.
+- **Schedule.** `PuttySchedule.holeId` is slot 0, and the nullable `secondId` and `thirdId` are the others.
+  `puttyDaysFor` returns them as `sides`; `puttyCourse(packs, date)` gives the variants in play order and fills
+  anything missing with variants 0, 12 and 24. The pipeline suggests, plans and frees each slot by itself.
+- **Score.** Total strokes; a hole not holed out counts par + 4. Everyone who plays all three is ranked
+  (`solved` is true, `total` is 3, `correct` the holes holed out). `firstShot` is the longest of the three.
+- **Proof.** `{ holes: PuttyProof[] }` in play order, checked by `verifyPuttyCourse`.
+- **One-hole rounds on the first days.** A round begun on an engine from before is played out, saved and checked
+  as it was (up to `LATE_UNTIL`). It is listed after every full course.
+- **Hosts** need this engine version, and its migrations, before that date: an older one plays, checks and
+  ranks one hole.
+
+### Watching the best round
+
+After finishing the day, a player can watch the day's best round as a ghost beside their own, hole by hole.
+The server keeps each verified round's swings (`DailyGamePlay.round`), and the game plays them again:
+nothing about the flight is stored. `puttyBestRound` (from `/db`) gives nothing until the viewer's own
+round for that date is finished and saved, and follows the leaderboard's rules on who can be seen.
+Guests have no saved round, so they are not offered it. A round that no longer comes out as it did
+(`playAgain`) is not shown. Hosts pass `puttyBestRound` to `AtlasGame` to turn it on.
+
 ## Box Plot boards
 
 A picture is rows of characters: `.` empty, ` ` (space) outside the board, any other character a

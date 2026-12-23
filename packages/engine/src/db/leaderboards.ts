@@ -5,6 +5,8 @@
 // them in as `audience.circle`.
 
 import type { GameId } from "../core/types.js";
+import { holesOn } from "../games/putty/day.js";
+import type { KeptCourse, KeptRound, PuttyBestRound } from "../games/putty/ghost.js";
 import type { GamesDb } from "./client.js";
 import { Prisma } from "./generated/client.js";
 import { LEADERBOARD_SCOPE, hintWord } from "./play.js";
@@ -118,6 +120,10 @@ interface PlayRow {
   durationSec: number | null;
   moves: number | null;
   hints: number | null;
+  /** Putty: holes played, on a day of three. */
+  total: number | null;
+  /** Putty: strokes on each hole, on a day of three. */
+  holes: number[] | null;
   score: number | null;
   rarity: number | null;
   name: string | null;
@@ -137,6 +143,8 @@ interface DailySpec {
   order: Prisma.Sql;
   /** SQL over `p`: plays strictly better than `mine`. */
   better: (mine: PlayRow) => Prisma.Sql;
+  /** SQL over `p` for the strokes on each hole (Putty). */
+  holes?: Prisma.Sql;
   /** Value whose equal neighbours share a place (lower = better), or null to rank by position. */
   tieKey: ((p: PlayRow) => number | null) | null;
   primary: (p: PlayRow) => string;
@@ -152,7 +160,7 @@ async function dailyBoard(
   audience: LeaderboardAudience,
 ): Promise<LeaderboardData> {
   const base = Prisma.sql`p."gameId" = ${spec.game} AND p."scope" = ${LEADERBOARD_SCOPE} AND p."puzzleDate" = ${spec.date} AND p."completedAt" IS NOT NULL AND ${spec.counts}`;
-  const cols = Prisma.sql`p."userId", p."durationSec", p."moves", p."hints", p."score", p."rarity", u."name", u."avatarColor", u."avatarIcon", u."hideFromLeaderboards", u."globalLeaderboards"`;
+  const cols = Prisma.sql`p."userId", p."durationSec", p."moves", p."hints", p."total", ${spec.holes ?? Prisma.sql`NULL::jsonb`} AS "holes", p."score", p."rarity", u."name", u."avatarColor", u."avatarIcon", u."hideFromLeaderboards", u."globalLeaderboards"`;
   const from = Prisma.sql`FROM "games"."DailyGamePlay" p JOIN "public"."User" u ON u."id" = p."userId"`;
   const visible = Prisma.sql`${base} AND ${visibleSql(audience)}`;
 
@@ -299,7 +307,11 @@ export const doodleLeaderboard = (
     audience,
   );
 
-/** Putty: fewest strokes on the hole. Only holed rounds rank. */
+/**
+ * Putty: fewest strokes over the day's holes. On a day of three everyone who has played them all
+ * ranks (a hole not holed out counts its cap); the few who played the one hole an older engine had
+ * for the first of those days come after them. On earlier days only holed rounds rank.
+ */
 export const puttyLeaderboard = (
   db: GamesDb,
   date: string,
@@ -312,16 +324,66 @@ export const puttyLeaderboard = (
       game: "putty",
       date,
       counts: Prisma.sql`p."solved" AND p."moves" IS NOT NULL`,
-      order: Prisma.sql`p."moves" ASC`,
-      better: (m) => Prisma.sql`p."moves" < ${m.moves ?? 99}`,
-      tieKey: (p) => p.moves ?? 99,
+      order: Prisma.sql`coalesce(p."total", 1) DESC, p."moves" ASC`,
+      better: (m) =>
+        Prisma.sql`(coalesce(p."total", 1) > ${m.total ?? 1} OR (coalesce(p."total", 1) = ${m.total ?? 1} AND p."moves" < ${m.moves ?? 99}))`,
+      tieKey: (p) => (p.moves ?? 99) - (p.total ?? 1) * 1000,
+      holes: Prisma.sql`jsonb_path_query_array(p."round", '$.holes[*].strokes')`,
       primary: (p) => count(p.moves, "stroke"),
-      secondary: () => "",
-      note: "Hole out today's Putty to get your rank.",
+      secondary: (p) =>
+        (p.total ?? 1) > 1 ? (p.holes ?? []).join(" · ") : holesOn(date) > 1 ? "1 hole" : "",
+      note:
+        holesOn(date) > 1
+          ? "Play today's three Putty holes to get your rank."
+          : "Hole out today's Putty to get your rank.",
     },
     viewerId,
     audience,
   );
+
+/**
+ * The day's best Putty round that can be watched, by the board's own order and privacy rules. It
+ * gives the hole away, so it's null until the viewer's own round for the date is in, however old
+ * the date.
+ */
+export async function puttyBestRound(
+  db: GamesDb,
+  date: string,
+  viewerId: string,
+  audience: LeaderboardAudience,
+): Promise<PuttyBestRound | null> {
+  if (!viewerId) return null;
+  const mine = await db.dailyGamePlay.findUnique({
+    where: {
+      userId_gameId_scope_puzzleDate: {
+        userId: viewerId,
+        gameId: "putty",
+        scope: LEADERBOARD_SCOPE,
+        puzzleDate: date,
+      },
+    },
+    select: { completedAt: true },
+  });
+  if (!mine?.completedAt) return null;
+  const [top] = await db.$queryRaw<
+    { userId: string; name: string | null; moves: number; round: KeptRound | KeptCourse }[]
+  >`
+    SELECT p."userId", u."name", p."moves", p."round"
+    FROM "games"."DailyGamePlay" p JOIN "public"."User" u ON u."id" = p."userId"
+    WHERE p."gameId" = 'putty' AND p."scope" = ${LEADERBOARD_SCOPE} AND p."puzzleDate" = ${date}
+      AND p."completedAt" IS NOT NULL AND p."solved" AND p."moves" IS NOT NULL
+      AND (p."round"->>'whole' = 'true' OR p."round"->>'log' IS NOT NULL) AND ${visibleSql(audience)}
+    ORDER BY coalesce(p."total", 1) DESC, p."moves" ASC, p."completedAt" ASC, p."id" ASC LIMIT 1`;
+  if (!top) return null;
+  const { round, moves } = top;
+  return {
+    name: displayName(top.name),
+    mine: top.userId === viewerId,
+    strokes: moves,
+    holes:
+      "holes" in round ? (round.holes as PuttyBestRound["holes"]) : [{ strokes: moves, ...round }],
+  };
+}
 
 /**
  * Putty long drive: each player's longest first shot over the daily rounds dated `from` to `to`

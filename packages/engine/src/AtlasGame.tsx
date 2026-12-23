@@ -1,14 +1,20 @@
 import type { DailyGameProps, GameId } from "./core/types.js";
-import { AssumptionDrift } from "./games/assumption-drift/AssumptionDrift.js";
-import { BlackSwan, type BlackSwanApi } from "./games/black-swan/BlackSwan.js";
-import { BoxPlot } from "./games/box-plot/BoxPlot.js";
+import {
+  AssumptionDrift,
+  BlackSwan,
+  BoxPlot,
+  CubeRush,
+  Doodle,
+  Putty,
+  RiskPool,
+  Seafarer,
+  WordWeb,
+} from "./gameParts.js";
+import type { BlackSwanApi } from "./games/black-swan/BlackSwan.js";
 import type { ColorPicture } from "./games/box-plot/library.js";
-import { CubeRush } from "./games/cube-rush/CubeRush.js";
-import { Doodle, type DoodleApi } from "./games/doodle/Doodle.js";
-import { Putty } from "./games/putty/Putty.js";
-import { RiskPool } from "./games/risk-pool/RiskPool.js";
-import { Seafarer, type SeafarerProps } from "./games/seafarer/Seafarer.js";
-import { WordWeb } from "./games/wordweb/WordWeb.js";
+import type { DoodleApi } from "./games/doodle/Doodle.js";
+import type { PuttyProps } from "./games/putty/Putty.js";
+import type { SeafarerProps } from "./games/seafarer/Seafarer.js";
 import { ResultTagsContext } from "./ui/Shell.js";
 
 export interface AtlasGameProps extends DailyGameProps {
@@ -31,6 +37,11 @@ export interface AtlasGameProps extends DailyGameProps {
   puttyVariant?: number;
   /** Putty only: a line over the hole, e.g. "Admin preview". */
   puttyNote?: string;
+  /**
+   * Putty only: the day's best round, watched as a ghost once the player has finished. The host
+   * must answer only a player whose own round for the date is in.
+   */
+  puttyBestRound?: PuttyProps["bestRound"];
   /** Doodle only: the host's server calls (the answer stays server-side until submitting). */
   doodleApi?: DoodleApi;
   /**
@@ -64,6 +75,7 @@ function Game({
   boxPlotPicture,
   puttyVariant,
   puttyNote,
+  puttyBestRound,
   ...props
 }: Omit<AtlasGameProps, "resultTags">) {
   switch (game) {
@@ -74,7 +86,15 @@ function Game({
     case "cube-rush":
       return <CubeRush {...props} />;
     case "putty":
-      return <Putty scheduled={packs} variant={puttyVariant} note={puttyNote} {...props} />;
+      return (
+        <Putty
+          scheduled={packs}
+          variant={puttyVariant}
+          note={puttyNote}
+          bestRound={puttyBestRound}
+          {...props}
+        />
+      );
     case "risk-pool":
       return <RiskPool {...props} />;
     case "wordweb":

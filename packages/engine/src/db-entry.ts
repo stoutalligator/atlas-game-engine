@@ -157,6 +157,7 @@ export {
   displayName,
   doodleLeaderboard,
   driftAllTimeLeaderboard,
+  puttyBestRound,
   puttyLeaderboard,
   puttyLongDriveLeaderboard,
   seafarerLeaderboard,

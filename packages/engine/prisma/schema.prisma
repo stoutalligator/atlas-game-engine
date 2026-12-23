@@ -46,7 +46,9 @@ model PuttyHole {
   reviewedAt   DateTime?
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
-  schedule     PuttySchedule?
+  schedule     PuttySchedule?    @relation("PuttyMain")
+  asSecond     PuttySchedule?    @relation("PuttySecond")
+  asThird      PuttySchedule?    @relation("PuttyThird")
   reports      PuttyHoleReport[]
 
   @@index([puzzleDate, status])
@@ -54,16 +56,21 @@ model PuttyHole {
   @@schema("games")
 }
 
-/// The hole that runs on a date. Dates without a row play variant 0.
+/// The hole that runs on a date, and from 2026-12-24 the two beside it (the engine's slots 1 and 2:
+/// variants 12-23 and 24-35). Dates without a row, or without those two, play the engine's defaults.
 model PuttySchedule {
-  puzzleDate String    @id
-  holeId     String    @unique
+  puzzleDate String     @id
+  holeId     String     @unique
   /// Copied from the hole, so the game's packs need no join.
   variant    Int
   /// Planned without a review (the last chance to plan the day, nothing approved).
-  unreviewed Boolean   @default(false)
-  createdAt  DateTime  @default(now())
-  hole       PuttyHole @relation(fields: [holeId], references: [id])
+  unreviewed Boolean    @default(false)
+  createdAt  DateTime   @default(now())
+  secondId   String?    @unique
+  thirdId    String?    @unique
+  hole       PuttyHole  @relation("PuttyMain", fields: [holeId], references: [id])
+  second     PuttyHole? @relation("PuttySecond", fields: [secondId], references: [id])
+  third      PuttyHole? @relation("PuttyThird", fields: [thirdId], references: [id])
 
   @@schema("games")
 }
@@ -465,6 +472,8 @@ model DailyGamePlay {
   rarity      Float?
   /// Putty: metres the first shot travelled, for long drive events.
   firstShot   Float?
+  /// Putty: a checked round's shots with their swings (KeptCourse; KeptRound for a day of one hole), to watch as a ghost.
+  round       Json?
 
   @@unique([userId, gameId, scope, puzzleDate])
   @@index([gameId, scope, puzzleDate])

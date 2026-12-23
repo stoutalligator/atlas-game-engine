@@ -3,12 +3,20 @@
 // doglegs, water carries and small greens at the weekend. The park and the
 // hole's feature (an island green, a valley…) rotate through the week, never
 // the same two days running. Some weekends bring a rare hole (a volcano, a
-// causeway).
+// causeway). From `THREE_HOLES_EPOCH` that hole is one of three, a par 3, a par
+// 4 and a par 5 in the same park and weather: see `courseOrder`.
 
 import { addDays, dayIndex, weekday } from "../../core/daily.js";
 import { hashString, mulberry32 } from "../../core/rng.js";
-import { FEATURES, type GolfHole, type HoleFeature, RARE_V2_EPOCH, generateHole } from "./hole.js";
-import { ITEMS, type ItemId } from "./items.js";
+import {
+  FEATURES,
+  type GolfHole,
+  type HoleFeature,
+  MORE_KINDS_EPOCH,
+  RARE_V2_EPOCH,
+  generateHole,
+} from "./hole.js";
+import { ITEMS, type ItemId, sportOf } from "./items.js";
 import { type DayLook, THEMES, type ThemeId, pickWeather } from "./themes.js";
 
 /** 0 = Monday … 6 = Sunday, from a JS weekday (0 = Sunday). */
@@ -220,23 +228,131 @@ export function dayPlan(date: string): DayPlan {
   };
 }
 
+// ── three holes a day ─────────────────────────────────────────────────────
+
+/** The first day that's a course of three holes. If the release slips, move this (never into a day already being played). */
+export const THREE_HOLES_EPOCH = "2026-12-24";
+/** Par for the three together. */
+export const COURSE_PAR = 12;
+/** Variants each of a day's holes can have. */
+export const SLOT_VARIANTS = 12;
+/**
+ * Which of the day's holes a variant is for: 0 the day's own (the only one before
+ * `THREE_HOLES_EPOCH`), 1 and 2 the two beside it. So variants 0–11 are what they always
+ * were, 12–23 are the second hole's and 24–35 the third's.
+ */
+export const slotOf = (variant: number) => Math.floor(variant / SLOT_VARIANTS);
+/** How many holes a day has. */
+export const holesOn = (date: string) => (date >= THREE_HOLES_EPOCH ? 3 : 1);
+
+const rngFor = (key: string) => {
+  const rng = mulberry32(hashString(key));
+  for (let k = 0; k < 4; k++) rng();
+  return rng;
+};
+
+/** The order the day's holes are played in, by slot. A rare or signature hole is kept for last. */
+export function courseOrder(date: string): number[] {
+  if (holesOn(date) === 1) return [0];
+  const rng = rngFor(`putty:order:${date}`);
+  const spec = FEATURES[featureFor(date)];
+  const at = spec.rare || spec.signature ? 2 : Math.floor(rng() * 3);
+  const order = rng() < 0.5 ? [1, 2] : [2, 1];
+  order.splice(at, 0, 0);
+  return order;
+}
+
+/** The pars the day's own hole leaves for the other two. */
+function sidePars(date: string): [number, number] {
+  const left = [3, 4, 5].filter((p) => p !== parFor(date)) as [number, number];
+  return rngFor(`putty:sides:${date}`)() < 0.5 ? left : [left[1], left[0]];
+}
+
+const sideWeeks = new Map<string, [HoleFeature, HoleFeature][]>();
+
+/**
+ * One week's features for the two holes beside each day's own, Monday first: never the same as
+ * another that day, and as far as there are enough kinds, none twice in the week or next to a day
+ * whose own hole is one.
+ */
+function sidesFor(date: string): [HoleFeature, HoleFeature][] {
+  const monday = mondayOf(date);
+  const hit = sideWeeks.get(monday);
+  if (hit) return hit;
+  const rng = rngFor(`putty:side-features:${monday}`);
+  const all = (Object.keys(FEATURES) as HoleFeature[]).filter(
+    (f) => !FEATURES[f].rare && !FEATURES[f].signature && monday >= (FEATURES[f].since ?? ""),
+  );
+  for (let i = all.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [all[i], all[j]] = [all[j], all[i]];
+  }
+  const used = new Set<HoleFeature>();
+  const mains = Array.from({ length: 7 }, (_, d) => featureFor(addDays(monday, d)));
+  const week: [HoleFeature, HoleFeature][] = [];
+  for (let d = 0; d < 7; d++) {
+    const day = addDays(monday, d);
+    const beside = [featureFor(addDays(day, -1)), featureFor(addDays(day, 1))];
+    const today: HoleFeature[] = [];
+    for (const par of sidePars(day)) {
+      const fits = (f: HoleFeature) =>
+        FEATURES[f].pars.includes(par) && f !== mains[d] && !today.includes(f);
+      const f =
+        all.find((f) => fits(f) && !used.has(f) && !mains.includes(f)) ??
+        all.find((f) => fits(f) && !used.has(f) && !beside.includes(f)) ??
+        all.find((f) => fits(f) && !beside.includes(f) && !week[d - 1]?.includes(f)) ??
+        all.find(fits) ??
+        "classic";
+      used.add(f);
+      today.push(f);
+    }
+    week.push(today as [HoleFeature, HoleFeature]);
+  }
+  sideWeeks.set(monday, week);
+  return week;
+}
+
+/** What a variant's hole is: the day's own plan, or that of the hole beside it. */
+export function holePlan(date: string, variant: number): DayPlan {
+  const plan = dayPlan(date);
+  const slot = slotOf(variant);
+  if (!slot) return plan;
+  let look = plan.look;
+  if (THEMES[look.theme].special) {
+    // (The Moon or a volcano is for the day's own hole: the others are in the park of the day.)
+    const theme = parksFor(date)[plan.level];
+    look = { theme, weather: pickWeather(theme, rngFor(`putty:weather:${date}`)()) };
+  }
+  return {
+    ...plan,
+    par: sidePars(date)[slot - 1],
+    feature: sidesFor(date)[plan.level][slot - 1],
+    look,
+  };
+}
+
 /** Seed for a day's hole; `variant` moves to the next candidate when one is rejected. */
 export const holeSeed = (date: string, variant = 0) =>
   hashString(`putty:hole:${date}${variant ? `:${variant}` : ""}`);
 
-/** The day's hole. */
-export function holeFor(date: string, variant = 0): GolfHole {
-  const plan = dayPlan(date);
+/**
+ * The day's hole. `before`: as it was dealt and played before `RULES_EPOCH`,
+ * for a round begun on an engine without those rules (see `LATE_UNTIL`).
+ */
+export function holeFor(date: string, variant = 0, before = false): GolfHole {
+  const plan = holePlan(date, variant);
   const hole = generateHole(holeSeed(date, variant), {
     level: plan.level,
     look: plan.look,
     par: plan.par,
     feature: plan.feature,
     ...(date >= COURSE_EPOCH && { layout: 2 }),
+    ...(date >= MORE_KINDS_EPOCH && { mixed: true }),
   });
   if (date >= BAG_EPOCH) {
-    hole.bag = dealBag(date, variant, plan.par);
-    hole.kit = date >= PHYSICS_EPOCH ? 3 : 2;
+    const rules = date >= RULES_EPOCH && !before;
+    hole.bag = rules ? dealSports(date, variant, plan.par) : dealBag(date, variant, plan.par);
+    hole.kit = rules ? 4 : date >= PHYSICS_EPOCH ? 3 : 2;
   }
   return hole;
 }
@@ -262,10 +378,25 @@ export const PHYSICS_EPOCH = "2026-12-22";
  * `NEW_KINDS_EPOCH`, so the week they start in keeps the kinds it had.
  */
 export const COURSE_EPOCH = PHYSICS_EPOCH;
+/**
+ * The first day the cup itself saves a stroke, the flagstick gives, and bags
+ * have the wedge, Aeroring, new frisbee, Vortex, volleyball and field goal in, never two
+ * of one sport.
+ */
+export const RULES_EPOCH = "2026-12-24";
+/**
+ * Until this day, a round begun before the engine was updated (in a time zone
+ * ahead, or a tab left open) is still finished and checked by the rules it began with.
+ */
+export const LATE_UNTIL = "2026-12-26";
+/** From this day bags are dealt afresh from every sport. Until then (the Long Drive event) no long item is taken out of one. */
+export const FULL_DEAL_EPOCH = "2026-12-30";
 /** Items dealt for a hole. */
 export const BAG_SIZE = 9;
 /** Items that get a long way off the tee: every bag has one (a par 5, two). */
 const LONG: readonly ItemId[] = ["driver", "frisbee", "lacrosse", "bow"];
+/** The same, once the later items are in. */
+export const LONG_NOW: readonly ItemId[] = ["driver", "aeroring", "vortex", "lacrosse", "bow"];
 /** Items that finish at the cup: every bag has one. */
 const FINISH: readonly ItemId[] = ["croquet", "cornhole"];
 
@@ -284,6 +415,79 @@ export function dealBag(date: string, variant: number, par: number): ItemId[] {
   const bag: ItemId[] = [];
   pick(LONG, par >= 5 ? 2 : 1, bag);
   pick(FINISH, 1, bag);
-  pick(ITEMS, BAG_SIZE - bag.length, bag);
+  pick(FIRST_ITEMS, BAG_SIZE - bag.length, bag);
   return ITEMS.filter((i) => bag.includes(i));
 }
+
+/** The items there were before `RULES_EPOCH`, in their order then (the deal depends on it). */
+const FIRST_ITEMS: readonly ItemId[] = ITEMS.filter(
+  (i) => !["wedge", "aeroring", "flyer", "vortex", "volleyball", "fieldgoal"].includes(i),
+);
+
+/**
+ * The first two days' holes were already reviewed and planned with their old
+ * bags, and are never re-checked by the pipeline. Where the first deal of the
+ * new items left the bot unable to finish one in about par, the deal that didn't.
+ */
+export const LAUNCH_DEALS: Record<string, number> = {
+  "2026-12-24~0": 3,
+  "2026-12-24~10": 2,
+  "2026-12-25~0": 1,
+  "2026-12-25~1": 1,
+  "2026-12-25~2": 1,
+  "2026-12-25~3": 2,
+  "2026-12-25~6": 1,
+};
+
+/** A bag from `RULES_EPOCH`: like `dealBag`'s, from every sport and never two items of one. */
+export function dealSports(date: string, variant: number, par: number): ItemId[] {
+  const again = LAUNCH_DEALS[`${date}~${variant}`];
+  const rng = mulberry32(hashString(`sports:${date}:${variant}${again ? `:${again}` : ""}`));
+  for (let k = 0; k < 4; k++) rng();
+  const one = <T>(from: readonly T[]): T => from[Math.floor(rng() * from.length)];
+  const inOrder = (bag: ItemId[]) => ITEMS.filter((i) => bag.includes(i));
+  if (date < FULL_DEAL_EPOCH) {
+    const bag = dealBag(date, variant, par).map((i): ItemId => (i === "frisbee" ? "aeroring" : i));
+    const has = (sport: string) => bag.some((i) => sportOf(i) === sport);
+    /** Swap something in for a middling item (never a long one, or one to finish with). */
+    const swapIn = (item: ItemId) => {
+      const out = bag.filter(
+        (i) => !LONG_NOW.includes(i) && !FINISH.includes(i) && i !== "baseball" && !NEW.has(i),
+      );
+      if (out.length) bag[bag.indexOf(one(out))] = item;
+    };
+    if (date === RULES_EPOCH || rng() < 0.5) swapIn("volleyball");
+    // Only where there's already something longer, so it changes nobody's best drive.
+    if (has("football") && (bag.includes("driver") || bag.includes("aeroring")) && rng() < 0.6)
+      bag[bag.indexOf("football")] = "vortex";
+    // Half of the footballs left are kicked instead (a draw of its own, so nothing else is dealt differently).
+    const kick = mulberry32(hashString(`kick:${date}:${variant}`));
+    for (let k = 0; k < 4; k++) kick();
+    if (bag.includes("football") && kick() < 0.5) bag[bag.indexOf("football")] = "fieldgoal";
+    if (!has("golf") && rng() < 0.6) swapIn("wedge");
+    if (!has("disc") && rng() < 0.6) swapIn("flyer");
+    return inOrder(bag);
+  }
+  const bag: ItemId[] = [];
+  const pick = (from: readonly ItemId[], n: number) => {
+    for (let k = 0; k < n; k++) {
+      const pool = from.filter((i) => !bag.some((b) => sportOf(b) === sportOf(i)));
+      if (pool.length) bag.push(one(pool));
+    }
+  };
+  pick(LONG_NOW, par >= 5 ? 2 : 1);
+  pick(FINISH, 1);
+  pick(
+    ITEMS.filter((i) => i !== "frisbee"),
+    BAG_SIZE - bag.length,
+  );
+  return inOrder(bag);
+}
+const NEW: ReadonlySet<ItemId> = new Set([
+  "wedge",
+  "aeroring",
+  "flyer",
+  "vortex",
+  "volleyball",
+  "fieldgoal",
+]);

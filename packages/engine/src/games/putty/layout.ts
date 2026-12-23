@@ -6,6 +6,7 @@ import type { Rng } from "../../core/rng.js";
 import type { FairwayShape, HoleFeature, Shape, Vec2 } from "./hole.js";
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const clampTo = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const either = (rng: Rng) => (rng() < 0.5 ? -1 : 1);
 
 // ── the line ──────────────────────────────────────────────────────────────
@@ -40,6 +41,14 @@ function bendsFor(rng: Rng, f: HoleFeature, par: number, lv: number): Bend[] | {
       return { sweep: side * (1.15 + rng() * 0.45) };
     case "horseshoe":
       return { sweep: side * (2.25 + rng() * 0.4) };
+    case "crossroads":
+      return { sweep: side * (2 + rng() * 0.25) };
+    case "theDare":
+      return { sweep: side * (1.9 + rng() * 0.2) };
+    case "treetopTee":
+      return [];
+    case "rockArch":
+      return par === 3 ? [] : [{ at: 0.5 + rng() * 0.1, turn: side * (0.4 + rng() * 0.35) }];
     case "elbow":
       return [{ at: 0.54 + rng() * 0.08, turn: side * (1.25 + rng() * 0.35) }];
     case "switchback":
@@ -62,6 +71,7 @@ function bendsFor(rng: Rng, f: HoleFeature, par: number, lv: number): Bend[] | {
     case "chute":
     case "splitFairway":
     case "steppingStones":
+    case "snakeRiver":
       return par === 3 ? [] : { sweep: side * rng() * 0.5 };
     case "coast":
     case "causeway":
@@ -91,6 +101,7 @@ export function route(
   length: number,
   round: (line: Vec2[], radius: number) => Vec2[],
 ): Route {
+  if (f === "spiralHill") return spiralRoute(either(rng));
   const bends = bendsFor(rng, f, par, lv);
   let a = Math.PI / 2;
   const line: Vec2[] = [{ x: 0, y: 0 }];
@@ -129,6 +140,55 @@ export function route(
   go(length - s);
   const corners = line.slice(1, -1).map((c, i) => ({ c, prev: line[i], next: line[i + 2] }));
   return { line: round(line, 48 + rng() * 40), corners, endHeading: a, sweep: null };
+}
+
+/**
+ * A spiral hill: how far from the tee its foot is, how far out its ramp starts and
+ * ends, and how far round it goes. (It rises in hole.ts, to fit this line.)
+ */
+export const SPIRAL = { foot: 246, r: 56, end: 27, round: Math.PI * 1.62 } as const;
+
+/** Where a spiral hill stands on a hole's line, and which way its ramp goes round. */
+export function spiralHill(line: Vec2[]): Vec2 & { from: number; dir: 1 | -1 } {
+  // (The line comes in along +y and curls to the hill's side of it.)
+  const dir = Math.max(...line.map((p) => -p.x)) > SPIRAL.r * 0.5 ? 1 : -1;
+  return { x: -dir * SPIRAL.r, y: SPIRAL.foot, from: dir > 0 ? 0 : Math.PI, dir };
+}
+
+/** Straight to the foot of the hill, round it and round again, and in to its top. */
+function spiralRoute(dir: 1 | -1): Route {
+  const x0 = -dir * SPIRAL.r;
+  const from = dir > 0 ? 0 : Math.PI;
+  const line: Vec2[] = [
+    { x: 0, y: 0 },
+    { x: 0, y: SPIRAL.foot * 0.5 },
+  ];
+  const n = 36;
+  for (let k = 0; k <= n; k++) {
+    const u = k / n;
+    const a = from + dir * SPIRAL.round * u;
+    const r = lerp(SPIRAL.r, SPIRAL.end, u);
+    line.push({ x: x0 + Math.cos(a) * r, y: SPIRAL.foot + Math.sin(a) * r });
+  }
+  // Off the end of the ramp in an easy curve, onto the top.
+  const end = line[line.length - 1];
+  const before = line[line.length - 2];
+  const step = Math.hypot(end.x - before.x, end.y - before.y);
+  const on = {
+    x: end.x + ((end.x - before.x) / step) * 13,
+    y: end.y + ((end.y - before.y) / step) * 13,
+  };
+  const to = { x: x0 + (end.x - x0) * 0.12, y: SPIRAL.foot + (end.y - SPIRAL.foot) * 0.12 };
+  for (let k = 1; k <= 7; k++) {
+    const t = k / 7;
+    const mix = (a: number, b: number, c: number) =>
+      (1 - t) ** 2 * a + 2 * t * (1 - t) * b + t * t * c;
+    line.push({ x: mix(end.x, on.x, to.x), y: mix(end.y, on.y, to.y) });
+  }
+  line.push({ x: x0, y: SPIRAL.foot });
+  const last = line[line.length - 2];
+  const endHeading = Math.atan2(SPIRAL.foot - last.y, x0 - last.x);
+  return { line, corners: [], endHeading, sweep: null };
 }
 
 // ── outlines ──────────────────────────────────────────────────────────────
@@ -190,6 +250,16 @@ export function greenOutline(
       ry: 8 + rng() * 1.5,
       rot: heading + side * (0.6 + rng() * 0.25),
       shape: { bend: side * 0.35, amp: 0.07, n: 1, ph: 3.14 },
+    };
+  }
+  if (f === "treetopTee" || f === "spiralHill") {
+    // Round, whatever the day: a clearing's, or a hilltop's.
+    const r = f === "spiralHill" ? 12 + rng() * 1.5 : clampTo(size, 12, 16);
+    return {
+      rx: r,
+      ry: r * 0.97,
+      rot: heading,
+      shape: { bend: 0, amp: 0.02, n: 3, ph: rng() * 6 },
     };
   }
   // (An island green is never a thin one.)

@@ -71,7 +71,7 @@ export default async function PlayPage({
         style={{ "--accent": gameAccent(game) } as React.CSSProperties}
       >
         <span className="g-play-icon">
-          <GameBadge game={game} />
+          <GameBadge game={game} first />
         </span>
         <div>
           <h1 className="g-page-title">{info.title}</h1>

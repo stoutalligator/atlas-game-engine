@@ -70,6 +70,35 @@ export async function reviewDraft(input: {
   return { ok: true };
 }
 
+/** Approves every draft among a day's three Putty holes at once, after playing them as a course. */
+export async function approvePuttyCourse(
+  ids: readonly string[],
+  note?: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const admin = await requireAdmin();
+  if (
+    !Array.isArray(ids) ||
+    !ids.length ||
+    ids.length > 3 ||
+    ids.some((i) => typeof i !== "string")
+  )
+    return { ok: false, error: "Unknown holes." };
+  const { count } = await gamesDb.puttyHole.updateMany({
+    where: { id: { in: [...ids] }, status: "draft" },
+    data: {
+      status: "approved",
+      rejectReason: null,
+      reviewNote: (note ?? "").trim().slice(0, 500) || null,
+      reviewedBy: admin.name,
+      reviewedAt: new Date(),
+    },
+  });
+  if (count === 0) return { ok: false, error: "None of these is still a draft." };
+  revalidatePath("/admin");
+  revalidatePath("/admin/putty");
+  return { ok: true };
+}
+
 /** A draft Doodle's puzzle for the admin's preview (the answer is part of it only after submitting). */
 export async function adminDoodlePuzzle(variantId: string) {
   await requireAdmin();
