@@ -16,7 +16,13 @@ import {
   parFor,
   signatureFor,
 } from "../games/putty/day.js";
-import { FEATURES, RARE_V2_EPOCH, UNDERWATER_MURK, generateHole } from "../games/putty/hole.js";
+import {
+  FEATURES,
+  RARE_V2_EPOCH,
+  UNDERWATER_MURK,
+  generateHole,
+  groundZ,
+} from "../games/putty/hole.js";
 import { holidayFor } from "../games/putty/holiday.js";
 import {
   CLASSIC_BAG,
@@ -39,9 +45,10 @@ import FINGERPRINTS from "./fixtures/puttyFingerprints.json";
 
 describe("Putty's holes already out", () => {
   it("are exactly the holes they were before signature and later rare holes came in", () => {
-    // Taken before those changes: every day's first variant to 2027-01-10, and
-    // all twelve variants on a few of them. A hole people may have played, or
-    // a host has reviewed, must never change under them.
+    // Every day's first variant to 2027-01-10, and all twelve variants on a few
+    // of them. Days before COURSE_EPOCH were taken before those changes; from it
+    // on they are the newer layouts as first released. A hole people may have
+    // played, or a host has reviewed, must never change under them.
     // From BAG_EPOCH a day also deals a bag (and plays the retuned items): the
     // ground itself must still be exactly what it was.
     const ground = (date: string, v: number) => {
@@ -127,7 +134,7 @@ describe("Putty's later rare holes", () => {
     for (let k = 0; k < 140; k++) {
       const d = addDays("2026-11-15", k);
       const f = featureFor(d);
-      if (!FEATURES[f].since) continue;
+      if (!FEATURES[f].rare || !FEATURES[f].since) continue;
       expect(d >= RARE_V2_EPOCH).toBe(true);
       if (!firsts.includes(f)) firsts.push(f);
     }
@@ -317,7 +324,9 @@ describe("Putty's dealt bag", () => {
       for (const da of [-0.3, 0, 0.3]) {
         const aim = Math.atan2(h.pin.y - h.tee.y, h.pin.x - h.tee.x) + da;
         const r = simulate(h, h.tee, "plane", swing(aim, 1), { record: false });
-        const most = reach("plane", "fairway", h) * planeTailwind(h) * 1.3 + 15;
+        // (From a raised tee it has further to come down, so it glides a little further.)
+        const drop = Math.max(0, groundZ(h, 0, 0) - groundZ(h, r.stop.x, r.stop.y));
+        const most = reach("plane", "fairway", h) * planeTailwind(h) * 1.3 + 15 + drop * 2;
         expect(Math.hypot(r.stop.x - h.tee.x, r.stop.y - h.tee.y), `${date} ${da}`).toBeLessThan(
           most,
         );

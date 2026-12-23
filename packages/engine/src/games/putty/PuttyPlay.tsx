@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { ItemIcon } from "./ItemIcon.js";
-import { approachFor, assistedSwing, targetFor } from "./assist.js";
+import { approachFor, assistedSwing, naturalSwing, targetFor } from "./assist.js";
 import { PuttyAudio, type Sfx, buzz } from "./audio.js";
 import { maxStrokes } from "./bot.js";
 import {
@@ -46,7 +46,7 @@ import {
   lieName,
   pointAlong,
 } from "./hole.js";
-import { type ItemPose, drawHole, drawPlan, heldRadius, tracerOf } from "./holeRender.js";
+import { type ItemPose, drawAids, drawPlan, tracerOf } from "./holeRender.js";
 import { holidayFor } from "./holiday.js";
 import {
   type EventKind,
@@ -65,7 +65,9 @@ import {
   swing,
 } from "./items.js";
 import { type Camera, type Projector, makeProjector } from "./render.js";
-import { IDENTITY, type Mat3, rollOn, spinInAir } from "./spin3d.js";
+import type { Course } from "./scene/renderer.js";
+import { heldRadius } from "./sizes.js";
+import { IDENTITY, type Mat3, rollOn, rotate, spinInAir } from "./spin3d.js";
 import {
   drawArrow,
   drawBaseball,
@@ -152,11 +154,11 @@ function drawAddressedDriver(
   drawClub(ctx, hx, hy, cx - 4, cy + 2, 17 * near, 9 * near, -0.12);
 }
 
-/** The ball in your hand, true to size against everything else seen close up. */
+/** The ball in your hand, sized as everything else seen close up. */
 const tossR = (item: ItemId) => heldRadius(item);
 /**
  * How far from its middle a tap still meets the tossed ball, in pixels: as
- * before balls were drawn true to size, so each is as easy to hit as it was
+ * before balls were sized against each other, so each is as easy to hit as it was
  * (the baseball still the hardest, being smallest).
  */
 const tossReach = (item: ItemId) => (item === "baseball" ? 18 : item === "tennis" ? 16.5 : 24);
@@ -379,7 +381,17 @@ const EVENT_SFX: Partial<Record<EventKind, Sfx>> = {
   sand: "sand",
   splash: "splash",
   cup: "cup",
+  pin: "clink",
+  lip: "tap",
 };
+
+/** Things that fly flat and spin like a plate. */
+const FLAT: ReadonlySet<ItemId> = new Set(["frisbee", "puck", "boomerang"]);
+/**
+ * The most turn shown, radians a second. Real spin (a golf ball turns 40 times
+ * a second) is a blur, or worse, looks still or backwards from frame to frame.
+ */
+const MOST_SPIN = 15;
 
 type Phase = "intro" | "aim" | "play" | "done";
 
@@ -509,6 +521,14 @@ export function PuttyPlay({
   const [engaged, setEngaged] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  /** The 3D course: made for this hole when it opens, on a canvas of its own under the controls. */
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const courseRef = useRef<Course | null>(null);
+  const [scene, setScene] = useState<"loading" | "ready" | "no-webgl2" | "failed">("loading");
+  /** Counts fresh starts: after the browser drops the graphics, or a failed set-up is tried again. */
+  const [attempt, setAttempt] = useState(0);
+  const barRef = useRef<HTMLProgressElement>(null);
+  const reduced = useMemo(() => reducedMotion(), []);
   const mapRef = useRef<HTMLCanvasElement>(null);
   const miniRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -555,15 +575,20 @@ export function PuttyPlay({
       el: number;
       rolled: number;
       played: number;
+      /** Playback speed now, and what it's easing towards (a tap hurries it). */
       rate: number;
+      want: number;
+      /** A flat thing's spin now, radians a second: it winds down along the ground. */
+      whirl: number;
       /** Turn so far, and where it was last frame (it turns as it moves, not after). */
       spin: number;
       /** A ball's 3D turn, for markings that roll the way it moves. */
       orient: Mat3;
-      last: { el: number; x: number; y: number } | null;
+      last: { el: number; x: number; y: number; v: number } | null;
     },
     /** How the last ball played was turned when it stopped, so it lies as it came to rest. */
     restOrient: IDENTITY as Mat3,
+    restSpin: 0,
     pose: null as ItemPose | null,
     ctl: idleCtl(),
     confetti: [] as Confetti[],
@@ -600,6 +625,42 @@ export function PuttyPlay({
   useEffect(() => {
     if (item) live.current.yawTarget = toPin(saveRef.current.spot, item);
   }, [item]);
+
+  // Set the course up. The 3D code itself is only fetched here, when a hole is opened.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` starts it again
+  useEffect(() => {
+    const stop = new AbortController();
+    setScene("loading");
+    import("./scene/renderer.js")
+      .then((m) =>
+        m.createCourse(hole, {
+          holiday,
+          signal: stop.signal,
+          onStep: (share) => {
+            if (barRef.current) barRef.current.value = share;
+          },
+          onLost: () => setAttempt((n) => n + 1),
+        }),
+      )
+      .then((made) => {
+        if (stop.signal.aborted) return made.dispose();
+        courseRef.current = made;
+        sceneRef.current?.replaceChildren(made.canvas);
+        // The flyover starts now, not while the course was still being laid.
+        if (!live.current.introOn) live.current.start = performance.now() / 1000;
+        setScene("ready");
+      })
+      .catch((e: Error) => {
+        if (stop.signal.aborted) return;
+        console.error("Putty: the course could not be drawn", e);
+        setScene(e.message === "no-webgl2" ? "no-webgl2" : "failed");
+      });
+    return () => {
+      stop.abort();
+      courseRef.current?.dispose();
+      courseRef.current = null;
+    };
+  }, [hole, holiday, attempt]);
 
   // Size the canvas to its box.
   useEffect(() => {
@@ -690,7 +751,12 @@ export function PuttyPlay({
       const strokes = Math.min(maxStrokes(hole.par), s.strokes + 1 + (penalty ? 1 : 0));
       const spot = penalty ? s.spot : res.end;
       if (strokes >= maxStrokes(hole.par) || bag.length === 0) {
-        setBanner(bag.length === 0 ? "Out of items" : "Picked up");
+        const why = bag.length === 0 ? "Out of items" : `Picked up at ${maxStrokes(hole.par)}`;
+        setBanner(
+          penalty
+            ? `${res.outcome === "oob" ? "Out of bounds!" : LIQUIDS[hole.liquid].banner.replace(/ \+1 stroke$/, "")} ${why}`
+            : why,
+        );
         const next = {
           ...s,
           strokes: maxStrokes(hole.par),
@@ -723,7 +789,7 @@ export function PuttyPlay({
             ? "Off the tree!"
             : left < 3
               ? "So close!"
-              : flown > SPECS[used].carry * 1.05 && SPECS[used].carry > 50
+              : flown > Math.max(50, reach(used, "fairway", hole) * 1.1)
                 ? "Huge!"
                 : lie === "sand" && !hole.oases
                   ? "In the bunker"
@@ -759,7 +825,7 @@ export function PuttyPlay({
       bendsBack: p.bendsBack,
     });
     // Near the pin the gesture's strength means "how far towards the hole".
-    const sw = assistedSwing(hole, S.spot, used, gesture);
+    const sw = naturalSwing(hole, S.spot, used, assistedSwing(hole, S.spot, used, gesture));
     const res = simulate(hole, S.spot, used, sw);
     audio.play(PLAY[used].sfx, Math.min(1, p.power));
     buzz(12);
@@ -772,6 +838,8 @@ export function PuttyPlay({
       rolled: 0,
       played: 0,
       rate: used === "croquet" ? 1 : PLAY_RATE,
+      want: used === "croquet" ? 1 : PLAY_RATE,
+      whirl: MOST_SPIN,
       spin: 0,
       orient: IDENTITY,
       last: null,
@@ -831,9 +899,34 @@ export function PuttyPlay({
   };
 
   /**
+   * Where something that runs along the ground (croquet, the puck) would stop,
+   * played over the course as it lies: rough or sand on the way stops it well
+   * short of its reach. Worked out again only when the aim or power moves.
+   */
+  const ran = useRef({ key: "", to: { x: 0, y: 0 } as Vec2 });
+  const runsTo = (it: ItemId, aim: number, power: number): Vec2 => {
+    const { spot } = saveRef.current;
+    const a = Math.round(aim * 200) / 200;
+    const p = Math.max(0.02, Math.round(power * 40) / 40);
+    const key = `${it} ${a} ${p} ${spot.x} ${spot.y}`;
+    if (ran.current.key !== key)
+      ran.current = {
+        key,
+        to: simulate(hole, spot, it, swing(a, p), { record: false, dt: 1 / 120 }).stop,
+      };
+    return ran.current.to;
+  };
+  /** How hard a swing being wound up would hit now; full before it starts. */
+  const wound = (it: ItemId) => {
+    const c = live.current.ctl;
+    return SPECS[it].control === "pendulum" && c.stage === "drag"
+      ? malletPower(malletBack(performance.now() / 1000 - c.t0))
+      : 1;
+  };
+
+  /**
    * A line along the ground for things that only roll or slide (croquet, the
-   * puck), as long as the shot would run on the flat: for a
-   * swung one, as far as the swing so far; for the puck, its full slide.
+   * puck), as far as the shot would run: a full one, or the swing so far.
    */
   const guide = () => {
     const it = itemRef.current;
@@ -845,17 +938,16 @@ export function PuttyPlay({
     const swung = SPECS[it].control === "pendulum";
     const back = swung && c.stage === "drag" ? malletBack(performance.now() / 1000 - c.t0) : 0;
     const p = swung && c.stage === "drag" ? croquetSwing(back, c.x - c.x0, size.current.w) : null;
-    const roll = reach(it, lie, hole);
     const angle = L.yawTarget + L.yawNudge + (p?.aimOff ?? 0);
     // Near the pin it shows where the putt will stop: at the hole for a full swing.
     const near = approachFor(hole, S.spot, it, angle, lie);
-    const share = p ? malletPower(back) : swung ? 0.25 : 1;
+    const stop = near ? null : runsTo(it, angle, p ? malletPower(back) : 1);
     return {
       from: S.spot,
       angle,
       length: near
         ? Math.max(0.3, targetFor(near, p ? malletPower(back) : 1))
-        : Math.max(1.5, roll * share),
+        : Math.max(1.5, stop ? Math.hypot(stop.x - S.spot.x, stop.y - S.spot.y) : 0),
     };
   };
 
@@ -1164,7 +1256,8 @@ export function PuttyPlay({
       raf = requestAnimationFrame(frame);
       const cv = canvasRef.current;
       const ctx = cv?.getContext("2d");
-      if (!cv || !ctx) return;
+      const course = courseRef.current;
+      if (!cv || !ctx || !course) return;
       const L = live.current;
       const { w, h, dpr } = size.current;
       const nowS = performance.now() / 1000;
@@ -1200,22 +1293,22 @@ export function PuttyPlay({
 
       let pose: ItemPose | null = null;
       if (L.shot) {
-        const { res, rate } = L.shot;
-        // A long run along the ground plays faster the longer it goes on, so
-        // nobody waits on a ball trickling down a hill.
-        const boost = 1 + Math.min(2.5, Math.max(0, (L.shot.rolled - 2) / 1.5));
-        // Rolling up to the cup it slows down a touch, for the suspense.
+        const { res } = L.shot;
+        // One steady speed all the way, so nothing seems to speed up by itself.
+        // Only a ball creeping up to the cup is slowed a touch, for the suspense
+        // (not when the player has tapped to hurry it along).
         const lastAt = L.shot.last;
-        const nearCup =
-          lastAt &&
-          L.shot.rolled > 0 &&
-          lastAt.el < res.duration &&
-          Math.hypot(lastAt.x - hole.pin.x, lastAt.y - hole.pin.y) < 2.5;
-        // (Not when the player has tapped to hurry it along.)
-        L.shot.el += dt * (nearCup && rate <= PLAY_RATE ? rate * 0.6 : rate * boost);
+        L.shot.rate += (L.shot.want - L.shot.rate) * ease(5);
+        let slow = 1;
+        if (lastAt && L.shot.rolled > 0 && lastAt.el < res.duration && L.shot.want <= PLAY_RATE) {
+          const close = 1 - Math.hypot(lastAt.x - hole.pin.x, lastAt.y - hole.pin.y) / 2.5;
+          const gentle = 1 - lastAt.v / 4;
+          slow = 1 - 0.4 * Math.min(1, Math.max(0, close) * 2) * Math.max(0, gentle);
+        }
+        L.shot.el += dt * L.shot.rate * slow;
         const el = L.shot.el;
         while (L.shot.played < res.events.length && res.events[L.shot.played].t <= el) {
-          const ev = res.events[L.shot.played];
+          const ev = res.events[L.shot.played++];
           const sfx =
             ev.kind === "splash" && hole.liquid !== "water"
               ? hole.liquid === "lava"
@@ -1244,26 +1337,41 @@ export function PuttyPlay({
               dir: at.h,
             });
           }
-          L.shot.played++;
         }
         const f = frameAt(res, Math.min(el, res.duration));
         const f0 = frameAt(res, Math.max(0, Math.min(el, res.duration) - 0.05));
         const dist = Math.hypot(f.x - f0.x, f.y - f0.y);
-        // Turning: a steady spin in the air, rolling with the distance on the
-        // ground, and still once it stops.
+        // Turning: as it was struck or thrown while in the air, rolling with
+        // the distance on the ground, and still once it stops.
         const sh = L.shot;
         if (sh.last) {
           const air = f.z - groundZ(hole, f.x, f.y) > 0.15;
           const moved = Math.hypot(f.x - sh.last.x, f.y - sh.last.y);
           const dEl = Math.max(0, Math.min(el, res.duration) - sh.last.el);
-          sh.spin += air ? dEl * PLAY[sh.item].air : moved * PLAY[sh.item].roll;
+          const w = f.w ? Math.hypot(...f.w) : 0;
+          if (FLAT.has(sh.item)) {
+            // Along the ground the grass takes the spin off, and it stops when it does.
+            if (!air) sh.whirl = Math.min(sh.whirl * Math.exp(-1.6 * dEl), dist * 20 * 2.5);
+            sh.spin += dEl * sh.whirl * (f.w && f.w[2] < 0 ? -1 : 1);
+          } else sh.spin += air ? dEl * PLAY[sh.item].air : moved * PLAY[sh.item].roll;
           if (PLAY[sh.item].rolls3d)
-            sh.orient = air
-              ? spinInAir(sh.orient, f.x - sh.last.x, f.y - sh.last.y, dEl * PLAY[sh.item].air)
-              : rollOn(sh.orient, hole, sh.last.x, sh.last.y, f.x, f.y, PLAY[sh.item].roll);
+            sh.orient = !air
+              ? rollOn(sh.orient, hole, sh.last.x, sh.last.y, f.x, f.y, PLAY[sh.item].roll)
+              : f.w && w > 0.01
+                ? rotate(
+                    sh.orient,
+                    [f.w[0] / w, f.w[1] / w, f.w[2] / w],
+                    Math.min(w, MOST_SPIN) * dEl,
+                  )
+                : spinInAir(
+                    sh.orient,
+                    f.x - sh.last.x,
+                    f.y - sh.last.y,
+                    dEl * Math.min(MOST_SPIN, PLAY[sh.item].air),
+                  );
           if (!air) sh.rolled += dEl;
         }
-        sh.last = { el: Math.min(el, res.duration), x: f.x, y: f.y };
+        sh.last = { el: Math.min(el, res.duration), x: f.x, y: f.y, v: dist * 20 };
         pose = {
           item: L.shot.item,
           x: f.x,
@@ -1273,12 +1381,14 @@ export function PuttyPlay({
           pitch: Math.atan2(f.z - f0.z, Math.max(1e-3, dist)),
           spin: sh.spin,
           orient: sh.orient,
+          n: f.n,
           stuck: res.pose.stuck && el >= res.duration,
           tracer: tracerOf(hole, res, Math.min(el, res.duration)),
         };
         if (el >= res.duration + 0.5) {
           const used = L.shot.item;
           L.restOrient = L.shot.orient;
+          L.restSpin = L.shot.spin;
           L.shot = null;
           settle(res, used);
         }
@@ -1312,7 +1422,7 @@ export function PuttyPlay({
           z: groundZ(hole, S.spot.x, S.spot.y),
           h: L.yawTarget + L.yawNudge,
           pitch: 0,
-          spin: 0,
+          spin: L.restSpin,
           orient: L.restOrient,
           stuck: sticks(last.item),
         };
@@ -1325,7 +1435,7 @@ export function PuttyPlay({
           z: groundZ(hole, last.to.x, last.to.y),
           h: 0,
           pitch: 0,
-          spin: 0,
+          spin: L.restSpin,
           orient: L.restOrient,
           stuck: sticks(last.item),
         };
@@ -1472,13 +1582,13 @@ export function PuttyPlay({
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const P = makeProjector(cam, { w, h, focal: h * 1.05, cx: w / 2, cy: h * 0.44 });
-      drawHole(ctx, hole, P, {
+      course.draw(P, pose, reduced ? 0 : nowS);
+      drawAids(ctx, hole, P, {
         now: nowS,
         obj: pose,
         spot: S.spot,
         aim: aimRing(),
         guide: guide(),
-        trail: S.log.map((l) => l.from),
         holiday,
       });
       {
@@ -1518,6 +1628,7 @@ export function PuttyPlay({
   // The side map (always up, like a golf game's course strip) and the full
   // map when it is open. Each is drawn again only when something on it moved.
   const sideMap = phase !== "intro";
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runsTo and wound read the hole and refs
   useEffect(() => {
     if (!sideMap && !showMap) return;
     let raf = 0;
@@ -1534,7 +1645,8 @@ export function PuttyPlay({
       const a = L.yawTarget + L.yawNudge;
       const it = itemRef.current;
       const at = L.pose ?? S.spot;
-      const key = `${w}x${h} ${a.toFixed(3)} ${it} ${at.x.toFixed(1)},${at.y.toFixed(1)} ${S.log.length}`;
+      const power = it && groundOnly(it) && !L.shot ? Math.round(wound(it) * 40) / 40 : 1;
+      const key = `${w}x${h} ${a.toFixed(3)} ${it} ${power} ${at.x.toFixed(1)},${at.y.toFixed(1)} ${S.log.length}`;
       if (drawn.get(cv) === key) return;
       drawn.set(cv, key);
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
@@ -1543,12 +1655,13 @@ export function PuttyPlay({
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const lie = lieAt(hole, S.spot.x, S.spot.y);
-      const d = it ? (approachFor(hole, S.spot, it, a, lie)?.full ?? reach(it, lie, hole)) : 0;
+      const near = it ? approachFor(hole, S.spot, it, a, lie) : null;
+      const d = near ? targetFor(near, power) : it ? reach(it, lie, hole) : 0;
+      const full = { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d };
       drawPlan(ctx, hole, w, h, {
         ball: L.pose ? { x: L.pose.x, y: L.pose.y } : S.spot,
         trail: S.log.map((l) => l.from),
-        aim:
-          it && !L.shot ? { x: S.spot.x + Math.cos(a) * d, y: S.spot.y + Math.sin(a) * d } : null,
+        aim: it && !L.shot ? (!near && groundOnly(it) ? runsTo(it, a, power) : full) : null,
         compact,
       });
     };
@@ -1591,6 +1704,7 @@ export function PuttyPlay({
   };
 
   const onDown = (e: RPointerEvent<HTMLCanvasElement>) => {
+    if (scene !== "ready") return;
     audio.unlock();
     // No text selection or focus change while dragging over the page.
     e.preventDefault();
@@ -1602,7 +1716,7 @@ export function PuttyPlay({
     if (phase === "play") {
       // Hurry the shot along.
       const s = L.shot;
-      if (s) s.rate = Math.max(s.rate, 4);
+      if (s) s.want = Math.max(s.want, 4);
       return;
     }
     if (phase !== "aim") return;
@@ -1750,9 +1864,15 @@ export function PuttyPlay({
   };
 
   const cancel = () => {
-    if (live.current.ctl.stage !== "idle") hush();
     live.current.ctl = idleCtl();
     setEngaged(false);
+  };
+  /** The browser took the touch away: whatever it was doing is dropped. */
+  const lost = () => {
+    const { stage } = live.current.ctl;
+    if (stage !== "drag" && stage !== "pan") return;
+    hush();
+    cancel();
   };
 
   useEffect(() => {
@@ -1800,7 +1920,11 @@ export function PuttyPlay({
       : null;
   const aiming = phase === "aim" && !save.done;
   const pick = (id: ItemId) => {
-    if (!aiming || live.current.ctl.stage !== "idle") return;
+    if (!aiming) return;
+    // (A tossed ball comes down by itself first.) A swing or a turn still held
+    // is dropped: its finger may have left without the page being told.
+    if (live.current.ctl.stage === "up") return;
+    cancel();
     audio.unlock();
     setToast(null);
     setItem((cur) => (cur === id ? null : id));
@@ -1810,6 +1934,7 @@ export function PuttyPlay({
   return (
     <div className="pt-play">
       <div className="pt-stage" ref={wrapRef}>
+        <div className="pt-scene" ref={sceneRef} aria-hidden="true" />
         <canvas
           ref={canvasRef}
           className="pt-canvas"
@@ -1819,7 +1944,8 @@ export function PuttyPlay({
           }}
           onPointerMove={onMove}
           onPointerUp={onUp}
-          onPointerCancel={cancel}
+          onPointerCancel={lost}
+          onLostPointerCapture={lost}
           aria-label="Putty hole. Pick an item from the bag, then play it."
         />
         {phase !== "intro" && (
@@ -1915,7 +2041,35 @@ export function PuttyPlay({
             <span>{mph(hole.wind.speed)} mph</span>
           </div>
         )}
-        {phase === "intro" && (
+        {scene !== "ready" && (
+          <div className="pt-cover">
+            <b>{featureName(hole)}</b>
+            <span>
+              Par {hole.par} · {Math.round(hole.length)} m
+            </span>
+            {scene === "loading" ? (
+              <progress
+                ref={barRef}
+                max={1}
+                defaultValue={0}
+                aria-label="Getting the course ready"
+              />
+            ) : scene === "no-webgl2" ? (
+              <p role="alert">
+                Putty needs 3D graphics (WebGL 2), which this browser has turned off or doesn't
+                have. Try updating it, or play in another browser. Your round is saved.
+              </p>
+            ) : (
+              <>
+                <p role="alert">The course couldn't be drawn. Your round is saved.</p>
+                <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+                  Try again
+                </button>
+              </>
+            )}
+          </div>
+        )}
+        {phase === "intro" && scene === "ready" && (
           <>
             <div className="pt-title-card">
               {(title || holiday) && (
