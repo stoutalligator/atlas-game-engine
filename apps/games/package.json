@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@prisma/client": "6.19.2",
     "@stoutalligator/engine": "workspace:*",
     "bcryptjs": "^3.0.3",
     "next": "16.1.6",
