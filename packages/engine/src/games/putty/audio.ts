@@ -9,6 +9,7 @@ export type Sfx =
   | "twang"
   | "post"
   | "cup"
+  | "clink"
   | "splash"
   | "sizzle"
   | "land"
@@ -159,6 +160,11 @@ export class PuttyAudio {
         break;
       case "post":
         this.click(620, 0.12, 0.4 * k, "triangle");
+        break;
+      case "clink":
+        // Off the flagstick.
+        this.click(1750, 0.12, 0.3 * (0.5 + k / 2), "triangle");
+        this.click(2600, 0.2, 0.12, "sine", 0.01);
         break;
       case "cup":
         // Rattle, then the drop.

@@ -28,6 +28,7 @@
       "**/.next",
       "**/*.tsbuildinfo",
       "dist",
+      "dist-puttyb",
       "*.d.ts",
       "apps/playground/src/packs/doodle_bank.json",
       "packages/engine/src/db/generated",

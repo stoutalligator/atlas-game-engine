@@ -1,26 +1,6 @@
-// Small drawing helpers: a ground shadow under something in the air, and a
-// marker over a far target with its distance.
+// A marker over a far target with its distance.
 
 import type { Projector } from "./render.js";
-
-/** A soft shadow on the ground under something in the air. */
-export function groundShadow(
-  ctx: CanvasRenderingContext2D,
-  P: Projector,
-  x: number,
-  y: number,
-  r: number,
-  height: number,
-  ground = 0,
-): void {
-  const g = P.project([x + height * 0.25, y + height * 0.18, ground + 0.002]);
-  if (!g) return;
-  const px = (P.view.focal * r) / g[2];
-  ctx.fillStyle = `rgba(0,0,0,${0.26 / (1 + height * 0.6)})`;
-  ctx.beginPath();
-  ctx.ellipse(g[0], g[1], px * 1.1, px * 0.45, 0, 0, Math.PI * 2);
-  ctx.fill();
-}
 
 /** A marker over a far target with its distance, so it can be found on a small screen. */
 export function drawTargetMarker(

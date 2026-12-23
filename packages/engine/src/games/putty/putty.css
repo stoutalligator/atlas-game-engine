@@ -17,7 +17,17 @@
   min-height: 0;
   overflow: hidden;
 }
+.pt-scene,
+.pt-scene canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+/* The controls and aids, drawn over the course. */
 .pt-canvas {
+  position: relative;
   display: block;
   touch-action: none;
   cursor: crosshair;
@@ -391,6 +401,54 @@
     transform: translate(-50%, 12px);
     opacity: 0;
   }
+}
+
+/* While the course is laid out (well under a second on most phones). */
+.pt-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 24px;
+  background: #0f172a;
+  color: #fff;
+  text-align: center;
+}
+.pt-cover b {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+.pt-cover span {
+  font-size: 15px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+.pt-cover progress {
+  width: 160px;
+  height: 6px;
+  margin-top: 12px;
+  accent-color: #facc15;
+}
+.pt-cover p {
+  max-width: 300px;
+  margin: 8px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.pt-cover button {
+  margin-top: 10px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #facc15;
+  color: #1e293b;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
 }
 
 /* Over the flyover: the hole's numbers, like a broadcast caption. */

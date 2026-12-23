@@ -78,6 +78,22 @@ export function approachFor(
 export const targetFor = (a: Approach, p: number) => a.full * shareOfPin(p);
 
 /**
+ * With real physics a shot near the pin can rattle the stick or drop, which
+ * says nothing about how far it was going: trial shots are played with the
+ * cup out of the way. (Kept, one per hole, as the hole's own lookups are.)
+ */
+const cupless = new WeakMap<GolfHole, GolfHole>();
+function trialHole(h: GolfHole): GolfHole {
+  if (h.kit !== 3) return h;
+  let t = cupless.get(h);
+  if (!t) {
+    t = { ...h, pin: { x: h.pin.x, y: h.pin.y + 1e5 } };
+    cupless.set(h, t);
+  }
+  return t;
+}
+
+/**
  * The power that sends the shot `target` metres along its aim: a first guess
  * from the item's reach, then closing in on it by playing the shot out (a
  * handful of times, so it's quick on a phone).
@@ -93,8 +109,9 @@ export function powerFor(
   const ux = Math.cos(sw.aim);
   const uy = Math.sin(sw.aim);
   let best = { p: 0, err: target };
+  const on = trialHole(h);
   const along = (power: number) => {
-    const r = simulate(h, from, item, { ...sw, power }, { record: false, dt });
+    const r = simulate(on, from, item, { ...sw, power }, { record: false, dt });
     const d = (r.stop.x - from.x) * ux + (r.stop.y - from.y) * uy;
     if (Math.abs(d - target) < best.err) best = { p: power, err: Math.abs(d - target) };
     return d;
@@ -137,12 +154,12 @@ export function powerFor(
 
 /**
  * How far off a well-played approach still finishes, growing with distance:
- * nothing on a short putt, half a metre from twenty, a couple from fifty. Shares of the
+ * nothing on a short putt, under a metre from twenty, about three from fifty. Shares of the
  * distance, and radians off line.
  */
 export const spreadAt = (d: number) => {
   const t = Math.max(0, Math.min(1, (d - 6) / 30)) ** 0.8;
-  return { length: 0.045 * t, line: 0.02 * t };
+  return { length: 0.06 * t, line: 0.026 * t };
 };
 
 /**
@@ -171,6 +188,58 @@ export function assistedSwing(
   const target = targetFor(a, sw.power) * (1 + gauss() * sp.length);
   const out = { ...sw, aim };
   return { ...out, power: powerFor(h, from, item, out, target, dt) };
+}
+
+/** How far off a person's swing usually is with each item: aim (radians), power (share) and curve. */
+export const WOBBLE: Record<ItemId, { aim: number; power: number; curve: number }> = {
+  driver: { aim: 0.035, power: 0.06, curve: 0.25 },
+  softball: { aim: 0.04, power: 0.05, curve: 0.2 },
+  baseball: { aim: 0.06, power: 0.06, curve: 0.3 },
+  tennis: { aim: 0.05, power: 0.05, curve: 0.25 },
+  frisbee: { aim: 0.04, power: 0.08, curve: 0.15 },
+  football: { aim: 0.05, power: 0.08, curve: 0 },
+  soccer: { aim: 0.04, power: 0.1, curve: 0.15 },
+  bow: { aim: 0.025, power: 0.06, curve: 0 },
+  javelin: { aim: 0.035, power: 0.08, curve: 0 },
+  cornhole: { aim: 0.04, power: 0.1, curve: 0 },
+  croquet: { aim: 0.025, power: 0.1, curve: 0 },
+  lacrosse: { aim: 0.05, power: 0.08, curve: 0 },
+  boomerang: { aim: 0.05, power: 0.1, curve: 0.2 },
+  puck: { aim: 0.035, power: 0.1, curve: 0 },
+  plane: { aim: 0.06, power: 0.1, curve: 0.1 },
+};
+
+/** No two shots are quite alike: the share of a person's usual wobble added to every full shot. */
+const NATURAL = 0.4;
+
+/**
+ * The swing as it really comes off: a touch left or right, long or short, a
+ * little more or less bend. Shots assisted at the pin already scatter by their
+ * distance (`spreadAt`), and tap-ins stay true.
+ */
+export function naturalSwing(
+  h: GolfHole,
+  from: Vec2,
+  item: ItemId,
+  sw: Swing,
+  rng: () => number = Math.random,
+): Swing {
+  if (h.kit !== 3 || Math.hypot(h.pin.x - from.x, h.pin.y - from.y) < 6) return sw;
+  if (approachFor(h, from, item, sw.aim)) return sw;
+  // Roughly normal, and never a freak: at most twice the usual either way.
+  const off = () =>
+    NATURAL * Math.max(-2, Math.min(2, (rng() + rng() + rng() + rng() - 2) * Math.sqrt(3)));
+  const w = WOBBLE[item];
+  // A boomerang always comes back the way it was thrown.
+  const curve = sw.curve + off() * w.curve;
+  return {
+    ...sw,
+    aim: sw.aim + off() * w.aim,
+    power: Math.min(MAX_POWER, sw.power * (1 + off() * w.power)),
+    curve:
+      curve * sw.curve < 0 && item === "boomerang" ? sw.curve : Math.max(-1, Math.min(1, curve)),
+    loft: Math.max(0, Math.min(1, sw.loft + off() * 0.08)),
+  };
 }
 
 /** Just the power of `assistedSwing`. */
