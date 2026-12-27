@@ -15,7 +15,6 @@ import {
 } from "../games/putty/controls.js";
 import {
   BAG_SIZE,
-  FULL_DEAL_EPOCH,
   LONG_NOW,
   RULES_EPOCH,
   dealSports,
@@ -354,19 +353,8 @@ describe("Putty's sports", () => {
           par >= 5 ? 2 : 1,
         );
         expect(bag.some((i) => i === "croquet" || i === "cornhole")).toBe(true);
-        if (date === RULES_EPOCH) expect(bag).toContain("volleyball");
-        if (date < FULL_DEAL_EPOCH) {
-          // No long item is taken away while the Long Drive event is on.
-          const was = bagOf(holeFor(date, v, true));
-          for (const i of ["driver", "lacrosse", "bow", "baseball"] as const)
-            if (was.includes(i)) expect(bag).toContain(i);
-          if (was.includes("frisbee")) expect(bag).toContain("aeroring");
-          if (bag.includes("vortex"))
-            expect(bag.includes("driver") || bag.includes("aeroring")).toBe(true);
-        } else {
-          bags++;
-          for (const i of bag) seen.set(i, (seen.get(i) ?? 0) + 1);
-        }
+        bags++;
+        for (const i of bag) seen.set(i, (seen.get(i) ?? 0) + 1);
       }
     }
     // Everything comes round (three footballs share one place in the bag).

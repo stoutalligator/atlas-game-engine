@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { GamesDb } from "./client.js";
 import { puttyBestRound } from "./leaderboards.js";
 
-const NOW = new Date("2026-12-24T18:00:00Z");
+const NOW = new Date("2026-12-30T18:00:00Z");
 const ROUND = { kit: 4, log: [] };
 
 /** A database where the viewer's play is `mine` and the top round is `top`. */
@@ -14,7 +14,7 @@ function fake(mine: { completedAt: Date | null } | null, top?: object) {
   } as unknown as GamesDb;
   return { db, query };
 }
-const ask = (db: GamesDb, date = "2026-12-24", viewer = "me") =>
+const ask = (db: GamesDb, date = "2026-12-30", viewer = "me") =>
   puttyBestRound(db, date, viewer, { view: "global", circle: [viewer] });
 
 describe("the best round to watch", () => {
@@ -27,7 +27,7 @@ describe("the best round to watch", () => {
       expect(query).not.toHaveBeenCalled();
     }
     const guest = fake({ completedAt: NOW }, top);
-    expect(await ask(guest.db, "2026-12-24", "")).toBeNull();
+    expect(await ask(guest.db, "2026-12-30", "")).toBeNull();
     expect(guest.query).not.toHaveBeenCalled();
   });
 

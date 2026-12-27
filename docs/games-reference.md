@@ -24,7 +24,7 @@ older holes keep theirs. A hole's `kit` says which it uses (it is part of the ho
 |---|---|---|
 | 2 | `BAG_EPOCH` | A dealt bag of nine |
 | 3 | 2026-12-22 | Real ball physics |
-| 4 | 2026-12-24 (`RULES_EPOCH`) | The cup bonus, a full flagstick, new items, one item per sport |
+| 4 | 2026-12-30 (`RULES_EPOCH`) | The cup bonus, a full flagstick, new items, one item per sport |
 
 - **Cup bonus.** Stopping in the 1 m ring holes out. Dropping in the cup itself also takes a stroke
   off, never below 1. Only items narrower than the cup can drop (`fitsCup`). "Hole in one" always
@@ -59,8 +59,8 @@ older holes keep theirs. A hole's `kit` says which it uses (it is part of the ho
 - **Loose spirals.** A football or Vortex let go outside the green on its meter (`TIGHT`) wobbles in flight.
 - **Rounds in progress.** A round begun on an engine without `kit` in its save is finished, and
   checked, by the rules it began with, for puzzle dates up to `LATE_UNTIL`.
-- **`LAUNCH_DEALS`** re-deals seven bags on 2026-12-24 and 25, whose holes were already scheduled, so
-  the bot can finish them in about par, and `SIDE_DEFAULT` plays another second hole on 12-24. Later days go through review as usual.
+- **`LAUNCH_DEALS`** re-deals eight bags on 2026-12-30 and 31, whose holes may already be scheduled, so
+  the bot can finish them in about par. Later days go through review as usual.
 - **Highlight reel** (`reel.ts`). Under par, or a hole in one, the last shot is shown again before the
   scorecard. Every camera path is checked against the ground and trees before it plays. It does not
   start by itself for players who prefer reduced motion.
@@ -85,7 +85,7 @@ older holes keep theirs. A hole's `kit` says which it uses (it is part of the ho
 
 ### Three holes a day
 
-From `THREE_HOLES_EPOCH` (2026-12-24) a day is a par 3, a par 4 and a par 5 in the same park and weather,
+From `THREE_HOLES_EPOCH` (2026-12-30) a day is a par 3, a par 4 and a par 5 in the same park and weather,
 par 12 in all. To move the start, change that one date (never to a day already being played).
 
 - **Slots.** Slot 0 is the day's own hole, exactly as it was before; slots 1 and 2 are the two beside it.

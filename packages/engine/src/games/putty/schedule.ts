@@ -45,9 +45,6 @@ export function puttyScheduledVariant(scheduled: readonly unknown[], date: strin
 const isSide = (v: unknown, slot: number): v is number =>
   Number.isInteger(v) && (v as number) >= 0 && slotOf(v as number) === slot;
 
-/** Where the first of a slot's holes isn't a fair one to play unplanned, the one that is. */
-const SIDE_DEFAULT: Record<string, number> = { "2026-12-24~1": 14 };
-
 /**
  * The day's holes in the order they're played, as variants: what the host scheduled, and the
  * default for any it didn't. One before `THREE_HOLES_EPOCH`, three from then.
@@ -61,7 +58,7 @@ export function puttyCourse(scheduled: readonly unknown[], date: string): number
   const bySlot = [main];
   for (const slot of [1, 2]) {
     const v: unknown = sides[slot - 1];
-    bySlot.push(isSide(v, slot) ? v : (SIDE_DEFAULT[`${date}~${slot}`] ?? slot * SLOT_VARIANTS));
+    bySlot.push(isSide(v, slot) ? v : slot * SLOT_VARIANTS);
   }
   return courseOrder(date).map((slot) => bySlot[slot]);
 }

@@ -231,7 +231,7 @@ export function dayPlan(date: string): DayPlan {
 // ── three holes a day ─────────────────────────────────────────────────────
 
 /** The first day that's a course of three holes. If the release slips, move this (never into a day already being played). */
-export const THREE_HOLES_EPOCH = "2026-12-24";
+export const THREE_HOLES_EPOCH = "2026-12-30";
 /** Par for the three together. */
 export const COURSE_PAR = 12;
 /** Variants each of a day's holes can have. */
@@ -383,14 +383,12 @@ export const COURSE_EPOCH = PHYSICS_EPOCH;
  * have the wedge, Aeroring, new frisbee, Vortex, volleyball and field goal in, never two
  * of one sport.
  */
-export const RULES_EPOCH = "2026-12-24";
+export const RULES_EPOCH = "2026-12-30";
 /**
  * Until this day, a round begun before the engine was updated (in a time zone
  * ahead, or a tab left open) is still finished and checked by the rules it began with.
  */
-export const LATE_UNTIL = "2026-12-26";
-/** From this day bags are dealt afresh from every sport. Until then (the Long Drive event) no long item is taken out of one. */
-export const FULL_DEAL_EPOCH = "2026-12-30";
+export const LATE_UNTIL = "2027-01-01";
 /** Items dealt for a hole. */
 export const BAG_SIZE = 9;
 /** Items that get a long way off the tee: every bag has one (a par 5, two). */
@@ -425,18 +423,19 @@ const FIRST_ITEMS: readonly ItemId[] = ITEMS.filter(
 );
 
 /**
- * The first two days' holes were already reviewed and planned with their old
- * bags, and are never re-checked by the pipeline. Where the first deal of the
- * new items left the bot unable to finish one in about par, the deal that didn't.
+ * The first two days' holes may already be reviewed and planned with their old
+ * bags, too late for the pipeline to re-check. Where the first deal of the new
+ * items left the bot unable to finish one in about par, the deal that didn't.
  */
 export const LAUNCH_DEALS: Record<string, number> = {
-  "2026-12-24~0": 3,
-  "2026-12-24~10": 2,
-  "2026-12-25~0": 1,
-  "2026-12-25~1": 1,
-  "2026-12-25~2": 1,
-  "2026-12-25~3": 2,
-  "2026-12-25~6": 1,
+  "2026-12-30~0": 2,
+  "2026-12-30~6": 2,
+  "2026-12-30~7": 1,
+  "2026-12-30~8": 1,
+  "2026-12-30~10": 1,
+  "2026-12-30~11": 1,
+  "2026-12-31~2": 1,
+  "2026-12-31~6": 1,
 };
 
 /** A bag from `RULES_EPOCH`: like `dealBag`'s, from every sport and never two items of one. */
@@ -446,28 +445,6 @@ export function dealSports(date: string, variant: number, par: number): ItemId[]
   for (let k = 0; k < 4; k++) rng();
   const one = <T>(from: readonly T[]): T => from[Math.floor(rng() * from.length)];
   const inOrder = (bag: ItemId[]) => ITEMS.filter((i) => bag.includes(i));
-  if (date < FULL_DEAL_EPOCH) {
-    const bag = dealBag(date, variant, par).map((i): ItemId => (i === "frisbee" ? "aeroring" : i));
-    const has = (sport: string) => bag.some((i) => sportOf(i) === sport);
-    /** Swap something in for a middling item (never a long one, or one to finish with). */
-    const swapIn = (item: ItemId) => {
-      const out = bag.filter(
-        (i) => !LONG_NOW.includes(i) && !FINISH.includes(i) && i !== "baseball" && !NEW.has(i),
-      );
-      if (out.length) bag[bag.indexOf(one(out))] = item;
-    };
-    if (date === RULES_EPOCH || rng() < 0.5) swapIn("volleyball");
-    // Only where there's already something longer, so it changes nobody's best drive.
-    if (has("football") && (bag.includes("driver") || bag.includes("aeroring")) && rng() < 0.6)
-      bag[bag.indexOf("football")] = "vortex";
-    // Half of the footballs left are kicked instead (a draw of its own, so nothing else is dealt differently).
-    const kick = mulberry32(hashString(`kick:${date}:${variant}`));
-    for (let k = 0; k < 4; k++) kick();
-    if (bag.includes("football") && kick() < 0.5) bag[bag.indexOf("football")] = "fieldgoal";
-    if (!has("golf") && rng() < 0.6) swapIn("wedge");
-    if (!has("disc") && rng() < 0.6) swapIn("flyer");
-    return inOrder(bag);
-  }
   const bag: ItemId[] = [];
   const pick = (from: readonly ItemId[], n: number) => {
     for (let k = 0; k < n; k++) {
@@ -483,11 +460,3 @@ export function dealSports(date: string, variant: number, par: number): ItemId[]
   );
   return inOrder(bag);
 }
-const NEW: ReadonlySet<ItemId> = new Set([
-  "wedge",
-  "aeroring",
-  "flyer",
-  "vortex",
-  "volleyball",
-  "fieldgoal",
-]);
