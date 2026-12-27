@@ -56,7 +56,7 @@ model PuttyHole {
   @@schema("games")
 }
 
-/// The hole that runs on a date, and from 2026-12-24 the two beside it (the engine's slots 1 and 2:
+/// The hole that runs on a date, and from 2026-12-30 the two beside it (the engine's slots 1 and 2:
 /// variants 12-23 and 24-35). Dates without a row, or without those two, play the engine's defaults.
 model PuttySchedule {
   puzzleDate String     @id

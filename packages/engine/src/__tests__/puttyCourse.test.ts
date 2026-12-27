@@ -6,6 +6,7 @@ import { type RoundSave, freshRound } from "../games/putty/PuttyPlay.js";
 import { bestShot, checkHole, maxStrokes } from "../games/putty/bot.js";
 import {
   COURSE_PAR,
+  LAUNCH_DEALS,
   THREE_HOLES_EPOCH,
   courseOrder,
   dayPlan,
@@ -112,23 +113,29 @@ describe("A day of three holes", () => {
   it("plays the holes the host planned, and good ones for any it didn't", () => {
     const own = (vs: number[]) => [...vs].sort((a, b) => a - b);
     expect(own(puttyCourse([], addDays(DATE, 1)))).toEqual([0, 12, 24]);
-    // (The first day's second hole is a fairer one than its first.)
-    expect(own(puttyCourse([], DATE))).toEqual([0, 14, 24]);
+    expect(own(puttyCourse([], DATE))).toEqual([0, 12, 24]);
     expect(own(puttyCourse([{ date: DATE, variant: 2, sides: [15, 30] }], DATE))).toEqual([
       2, 15, 30,
     ]);
     // Junk, or a hole in the wrong place, is passed over.
     expect(own(puttyCourse([{ date: DATE, variant: 2, sides: [30, "x"] }], DATE))).toEqual([
-      2, 14, 24,
+      2, 12, 24,
     ]);
     expect(puttyCourse([], DATE).map(slotOf)).toEqual(courseOrder(DATE));
   });
 
-  it("can be finished in about par on the first days, which nobody can plan", () => {
-    for (const date of [DATE, addDays(DATE, 1)])
-      for (const v of puttyCourse([], date))
+  // The first days may be planned before the pipeline can re-check them: the bags
+  // dealt again for that, and the defaults.
+  for (const date of [DATE, addDays(DATE, 1)])
+    it(`can be finished in about par on ${date}, planned or not`, () => {
+      const again = Object.keys(LAUNCH_DEALS).flatMap((id) => {
+        const at = parsePuttyHoleId(id);
+        return at?.date === date ? [at.variant] : [];
+      });
+      expect(again.length).toBeGreaterThan(0);
+      for (const v of new Set([...again, ...puttyCourse([], date)]))
         expect(checkHole(holeFor(date, v)).ok, puttyHoleId(date, v)).toBe(true);
-  }, 60_000);
+    }, 120_000);
 
   it("suggests holes for each place by itself", () => {
     const [c] = puttyCandidates(DATE, { slot: 1, count: 1, runs: 3 });

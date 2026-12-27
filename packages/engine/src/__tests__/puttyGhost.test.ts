@@ -6,7 +6,7 @@ import type { GolfHole } from "../games/putty/hole.js";
 import { bagOf, holedStrokes, simulate } from "../games/putty/items.js";
 import { verifyPuttyRound } from "../games/putty/verify.js";
 
-const DATE = "2026-12-24";
+const DATE = "2026-12-30";
 const VARIANT = 0;
 const cm = (p: { x: number; y: number }) => ({
   x: Math.round(p.x * 100) / 100,
