@@ -167,3 +167,4 @@ The package publishes to GitHub Packages when a GitHub release is created with a
 
 Schema and content changes don't go out in a release: they ride the branches. See
 [docs/promotion.md](docs/promotion.md).
+
