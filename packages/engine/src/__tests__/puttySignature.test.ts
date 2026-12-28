@@ -47,7 +47,8 @@ describe("Putty's holes already out", () => {
   it("are exactly the holes they were before signature and later rare holes came in", () => {
     // Every day's first variant to 2027-01-10, and all twelve variants on a few
     // of them. Days before COURSE_EPOCH were taken before those changes; from it
-    // on they are the newer layouts as first released. A hole people may have
+    // on they are the newer layouts as first released, and from MORE_KINDS_EPOCH as
+    // redrawn with the kinds that joined then. A hole people may have
     // played, or a host has reviewed, must never change under them.
     // From BAG_EPOCH a day also deals a bag (and plays the retuned items): the
     // ground itself must still be exactly what it was.
@@ -273,7 +274,9 @@ describe("Putty's dealt bag", () => {
       expect(holeFor(date).bag).toEqual(bag);
       // Longest first, no repeats.
       expect(bag).toEqual(ITEMS.filter((i) => bag.includes(i)));
-      const long = bag.filter((i) => ["driver", "frisbee", "lacrosse", "bow"].includes(i));
+      const long = bag.filter((i) =>
+        ["driver", "frisbee", "aeroring", "vortex", "lacrosse", "bow"].includes(i),
+      );
       expect(long.length).toBeGreaterThanOrEqual(h.par >= 5 ? 2 : 1);
       expect(bag.some((i) => ["croquet", "bowling", "cornhole"].includes(i))).toBe(true);
       seen.add(bag.join());

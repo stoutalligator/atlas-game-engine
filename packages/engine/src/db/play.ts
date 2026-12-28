@@ -14,6 +14,7 @@ import { wordWebPuzzlesFor } from "../games/wordweb/content/files.js";
 import { cubeRushPar, minPlausibleSeconds, verifyGameResult } from "../server-entry.js";
 import type { GamesDb } from "./client.js";
 import { isPlayableDate } from "./content.js";
+import type { Prisma } from "./generated/client.js";
 import { playTags } from "./stats.js";
 
 /** Every game stores its plays in one scope; each board narrows it to who the viewer may see when read. */
@@ -176,6 +177,7 @@ export async function recordGameFinish(
       correct: verified.correct ?? null,
       total: verified.total ?? null,
       firstShot: verified.firstShot ?? null,
+      ...(verified.round && { round: verified.round as unknown as Prisma.InputJsonObject }),
     },
   });
   return { ok: true, tags: await finishTags(db, userId, game, date) };

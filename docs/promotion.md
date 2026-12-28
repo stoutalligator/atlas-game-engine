@@ -51,7 +51,8 @@ run twice; none drops data.
 - `promote-preview.yml`: on a pull request into `staging` or `main`, comments with what merging will
   promote.
 - `pipelines.yml`: daily Putty, Box Plot and Doodle pipelines against develop. Alerts are printed as
-  workflow warnings; sending email stays the host's job.
+  workflow warnings; sending email stays the host's job. Putty holes need no review: the pipeline approves
+  and schedules the fairest one its bot can play in about par. Box Plot and Doodle drafts wait for an admin.
 - `wordweb-queue.yml`: Mondays, fills Word Web's six-week queue in develop's `games.WordWebDay`. Like
   other content, it reaches staging and production by promotion.
 

@@ -2,6 +2,8 @@
 // course, and everything in the bag.
 
 import { mulberry32 } from "../../../core/rng.js";
+import { type Arch, PALM_TOP, PINE_TIERS, PUFFS, PUFF_SQUASH, archAt, pineTier } from "../hole.js";
+import { type Rock, rockEdge } from "../rocks.js";
 
 type V3 = [number, number, number];
 /** A vertex's kind, kept in its colour's fourth number (see OBJ_FS): foliage, tinted by the plant's own colour… */
@@ -195,20 +197,6 @@ function tube(
 
 const BARK: V3 = [0.2, 0.1, 0.05];
 const shade = (c: V3, k: number): V3 => [c[0] * k, c[1] * k, c[2] * k];
-/** Main masses of the canopy: x, y, z, r in tree sizes (inside the physics' canopy cylinder). */
-const PUFFS: [number, number, number, number][] = [
-  [0, 0, 1.42, 0.6],
-  [-0.36, 0.1, 1.22, 0.42],
-  [0.38, -0.06, 1.28, 0.42],
-  [0.05, 0.38, 1.24, 0.42],
-  [-0.06, -0.38, 1.2, 0.42],
-  [0.02, 0.02, 1.78, 0.38],
-  [-0.24, -0.22, 1.6, 0.34],
-  [0.27, 0.22, 1.62, 0.34],
-  [0.32, -0.32, 1.06, 0.27],
-  [-0.34, 0.33, 1.05, 0.27],
-];
-
 export function tree(detail: 0 | 1 | 2 | 3, seed: number): MeshB {
   const m = new MeshB();
   const rng = mulberry32(seed);
@@ -246,7 +234,7 @@ export function tree(detail: 0 | 1 | 2 | 3, seed: number): MeshB {
       m,
       [x + j(), y + j(), z + j()],
       r,
-      0.88,
+      PUFF_SQUASH,
       3 - detail,
       ao,
       LEAF,
@@ -273,13 +261,11 @@ export function pine(detail: 0 | 1 | 2, seed: number, snow: boolean): MeshB {
     detail ? 5 : 8,
     (t) => shade(BARK, 0.85 + t * 0.3),
   );
-  const tiers = [7, 6, 4][detail];
+  const tiers = [PINE_TIERS, 6, 4][detail];
   const pts = [22, 14, 8][detail];
   for (let k = 0; k < tiers; k++) {
     const u = k / (tiers - 1);
-    const r = 0.56 * (1 - u) ** 0.85 + 0.09;
-    const z = 0.3 + 1.52 * u;
-    const rise = 0.52 - 0.18 * u;
+    const { r, z, rise } = pineTier(u);
     const turn = rng() * 6.28;
     const base = m.v.length / 12;
     const dark = 0.62 + 0.4 * u;
@@ -319,7 +305,7 @@ export function pine(detail: 0 | 1 | 2, seed: number, snow: boolean): MeshB {
 export function palm(seed: number, far = false): MeshB {
   const m = new MeshB();
   const rng = mulberry32(seed);
-  const top: V3 = [0.2, 0.05, 1.86];
+  const top: V3 = [...PALM_TOP];
   const pts: V3[] = [];
   const rs: number[] = [];
   const N = far ? 5 : 13;
@@ -406,6 +392,93 @@ export function rock(c: V3): MeshB {
   const m = new MeshB();
   blob(m, [0, 0, 0.1], 0.3, 0.7, 1, (z) => shade(c, 0.75 + z), 0, 3.3, 0.25);
   blob(m, [0.27, 0.1, 0.05], 0.17, 0.75, 1, (z) => shade(c, 0.75 + z), 0, 5.1, 0.25);
+  return m;
+}
+
+/** Lays flat faces of rock, in bands of lighter and darker stone that slant a little. */
+function rockFaces(m: MeshB, c: V3, rng: () => number, slant: number) {
+  const tone = (z: number): V3 => {
+    const band = 0.82 + 0.3 * (0.5 + 0.5 * Math.sin(z * 1.9 + Math.sin(z * 0.7) * 2));
+    return shade(c, band * (0.92 + rng() * 0.16));
+  };
+  return (p: V3, q: V3, r: V3, s: V3) => {
+    for (const [x, y, z] of [
+      [p, q, r],
+      [p, r, s],
+    ]) {
+      const n = norm(
+        cross([y[0] - x[0], y[1] - x[1], y[2] - x[2]], [z[0] - x[0], z[1] - x[1], z[2] - x[2]]),
+      );
+      const col = tone((x[2] + y[2] + z[2]) / 3 + ((x[1] + y[1] + z[1]) / 3) * 0.16 * slant);
+      m.tri(m.vert(x, n, col, 0), m.vert(y, n, col, 0), m.vert(z, n, col, 0));
+    }
+  };
+}
+
+/** A standing rock, facing along x: the shape shots bounce off (see `rockEdge`), a little broken. */
+export function standingRock(o: Rock, c: V3, seed: number): MeshB {
+  const m = new MeshB();
+  const rng = mulberry32(seed + 31);
+  const [ROUND, UP] = [22, o.kind === "boulder" ? 9 : 15];
+  const quad = rockFaces(m, c, rng, 1);
+  const rows = Array.from({ length: UP + 2 }, (_, i) => {
+    // (The first row goes well into the ground.)
+    const w = i === 0 ? 0 : (i - 1) / UP;
+    const up = (o.kind === "boulder" ? 1 - (1 - w) ** 1.5 : w) * o.high;
+    const row = Array.from({ length: ROUND }, (_, k): V3 => {
+      const t = (k / ROUND) * Math.PI * 2;
+      const r = rockEdge(o, t, up) * (1 + (rng() - 0.5) * 0.07);
+      return [Math.cos(t) * r, Math.sin(t) * r, i === 0 ? -3 : up];
+    });
+    return [...row, row[0]];
+  });
+  for (let i = 0; i <= UP; i++)
+    for (let k = 0; k < ROUND; k++)
+      quad(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]);
+  return m;
+}
+
+/**
+ * A rock arch, its way through along x: slabs in bands, a little broken, close to the shape that
+ * shots bounce off (see `inArch`).
+ */
+export function arch(a: Arch, c: V3, seed: number): MeshB {
+  const m = new MeshB();
+  const rng = mulberry32(seed + 9);
+  const N = 44;
+  const ACROSS = 6;
+  const OUT = 5;
+  const bump = Array.from({ length: (N + 1) * (OUT + 1) * (ACROSS + 1) }, () => rng() - 0.5);
+  // A loop round the section at each step over the arch: `o` out from the opening, `k` through it.
+  const at = (i: number, o: number, k: number): V3 => {
+    const t = (Math.PI * i) / N;
+    const { open, out, thick, bow } = archAt(a, t);
+    const j = bump[(i * (OUT + 1) + o) * (ACROSS + 1) + k];
+    const across = Math.abs(k / ACROSS - 0.5) * 2;
+    // Rounder at its edges, broken into blocks; its feet go well into the ground.
+    const u = o / OUT;
+    const r =
+      open +
+      (out - open) * u * (1 - 0.14 * across ** 4) +
+      (o === 0 ? Math.max(0, j) * 0.5 : j * 0.8);
+    const face = k === 0 || k === ACROSS ? j * 0.9 - (k ? 1 : -1) * 0.5 * (2 * u - 1) ** 4 : 0;
+    return [
+      bow + (k / ACROSS - 0.5) * thick + face,
+      Math.cos(t) * r,
+      Math.sin(t) * r + (i === 0 || i === N ? -3 : 0),
+    ];
+  };
+  const quad = rockFaces(m, c, rng, a.stout);
+  for (let i = 0; i < N; i++) {
+    for (let k = 0; k < ACROSS; k++) {
+      quad(at(i, OUT, k), at(i, OUT, k + 1), at(i + 1, OUT, k + 1), at(i + 1, OUT, k));
+      quad(at(i, 0, k + 1), at(i, 0, k), at(i + 1, 0, k), at(i + 1, 0, k + 1));
+    }
+    for (let o = 0; o < OUT; o++) {
+      quad(at(i, o, ACROSS), at(i + 1, o, ACROSS), at(i + 1, o + 1, ACROSS), at(i, o + 1, ACROSS));
+      quad(at(i, o + 1, 0), at(i + 1, o + 1, 0), at(i + 1, o, 0), at(i, o, 0));
+    }
+  }
   return m;
 }
 
@@ -889,6 +962,63 @@ export function flag(c: V3, angle: number): MeshB {
   for (let k = 0; k < N; k++) {
     m.tri(k * 2, k * 2 + 1, k * 2 + 2);
     m.tri(k * 2 + 1, k * 2 + 3, k * 2 + 2);
+  }
+  return m;
+}
+
+/** A foam football with a tail and three fins, along +x, a unit from its middle to its nose. */
+export function vortex(): MeshB {
+  const m = new MeshB();
+  const foam: V3 = [0.9, 0.2, 0.03];
+  const blue: V3 = [0.03, 0.1, 0.6];
+  // Along it, back to front: [how far along, how wide].
+  const line: [number, number][] = [
+    [-1, 0],
+    [-1, 0.07],
+    [-0.42, 0.07],
+    [-0.36, 0.1],
+    [-0.2, 0.26],
+    [0.05, 0.38],
+    [0.3, 0.42],
+    [0.55, 0.37],
+    [0.78, 0.25],
+    [0.93, 0.11],
+    [1, 0],
+  ];
+  const S = 20;
+  for (let i = 0; i < line.length; i++) {
+    const [x, r] = line[i];
+    const [xa, ra] = line[Math.max(0, i - 1)];
+    const [xb, rb] = line[Math.min(line.length - 1, i + 1)];
+    for (let j = 0; j <= S; j++) {
+      const a = (j / S) * Math.PI * 2;
+      m.vert(
+        [x, Math.sin(a) * r, Math.cos(a) * r],
+        norm([-(rb - ra), Math.sin(a) * (xb - xa + 1e-3), Math.cos(a) * (xb - xa + 1e-3)]),
+        // A blue band shows its spiral up.
+        i < 4 || (j % 10 < 2 && x < 0.7) ? blue : foam,
+        0.25,
+      );
+    }
+  }
+  for (let i = 0; i + 1 < line.length; i++)
+    for (let j = 0; j < S; j++) {
+      const q = i * (S + 1) + j;
+      m.tri(q, q + 1, q + S + 1);
+      m.tri(q + 1, q + S + 2, q + S + 1);
+    }
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2;
+    const y = Math.sin(a);
+    const z = Math.cos(a);
+    const n: V3 = [0, z, -y];
+    const at = (x: number, r: number) => m.vert([x, y * r, z * r], n, blue, 0.25);
+    const q = at(-0.5, 0.05);
+    at(-0.78, 0.4);
+    at(-1.05, 0.4);
+    at(-1, 0.05);
+    m.tri(q, q + 1, q + 2);
+    m.tri(q, q + 2, q + 3);
   }
   return m;
 }

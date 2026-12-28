@@ -10,7 +10,16 @@
 
 import { hashString, mulberry32 } from "../../core/rng.js";
 import { type GolfHole, type Lie, type Vec2, lieAt } from "./hole.js";
-import { type ItemId, MAX_POWER, SPECS, type Swing, reach, simulate } from "./items.js";
+import {
+  type ItemId,
+  MAX_POWER,
+  SPECS,
+  type Swing,
+  isReal,
+  reach,
+  simulate,
+  swing,
+} from "./items.js";
 
 /** Items played with the assist near the pin (not those aimed by a sight or a run-up). */
 export const assisted = (item: ItemId) =>
@@ -84,7 +93,7 @@ export const targetFor = (a: Approach, p: number) => a.full * shareOfPin(p);
  */
 const cupless = new WeakMap<GolfHole, GolfHole>();
 function trialHole(h: GolfHole): GolfHole {
-  if (h.kit !== 3) return h;
+  if (!isReal(h)) return h;
   let t = cupless.get(h);
   if (!t) {
     t = { ...h, pin: { x: h.pin.x, y: h.pin.y + 1e5 } };
@@ -162,6 +171,9 @@ export const spreadAt = (d: number) => {
   return { length: 0.06 * t, line: 0.026 * t };
 };
 
+/** A field goal kick met on the green goes exactly where it's aimed. */
+const flush = (item: ItemId, sw: Swing) => item === "fieldgoal" && sw.spiral >= 1;
+
 /**
  * The swing to play for a gesture, assisted near the pin: its strength sets
  * how far towards the hole, the power is found to finish there, and a longer
@@ -184,10 +196,28 @@ export function assistedSwing(
   // Roughly normal, standard deviation 1.
   const gauss = () => (rng() + rng() + rng() + rng() - 2) * Math.sqrt(3);
   const sp = spreadAt(a.pin);
-  const aim = sw.aim + gauss() * sp.line;
+  const aim = sw.aim + gauss() * sp.line * (flush(item, sw) ? 0 : 1);
   const target = targetFor(a, sw.power) * (1 + gauss() * sp.length);
   const out = { ...sw, aim };
   return { ...out, power: powerFor(h, from, item, out, target, dt) };
+}
+
+/**
+ * The path along the ground of an assisted putt near the pin, for its aim
+ * line: played over the slopes as the shot will be, as if the cup weren't there.
+ */
+export function puttPath(
+  h: GolfHole,
+  from: Vec2,
+  item: ItemId,
+  aim: number,
+  strength: number,
+): Vec2[] {
+  const a = approachFor(h, from, item, aim);
+  if (!a) return [];
+  const sw = swing(aim, strength);
+  const power = powerFor(h, from, item, sw, targetFor(a, strength), 1 / 120);
+  return simulate(trialHole(h), from, item, { ...sw, power }, { dt: 1 / 120 }).frames;
 }
 
 /** How far off a person's swing usually is with each item: aim (radians), power (share) and curve. */
@@ -207,6 +237,12 @@ export const WOBBLE: Record<ItemId, { aim: number; power: number; curve: number 
   boomerang: { aim: 0.05, power: 0.1, curve: 0.2 },
   puck: { aim: 0.035, power: 0.1, curve: 0 },
   plane: { aim: 0.06, power: 0.1, curve: 0.1 },
+  wedge: { aim: 0.02, power: 0.05, curve: 0.12 },
+  aeroring: { aim: 0.04, power: 0.08, curve: 0.15 },
+  flyer: { aim: 0.04, power: 0.08, curve: 0.15 },
+  vortex: { aim: 0.05, power: 0.08, curve: 0 },
+  volleyball: { aim: 0.05, power: 0.07, curve: 0.2 },
+  fieldgoal: { aim: 0.05, power: 0.08, curve: 0 },
 };
 
 /** No two shots are quite alike: the share of a person's usual wobble added to every full shot. */
@@ -224,7 +260,7 @@ export function naturalSwing(
   sw: Swing,
   rng: () => number = Math.random,
 ): Swing {
-  if (h.kit !== 3 || Math.hypot(h.pin.x - from.x, h.pin.y - from.y) < 6) return sw;
+  if (!isReal(h) || Math.hypot(h.pin.x - from.x, h.pin.y - from.y) < 6) return sw;
   if (approachFor(h, from, item, sw.aim)) return sw;
   // Roughly normal, and never a freak: at most twice the usual either way.
   const off = () =>
@@ -234,7 +270,7 @@ export function naturalSwing(
   const curve = sw.curve + off() * w.curve;
   return {
     ...sw,
-    aim: sw.aim + off() * w.aim,
+    aim: sw.aim + off() * w.aim * (flush(item, sw) ? 0 : 1),
     power: Math.min(MAX_POWER, sw.power * (1 + off() * w.power)),
     curve:
       curve * sw.curve < 0 && item === "boomerang" ? sw.curve : Math.max(-1, Math.min(1, curve)),

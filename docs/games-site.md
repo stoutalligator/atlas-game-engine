@@ -116,13 +116,16 @@ public/brand, public/art    logo, hero, game card art, pack covers
   `globals.css`. A game card is one stamp button as a whole, with no button inside it.
 - Accessibility: keep the skip link, landmarks, `aria-current` on navigation, visible focus, and
   `prefers-reduced-motion`. Status is never shown by colour alone.
+- **Loading.** Each game's code is fetched only where it is shown (`gameParts.ts` in the engine), and `SHARED` in the
+  engine's `vite.config.ts` keeps one game's data out of another's download. In browser code import helpers from
+  `@stoutalligator/engine/catalog`, and components from `@stoutalligator/engine`.
 - **Art** (`public/art`). To replace a file, use the same path. To add one, also add it to `siteArt.ts`.
   A game or pack without art falls back to its icon on its accent colour.
   - `games/<game-id>.jpg`: 3:2, 1200×800. Keep the top-left quarter quiet (the status chip sits there) and
     the subject near the centre (phones crop to a narrow strip).
-  - `pack-<n>.png`: the wrapper cut out on a **transparent** background, upright, portrait, about
+  - `pack-<n>.webp`: the wrapper cut out on a **transparent** background, upright, portrait, about
     1000×1400. The page adds the tilt and shadow.
-  - `hero-map.jpg`: the painting behind the home page's hero, about 3:1. Keep the left third calm for the
+  - `hero-map.webp`: the painting behind the home page's hero, about 3:1. Keep the left third calm for the
     title; the top and bottom are cropped on wide screens.
 
 ## Adding to the site

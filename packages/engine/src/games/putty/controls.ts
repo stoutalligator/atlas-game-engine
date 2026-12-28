@@ -123,6 +123,66 @@ export function softballSwing(early: number, contact: number, tight = 1): Played
   });
 }
 
+// ── volleyball: toss, then bump, set and spike on an even beat ─────────────
+
+export const RALLY = {
+  /** Seconds between one touch and the next. */
+  beat: 0.8,
+  /** Seconds off the beat that make the worst touch still counted; past it the ball is missed. */
+  window: 0.26,
+  /** Within these it's called perfect, and good. */
+  perfect: 0.06,
+  good: 0.14,
+};
+/** The touches after the toss, in order. */
+export const TOUCHES = ["Bump", "Set", "Spike"] as const;
+
+/** How high each touch meets the ball: the bump low at the hands, the set overhead, the spike higher still. */
+export const MEET = [0, 0.6, 0.78] as const;
+
+/**
+ * Height of the ball, 0 (at the hands) … 1 (top of the set), `s` seconds after
+ * touch `n` (0 the toss, 1 the bump, 2 the set): it's back where the next
+ * touch meets it on the beat. The bump sends it up high for the other two. `from`: how
+ * high it was met (a touch off the beat).
+ */
+export function rallyHeight(n: number, s: number, from = 0): number {
+  const to = MEET[n] ?? 0;
+  const top = Math.max(n === 0 ? 0.45 : n === 1 ? 0.92 : 1, from + 0.1);
+  const u = s / RALLY.beat;
+  // The arc through both ends and `top` on the way.
+  const a = Math.sqrt(top - from);
+  const b = Math.sqrt(top - to);
+  return Math.max(-0.3, top - (a - (a + b) * u) ** 2);
+}
+
+/** What a touch `off` seconds from the beat is called (negative early). */
+export function touchName(off: number): "Perfect" | "Good" | "Early" | "Late" {
+  const d = Math.abs(off);
+  return d <= RALLY.perfect ? "Perfect" : d <= RALLY.good ? "Good" : off < 0 ? "Early" : "Late";
+}
+
+/** How good a touch was: 1 on the beat (or as near as makes no difference), 0 at the edge of a miss. */
+const touch = (off: number) =>
+  1 - clamp((Math.abs(off) - RALLY.perfect) / (RALLY.window - RALLY.perfect), 0, 1);
+
+/**
+ * The spike, from how far off the beat the three touches were. All of them
+ * give it its power; the set's timing its height (early low, late high), and
+ * the spike's its line (early pulls it left, late pushes it right).
+ */
+export function rallySwing(offs: readonly number[]): Played | null {
+  if (offs.length !== 3 || offs.some((o) => Math.abs(o) > RALLY.window)) return null;
+  const [bump, set, spike] = offs;
+  const past = (o: number) => Math.sign(o) * (1 - touch(o));
+  return played({
+    power: 0.5 + 0.12 * touch(bump) + 0.15 * touch(set) + 0.23 * touch(spike),
+    loft: clamp(0.5 + past(set) * 0.5, 0, 1),
+    aimOff: -past(spike) * 0.16,
+    curve: past(spike) * 0.35,
+  });
+}
+
 // ── shared drag helpers ───────────────────────────────────────────────────
 
 /** How far the path bulges to the right of its chord, as a share of the chord. */
@@ -183,9 +243,20 @@ export function bagSwing(pts: Pt[], stageH: number): Played | null {
 
 // ── soccer: swipe through the ball ────────────────────────────────────────
 
+/** How near a line from `a` to `b` comes to a point. */
+function passes(a: Pt, b: Pt, x: number, y: number): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = clamp(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return Math.hypot(a.x + dx * t - x, a.y + dy * t - y);
+}
+
+/** How high a soccer ball is always kicked: enough to carry. */
+export const SOCCER_LOFT = 0.7;
+
 /**
- * The swipe must pass through the ball. Its speed is the power, its curve
- * bends the kick, and meeting the ball low (below its middle) lofts it.
+ * A swipe up through the ball. How far it goes is the power, whatever its speed: from the ball to
+ * a little past the middle of the screen is all of it. Its curve bends the kick.
  */
 export function kickSwing(
   pts: Pt[],
@@ -193,26 +264,66 @@ export function kickSwing(
   stageH: number,
 ): Played | null {
   if (pts.length < 2) return null;
-  const hitAt = pts.findIndex((p) => Math.hypot(p.x - ball.x, p.y - ball.y) <= ball.r * 1.2);
-  if (hitAt < 0) return null;
   const a = pts[0];
   const b = pts[pts.length - 1];
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   if (dy > -20) return null;
-  let length = 0;
-  for (let i = 1; i < pts.length; i++)
-    length += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-  const ms = Math.max(30, b.t - a.t);
-  const speed = length / (ms / 1000);
-  const below = (pts[hitAt].y - ball.y) / ball.r;
+  // (Along the way between the points too: a quick swipe has few of them.)
+  if (!pts.some((p, i) => i > 0 && passes(pts[i - 1], p, ball.x, ball.y) <= ball.r * 1.5))
+    return null;
   const bulge = bulgeRight(pts);
   return played({
-    power: clamp(speed / (stageH * 2.6), 0.08, 1),
+    power: clamp((ball.y - b.y) / (stageH * 0.5), 0.08, 1),
     aimOff: swipeAim(dx, dy, 0.6),
     curve: Math.abs(bulge) < 0.04 ? 0 : clamp(-bulge * 3.5, -1, 1),
-    loft: clamp(below * 1.1, 0, 1),
+    loft: SOCCER_LOFT,
     bendsBack: true,
+  });
+}
+
+// ── field goal: stop the marker on the diamond, then swipe up ───────────────
+
+export const FIELD_GOAL = {
+  /** Seconds for the marker to cross the diamond and come back. */
+  period: 1.9,
+  /** How far either side of the middle is green, then yellow; red from there to the points. */
+  green: 0.2,
+  yellow: 0.58,
+  /** Where the swipe ends, as a share of the way from the ball to the top: a hard kick has all its power from `full`, and from `rise` to `up` it turns into a lob. */
+  full: 0.4,
+  rise: 0.6,
+  up: 0.82,
+};
+
+/** The marker, −1 (the left point) … 1 (the right), at a time in seconds. */
+export const kickMarker = (s: number) => Math.sin((s / FIELD_GOAL.period) * Math.PI * 2);
+
+export type Strike = "green" | "yellow" | "red";
+export const strikeOf = (n: number): Strike =>
+  Math.abs(n) <= FIELD_GOAL.green ? "green" : Math.abs(n) <= FIELD_GOAL.yellow ? "yellow" : "red";
+
+/** How straight a kick goes for where the marker stopped: dead straight on the green, then further off that way, and wobblier. */
+export function strike(n: number): { aimOff: number; spiral: number } {
+  const over = clamp((Math.abs(n) - FIELD_GOAL.green) / (1 - FIELD_GOAL.green), 0, 1);
+  if (!over) return { aimOff: 0, spiral: 1 };
+  return { aimOff: -Math.sign(n) * (0.04 + 0.4 * over ** 1.4), spiral: 0.8 - 0.8 * over };
+}
+
+/**
+ * The swipe that follows: a short one is a dinky kick, one to the middle of the screen a hard one
+ * that goes furthest, and one on up to the top a high lob. Neither its speed nor its slant matters.
+ */
+export function fieldGoalSwing(pts: Pt[], ballY: number, marker: number): Played | null {
+  if (pts.length < 2) return null;
+  const end = pts[pts.length - 1].y;
+  if (end - pts[0].y > -20) return null;
+  const up = clamp((ballY - end) / ballY, 0, 1);
+  const { full, rise, up: high } = FIELD_GOAL;
+  return played({
+    ...strike(marker),
+    power: clamp((up / full) ** 1.5, 0.1, 1),
+    loft: up < full ? 0.5 * (up / full) : 0.5 + 0.5 * clamp((up - rise) / (high - rise), 0, 1),
   });
 }
 

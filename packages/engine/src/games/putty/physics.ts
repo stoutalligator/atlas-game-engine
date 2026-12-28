@@ -8,6 +8,7 @@
 
 import { hashString, mulberry32 } from "../../core/rng.js";
 import {
+  CUP_DEPTH,
   CUP_RADIUS,
   type GolfHole,
   HOLE_RADIUS,
@@ -17,8 +18,12 @@ import {
   groundAt,
   groundZ,
   lieAt,
+  seated,
+  solidAt,
+  solidNormal,
   treeAt,
   treeShape,
+  wayOff,
 } from "./hole.js";
 import {
   type EventKind,
@@ -31,16 +36,21 @@ import {
   type ShotResult,
   type SimOptions,
   type Swing,
+  cupCounts,
+  cupRadius,
   flightScale,
   inIsleRock,
+  isDisc,
   rollDecel,
   specOf,
+  spirals,
   sticks,
+  tumbles,
   wintry,
 } from "./items.js";
 
 type V3 = [number, number, number];
-type Hole = Partial<Pick<GolfHole, "gravity" | "ice" | "murk" | "theme" | "weather">>;
+type Hole = Partial<Pick<GolfHole, "gravity" | "ice" | "murk" | "theme" | "weather" | "kit">>;
 
 const G0 = 9.81;
 const AIR = 1.2;
@@ -238,7 +248,83 @@ export const BODIES: Record<ItemId, Body> = {
   // A disc golf driver: smaller, flatter and sharper than one for playing catch.
   frisbee: { kind: "disc", m: 0.175, r: 0.106, area: 0.0353, cd: 0.03, v: [42, 42], up: [8, 8] },
   boomerang: { kind: "disc", m: 0.16, r: 0.2, area: 0.043, cd: 0.045, v: [32, 32], up: [8, 8] },
+  // The same ball as the driver's, hit softly up with a lot of backspin.
+  wedge: {
+    kind: "ball",
+    m: 0.0459,
+    r: 0.0213,
+    area: disc(0.0213),
+    cd: 0.3,
+    v: [25, 25],
+    up: [42, 42],
+    back: [620, 620],
+    side: 60,
+    beta: 0.4,
+    e: 0.4,
+    mu: 0.5,
+    hop: 0.42,
+    drag: SMALL,
+  },
+  // A thin open ring: flies just as the disc golf driver did.
+  aeroring: { kind: "disc", m: 0.175, r: 0.106, area: 0.0353, cd: 0.03, v: [42, 42], up: [8, 8] },
+  // One for playing catch: wide, light and draggy, so it floats.
+  flyer: { kind: "disc", m: 0.175, r: 0.136, area: 0.058, cd: 0.06, v: [37, 37], up: [10, 10] },
+  // Foam with a finned tail that keeps it nose first.
+  vortex: {
+    kind: "ball",
+    m: 0.135,
+    r: 0.045,
+    area: disc(0.045),
+    cd: 0.09,
+    v: [53, 53],
+    up: [24, 24],
+    beta: 0.5,
+    e: 0.4,
+    mu: 0.6,
+    drag: { ...BIG, fairway: 3.4, tee: 3.4, green: 3, fringe: 3 },
+  },
+  // A football tumbling end over end: far more in the way of the air than a spiral.
+  fieldgoal: {
+    kind: "ball",
+    m: 0.41,
+    r: 0.085,
+    area: disc(0.085) * 1.25,
+    cd: 0.36,
+    v: [30, 30],
+    // A dinky kick skims off low, a hard one (half way) goes furthest, and a lob goes nearly straight up.
+    up: [16, 66],
+    side: 40,
+    beta: 0.5,
+    e: 0.5,
+    mu: 0.6,
+    hop: 0.7,
+    drag: { ...BIG, fairway: 1.8, tee: 1.8, green: 2, fringe: 1.8 },
+  },
+  volleyball: {
+    kind: "ball",
+    m: 0.27,
+    r: 0.105,
+    area: disc(0.105),
+    cd: 0.22,
+    v: [51, 51],
+    up: [10, 42],
+    back: [-20, 20],
+    side: 40,
+    beta: 0.66,
+    e: 0.5,
+    mu: 0.6,
+    hop: 0.55,
+    drag: { rough: 1.2, fringe: 2.8, fairway: 3.2, tee: 3.2, green: 2, sand: 1 },
+  },
   plane: { kind: "glider", m: 0.01, r: 0.12, area: 0.03, cd: 0, v: [26, 26], up: [12, 12] },
+};
+
+/** Items that go in the cup: balls (and the puck) narrower than it. The rest can only finish in the ring. */
+export const fitsCup = (item: ItemId): boolean => {
+  const B = BODIES[item];
+  return (
+    B.r < CUP_RADIUS && (item === "puck" || (B.kind === "ball" && !spirals(item) && !tumbles(item)))
+  );
 };
 
 /**
@@ -318,7 +404,7 @@ function accel(L: Launch, f: Flight, v: V3, z: number, out: V3): void {
     out[2] += qq * ((cl * lz) / l - (cd * uz) / u);
     return;
   }
-  const cd = B.cd * (1 + 3.4 * L.wobble);
+  const cd = B.cd * (1 + (B.r < 0.06 ? 5 : 3.4) * L.wobble);
   out[0] -= q * cd * u * ux;
   out[1] -= q * cd * u * uy;
   out[2] -= q * cd * u * uz;
@@ -369,10 +455,24 @@ function attitude(f: Flight, a: number, nose: number, bank: number): void {
 }
 
 /** How fast flat things spin as they leave, rad/s. */
-const FLAT_SPIN: Partial<Record<ItemId, number>> = { frisbee: 42, boomerang: 55, puck: 12 };
+const FLAT_SPIN: Partial<Record<ItemId, number>> = {
+  frisbee: 42,
+  aeroring: 42,
+  flyer: 34,
+  boomerang: 55,
+  puck: 12,
+};
 
 /** What a slapped puck keeps of its speed as it slaps down on grass. */
 const PUCK_KEEP = 0.6;
+
+/** How far off the centre a spiral can be let go (0 … 1) and still be tight: the green on its meter. */
+export const TIGHT = 0.15;
+
+/** The hop off turf of things that sprang up too high before `RULES_EPOCH`, as a share of it. */
+const CALMER: Partial<Record<ItemId, number>> = { baseball: 0.6 };
+/** Roll across a green's slopes from `RULES_EPOCH`, as a share: putts hold their line better. */
+const GREEN_BREAK = 0.5;
 
 /** What a swing sends off, and how. */
 function launch(
@@ -391,7 +491,14 @@ function launch(
   const share = item === "puck" ? 1 : speedShare(Math.max(0.0002, power));
   let v = lerp(B.v[0], B.v[1], t) * share * Math.sqrt(S.lie[lie] ?? 1);
   if (item === "puck" && lie === "sand") v *= 0.6;
-  const wobble = item === "football" ? 1 - clamp(sw.spiral, 0, 1) : 0;
+  const loose = spirals(item) || tumbles(item) ? 1 - clamp(sw.spiral, 0, 1) : 0;
+  // The Vortex's tail steadies it: let go near the centre, it flies as well as dead on.
+  const wobble =
+    item === "vortex"
+      ? Math.max(0, (loose - TIGHT) / (1 - TIGHT)) ** 1.4
+      : tumbles(item)
+        ? loose * 0.3
+        : loose;
   v *= 1 - 0.1 * wobble;
   const up = lerp(B.up[0], B.up[1], t) * DEG;
   const curve = clamp(sw.curve, -1, 1);
@@ -400,19 +507,18 @@ function launch(
   const spin = Math.max(0.35, share);
   const back = B.back ? lerp(B.back[0], B.back[1], t) * spin : 0;
   const side = (B.side ?? 0) * curve * spin;
-  const bank =
-    item === "frisbee"
-      ? curve * 0.36
-      : item === "boomerang"
-        ? (curve > 0 ? 1 : -1) * Math.max(0.6, Math.abs(curve)) * 0.62
-        : item === "plane"
-          ? curve * 0.09
-          : 0;
+  const bank = isDisc(item)
+    ? curve * (item === "flyer" ? 0.5 : 0.36)
+    : item === "boomerang"
+      ? (curve > 0 ? 1 : -1) * Math.max(0.6, Math.abs(curve)) * 0.62
+      : item === "plane"
+        ? curve * 0.09
+        : 0;
   const L: Launch = {
     body: B,
     aim: a,
     bank,
-    nose: up + (item === "frisbee" ? 0 : 1) * DEG,
+    nose: up + (isDisc(item) ? 0 : 1) * DEG,
     wobble,
     thin: 1 / flightScale(h),
     wind: wind
@@ -479,7 +585,7 @@ export function realCarry(
 const reaches = new Map<string, number>();
 /** How far an item goes in all, carry and roll, at full power along a flat fairway in still air. */
 export function realReach(item: ItemId, lie: Lie, h?: Hole): number {
-  const key = `${item} ${lie} ${flightScale(h)} ${h?.gravity ?? 1} ${h?.ice ? 1 : 0} ${wintry(h) ? 1 : 0}`;
+  const key = `${item} ${lie} ${flightScale(h)} ${h?.gravity ?? 1} ${h?.ice ? 1 : 0} ${wintry(h) ? 1 : 0} ${cupCounts(h) ? 1 : 0}`;
   let d = reaches.get(key);
   if (d === undefined) {
     const sw: Swing = {
@@ -534,7 +640,17 @@ const TURF: Record<Lie, { spring: number; soft: number; grip: number }> = {
 };
 /** The flagstick: its radius and height, metres. */
 const STICK = 0.012;
+/** At this speed or slower, anything over the edge of the cup falls in, m/s. */
+const CREEP = 0.35;
 const STICK_TOP = 2.2;
+/** The flag: how far it flies out from the stick, and how low its cloth hangs, metres. */
+export const FLAG_LONG = 0.78;
+const FLAG_LOW = 1.72;
+/** How much stick a hit has to move, kg: held firm in the cup, it bends away near the top. */
+const stickMass = (z: number) => lerp(2.5, 0.15, Math.sqrt(clamp(z / STICK_TOP, 0, 1)));
+/** How lively things come off it, and the most hits counted in one shot. */
+const STICK_E = 0.45;
+const STICK_HITS = 5;
 /** Seconds on the ground after which a ball still rocking in a hollow is eased to a stop. */
 const SETTLE_AFTER = 10;
 
@@ -584,6 +700,8 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
   const power = clamp(sw.power, 0, MAX_POWER);
   const rolls = item === "croquet" || (item === "puck" && power <= SLAP_FROM);
   const flat = B.kind === "disc" || B.kind === "glider";
+  /** Something thrown flat that barely slides once it is down. */
+  const calmed = flat && item !== "puck" && cupCounts(W.like);
   const gravity = G0 / flightScale(W.like);
   const z0 = W.z(from.x, from.y);
   let aim = sw.aim;
@@ -602,6 +720,11 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
   const { p, v, w } = f;
   L0 = z0;
   let heading = aim;
+  /** From `RULES_EPOCH` the stick gives, the flag is solid, and a shot can fly straight into the cup. */
+  const gives = !!h && cupCounts(h);
+  const fits = fitsCup(item);
+  const cupR = cupRadius(h ?? undefined);
+  let cup = false;
 
   const push = (force = false) => {
     if (!record || (!force && t < nextFrame)) return;
@@ -626,7 +749,10 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
       frames,
       events,
       duration: t,
+      ...((spirals(item) || tumbles(item)) &&
+        sw.spiral < 1 - TIGHT && { wobble: 1 - clamp(sw.spiral, 0, 1) }),
       pose,
+      ...(cup && { cup }),
     };
   };
   const rest = (stop: Vec2): ShotResult => {
@@ -641,9 +767,27 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
   const drop = (): ShotResult => {
     const pin = h?.pin ?? { x: 0, y: 0 };
     ev("cup", flatSpeed());
+    cup = true;
     const zc = W.z(pin.x, pin.y);
     const x0 = p[0];
     const y0 = p[1];
+    if (gives) {
+      // Over the edge, down past the rim, and to rest at the bottom against the far side.
+      const on = flatSpeed() > 0.05 ? Math.atan2(v[1], v[0]) : Math.atan2(y0 - pin.y, x0 - pin.x);
+      const off = cupR - seated(B.r);
+      const top = Math.max(p[2], zc);
+      const fall = Math.sqrt((2 * (top - zc + CUP_DEPTH)) / gravity);
+      const n = Math.ceil(fall * 60);
+      for (let k = 1; k <= n; k++) {
+        t += 1 / 60;
+        const u = Math.min(1, (1.6 * k) / n);
+        p[0] = x0 + (pin.x + Math.cos(on) * off - x0) * u;
+        p[1] = y0 + (pin.y + Math.sin(on) * off - y0) * u;
+        p[2] = Math.max(zc - CUP_DEPTH, top - 0.5 * gravity * (k / 60) ** 2);
+        push(true);
+      }
+      return done("holed", { x: pin.x, y: pin.y });
+    }
     // It falls against the far side and settles at the bottom.
     for (let k = 1; k <= 14; k++) {
       t += 1 / 60;
@@ -699,6 +843,73 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
     for (let i = 0; i < 3; i++) w[i] *= 0.4;
   };
 
+  /** How fast it can cross the cup `d` from its middle and still fall below the rim, falling at `down` already. */
+  const catches = (d: number, down = 0) => {
+    const chord = 2 * Math.sqrt(Math.max(0, cupR ** 2 - d ** 2));
+    const time = Math.min(Math.sqrt((2 * B.r) / gravity), B.r / Math.max(1e-6, down));
+    return Math.max(0, chord - B.r) / time;
+  };
+  let stickFree = 0;
+  let stickHits = 0;
+  let flagFree = 0;
+  /** Falling straight down the stick, from here, into the cup. */
+  let hug: [number, number] | null = null;
+  /**
+   * Off a flagstick that gives, `z` metres up it: a light ball springs back
+   * and a heavy one pushes it aside, more easily the higher it's hit.
+   */
+  const hitStick = (n: { d: number; ox: number; oy: number }, z: number) => {
+    const pin = (h as GolfHole).pin;
+    const sp = flatSpeed() || 1e-9;
+    const dx = v[0] / sp;
+    const dy = v[1] / sp;
+    const R = near + STICK;
+    const back = Math.sqrt(Math.max(0, R * R - n.d * n.d));
+    // From the stick to the ball as they touch.
+    const nx = (n.ox - dx * back) / R;
+    const ny = (n.oy - dy * back) / R;
+    const vn = v[0] * nx + v[1] * ny;
+    const M = stickMass(z);
+    const after = (vn * (B.m - STICK_E * M)) / (B.m + M);
+    const tx = (v[0] - vn * nx) * 0.85;
+    const ty = (v[1] - vn * ny) * 0.85;
+    v[0] = tx + nx * after;
+    v[1] = ty + ny * after;
+    v[2] *= 0.85;
+    for (let i = 0; i < 3; i++) w[i] *= 0.5;
+    const side = after < 0 ? 1 : -1;
+    p[0] = pin.x + n.ox + dx * back * 1.02 * side;
+    p[1] = pin.y + n.oy + dy * back * 1.02 * side;
+    stickFree = t + 0.05;
+    stickHits++;
+    const knock = Math.min(0.4, B.m * Math.abs(vn - after) * 0.12 * (0.5 + z));
+    events.push({ t, kind: "pin", speed: -vn, knock: [-nx * knock, -ny * knock] });
+  };
+  /** Into the flag's cloth this step: it takes the speed off, most of all from light things. */
+  const throughFlag = (x0: number, y0: number, z: number) => {
+    if (!h || t < flagFree || z < FLAG_LOW - near || z > STICK_TOP + near) return;
+    const c = Math.cos(h.wind.angle);
+    const s = Math.sin(h.wind.angle);
+    const across = (x: number, y: number) => (y - h.pin.y) * c - (x - h.pin.x) * s;
+    const a = across(x0, y0);
+    const b = across(p[0], p[1]);
+    if (a * b > 0 || a === b) return;
+    const u = a / (a - b);
+    const x = x0 + (p[0] - x0) * u - h.pin.x;
+    const y = y0 + (p[1] - y0) * u - h.pin.y;
+    const out = x * c + y * s;
+    if (out < 0 || out > FLAG_LONG) return;
+    const sp = flatSpeed();
+    const keep = B.m / (B.m + 0.12);
+    const knock = Math.min(0.3, B.m * sp * (1 - keep) * 0.15);
+    events.push({ t, kind: "flag", speed: sp, knock: [(v[0] / sp) * knock, (v[1] / sp) * knock] });
+    for (let i = 0; i < 3; i++) {
+      v[i] *= keep;
+      w[i] *= 0.3;
+    }
+    flagFree = t + 0.3;
+  };
+
   let lastTree: unknown = null;
   let onGround = rolls;
 
@@ -733,6 +944,28 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
     if (flatSpeed() > 0.05) heading = Math.atan2(v[1], v[0]);
 
     if (h) {
+      const solid = solidAt(h, p[0], p[1], p[2], S.radius);
+      if (solid) {
+        // Solid rock: off the face it met, with some of its speed.
+        const was: V3 = [x0, y0, zw];
+        const n = solidNormal(solid, ...was);
+        const into = v[0] * n[0] + v[1] * n[1] + v[2] * n[2];
+        if (into < 0) {
+          ev("trunk", Math.abs(into));
+          for (let i = 0; i < 3; i++) v[i] = (v[i] - 1.45 * into * n[i]) * 0.8;
+        }
+        // Off the top it always finds a way down, on the side it was going.
+        if (n[2] > 0.6) {
+          const off = wayOff(solid, p[0], p[1], v[0], v[1]);
+          v[0] += off.x * 0.6;
+          v[1] += off.y * 0.6;
+        }
+        for (let i = 0; i < 3; i++) {
+          p[i] = was[i] + n[i] * 0.03;
+          w[i] *= 0.4;
+        }
+        f.bank *= 0.3;
+      }
       const hit = treeAt(h, p[0], p[1], p[2], S.radius);
       if (hit && sticks(item)) return stuckIn(hit);
       if (hit?.kind === "trunk") {
@@ -770,9 +1003,23 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
         v[1] *= slow;
         if (flat) v[2] -= gravity * 0.3 * dt;
       }
-      if (!stickHit && p[2] < pinZ + STICK_TOP) {
+      if (hug) {
+        p[0] = hug[0];
+        p[1] = hug[1];
+      }
+      if (gives && !hug) throughFlag(x0, y0, p[2] - pinZ);
+      const free = gives ? !hug && t >= stickFree && stickHits < STICK_HITS : !stickHit;
+      if (free && p[2] < pinZ + STICK_TOP) {
         const n = nearPin(x0, y0, near + STICK);
-        if (n) {
+        if (n && gives && !sticks(item)) {
+          hitStick(n, Math.max(0, p[2] - pinZ));
+          // All but stopped against it: it drops down the stick and in.
+          if (fits && v[2] < 0 && flatSpeed() < 1) {
+            hug = [p[0], p[1]];
+            v[0] = 0;
+            v[1] = 0;
+          }
+        } else if (n) {
           if (sticks(item)) {
             ev("pin", flatSpeed());
             return slideDown({ x: h.pin.x + 0.1, y: h.pin.y });
@@ -828,6 +1075,12 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
     p[2] = z;
     const lie = W.lie(p[0], p[1]);
     const speed = Math.hypot(v[0], v[1], v[2]);
+    if (h && gives && fits) {
+      // Straight into the cup (the stick, if it meets it, holds it back).
+      const d = Math.hypot(p[0] - h.pin.x, p[1] - h.pin.y);
+      const most = catches(d, -v[2]) * (d < near + STICK ? 1.9 : 1);
+      if (hug || (d < cupR && flatSpeed() <= most)) return drop();
+    }
     landed++;
     if (lie === "water") {
       ev("splash", speed);
@@ -896,8 +1149,10 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
       const s = flatSpeed() || 1;
       const go =
         gripped * keep * (lie === "sand" ? 0.15 : lie === "rough" && !wintry(W.like) ? 0.45 : 1);
-      v[0] = (v[0] / s) * go;
-      v[1] = (v[1] / s) * go;
+      // From kit 4 a disc or a plane digs in and all but stops (on ice it still skims).
+      const on = calmed && !icy ? Math.min(go * 0.3, 2.2) : go;
+      v[0] = (v[0] / s) * on;
+      v[1] = (v[1] / s) * on;
       f.n[0] = -gx / nl;
       f.n[1] = -gy / nl;
       f.n[2] = 1 / nl;
@@ -933,13 +1188,16 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
     const through = lie === "sand" ? 0.12 : lie === "rough" ? 0.62 : 1;
     v[0] *= through;
     v[1] *= through;
-    if (item === "football") {
+    if (spirals(item) || tumbles(item)) {
       // Pointed ends: a tight spiral skids on true, a wobbly one kicks anywhere.
-      const wild = 0.12 + L.wobble * 1.6;
+      // (A kick only does that where it comes down hard: one from close in stays true.)
+      const hard = Math.min(1, Math.abs(vn) / 9) ** 2;
+      const wild = tumbles(item) ? 0.03 + (0.65 + L.wobble) * hard : 0.12 + L.wobble * 1.6;
       const turn = (luck() - 0.5) * wild;
       const c = Math.cos(turn);
       const s = Math.sin(turn);
-      const go = 0.85 + (luck() - 0.5) * (0.15 + L.wobble * 0.8);
+      // (Soft foam gives up more of its speed than leather.)
+      const go = (item === "vortex" ? 0.55 : 0.85) + (luck() - 0.5) * (0.15 + L.wobble * 0.8);
       const vx = v[0];
       v[0] = (vx * c - v[1] * s) * go;
       v[1] = (vx * s + v[1] * c) * go;
@@ -948,9 +1206,10 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
     heading = flatSpeed() > 0.05 ? Math.atan2(v[1], v[0]) : heading;
     // Up off the slope, not just up.
     let rise = v[2] - (v[0] * gx + v[1] * gy);
-    if (B.hop && !icy && rise > 0) {
-      v[2] -= rise * (1 - B.hop);
-      rise *= B.hop;
+    const hop = (cupCounts(W.like) && CALMER[item]) || B.hop;
+    if (hop && !icy && rise > 0) {
+      v[2] -= rise * (1 - hop);
+      rise *= hop;
     }
     return rise > 0.55;
   }
@@ -996,7 +1255,7 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
   }
   const roll = Math.max(dt, 1 / 240);
   const slide = flat || B.kind === "bag";
-  const pull = (slide ? (item === "puck" ? 0.5 : 0.12) : 1 / (1 + beta)) * gravity;
+  const pulls = (slide ? (item === "puck" ? 0.5 : 0.12) : 1 / (1 + beta)) * gravity;
   let crawl = 0;
   let lipped = false;
   let bend = item === "soccer" ? sw.curve * 1.2 : 0;
@@ -1015,8 +1274,11 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
     }
     const late = Math.max(0, step * roll - SETTLE_AFTER);
     const dec =
-      (B.kind === "bag" ? 5 : rollDecel(W.like, lie, item) * (B.drag?.[lie] ?? 1)) +
+      (B.kind === "bag" || (calmed && !(h?.ice && (lie === "fairway" || lie === "tee")))
+        ? 5
+        : rollDecel(W.like, lie, item) * (B.drag?.[lie] ?? 1)) +
       late * late * 0.12;
+    const pull = lie === "green" && cupCounts(W.like) ? pulls * GREEN_BREAK : pulls;
     const slope = Math.hypot(gx, gy) * pull;
     if (sp < 0.04 && slope < dec) break;
     crawl = sp < 0.3 ? crawl + roll : 0;
@@ -1041,6 +1303,11 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
     p[1] += v[1] * roll;
     p[2] = W.z(p[0], p[1]);
     const now = flatSpeed();
+    if (gives && fits && h) {
+      // Over the cup and slow enough, on the way in as well as past the middle.
+      const d = Math.hypot(p[0] - h.pin.x, p[1] - h.pin.y);
+      if (d < cupR && now <= Math.max(CREEP, catches(d))) return drop();
+    }
     if (now > 0.05) heading = Math.atan2(v[1], v[0]);
     if (slide) {
       const spun = w[2];
@@ -1055,30 +1322,45 @@ function play(W: World, from: Vec2, item: ItemId, sw: Swing, opts: SimOptions): 
     pose.spin += now * roll;
     push();
     if (h) {
-      const fits = B.r < CUP_RADIUS && !(slide && item !== "puck");
-      const n = nearPin(x0, y0, Math.max(CUP_RADIUS, near + STICK));
+      const n = nearPin(x0, y0, Math.max(cupR, near + STICK));
       if (n) {
-        const onStick = n.d < near + STICK && !stickHit;
+        const onStick = n.d < near + STICK && (gives ? t >= stickFree : !stickHit);
         // How fast it can cross that much of the cup and still fall below the rim.
-        const chord = 2 * Math.sqrt(Math.max(0, CUP_RADIUS ** 2 - n.d ** 2));
-        const most = Math.max(0, chord - B.r) * Math.sqrt(gravity / (2 * B.r));
-        if (fits && n.d < CUP_RADIUS && now <= Math.max(most, onStick ? most * 1.9 : 0)) {
+        const most = catches(n.d);
+        if (fits && n.d < cupR && now <= Math.max(most, onStick ? most * 1.9 : 0)) {
           if (onStick && now > most) ev("pin", now);
           return drop();
         }
-        if (onStick) offStick(n, x0, y0);
-        else if (fits && n.d < CUP_RADIUS && !lipped) {
+        if (onStick && gives) {
+          hitStick(n, B.r);
+          // Stopped by it, over the cup: in it goes.
+          if (fits && n.d < cupR && flatSpeed() < most * 0.8) return drop();
+        } else if (onStick) offStick(n, x0, y0);
+        else if (fits && n.d < cupR && !lipped) {
           // Round the lip and out, turned towards the hole.
           lipped = true;
           ev("lip", now);
           const turn =
             (Math.sign(v[0] * -n.oy + v[1] * n.ox) || 1) *
-            Math.min(1.5, (1.1 * (n.d / CUP_RADIUS) * (most + 0.5)) / Math.max(0.3, now));
+            Math.min(1.5, (1.1 * (n.d / cupR) * (most + 0.5)) / Math.max(0.3, now));
           const c = Math.cos(turn) * 0.8;
           const s = Math.sin(turn) * 0.8;
           const vx = v[0];
           v[0] = vx * c - v[1] * s;
           v[1] = vx * s + v[1] * c;
+        }
+      }
+      const solid = solidAt(h, p[0], p[1], gz + 0.1, S.radius);
+      if (solid) {
+        const [nx, ny] = solidNormal(solid, p[0] - v[0] * dt * 2, p[1] - v[1] * dt * 2, gz + 0.1);
+        const l = Math.hypot(nx, ny) || 1;
+        const into = (v[0] * nx + v[1] * ny) / l;
+        p[0] += (nx / l) * 0.05;
+        p[1] += (ny / l) * 0.05;
+        if (into < 0) {
+          v[0] = (v[0] - (1.5 * into * nx) / l) * 0.75;
+          v[1] = (v[1] - (1.5 * into * ny) / l) * 0.75;
+          ev("trunk", Math.abs(into));
         }
       }
       const hit = treeAt(h, p[0], p[1], gz + 0.1, S.radius);
