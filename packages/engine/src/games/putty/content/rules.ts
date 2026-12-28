@@ -104,7 +104,7 @@ export async function puttyStatus(db: GamesDb, today = utcToday()): Promise<Putt
   };
 }
 
-/** Should the pipeline alert the admins? Holes waiting, a short schedule, or open bug reports. */
+/** Should the pipeline alert the admins? A short schedule, or open bug reports (holes are approved without them). */
 export function puttyNeedsAttention(s: PuttyStatus): boolean {
-  return s.pending > 0 || s.openReports > 0 || s.daysAhead < PUTTY_SCHEDULE_DAYS / 3;
+  return s.openReports > 0 || s.daysAhead < PUTTY_SCHEDULE_DAYS / 3;
 }

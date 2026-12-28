@@ -26,12 +26,8 @@ export function puttyAlert(
   if (!puttyNeedsAttention(status)) return null;
   const today = opts.today ?? utcToday();
   const urgent = status.daysAhead < 3;
-  const state = `${status.pending > 0 ? "review" : "noreview"}:${status.openReports > 0 ? "bugs" : "nobugs"}:${urgent ? "short" : "ok"}`;
+  const state = `${status.openReports > 0 ? "bugs" : "nobugs"}:${urgent ? "short" : "ok"}`;
   const lines: string[] = [];
-  if (status.pending > 0)
-    lines.push(
-      `**${status.pending} suggested hole${status.pending === 1 ? " is" : "s are"} ready to play and review.**`,
-    );
   if (status.openReports > 0)
     lines.push(
       `${status.openReports} bug report${status.openReports === 1 ? " is" : "s are"} open.`,
