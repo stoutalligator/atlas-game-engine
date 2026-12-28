@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   title: "ATLAS Games: a fresh set of games, every day",
   description:
     "Five quick daily puzzles: golf, doodles, outliers, risk and words. Play free, no sign-up needed.",
-  icons: { icon: "/brand/helm-logo.png" },
+  icons: { icon: "/brand/icon.png" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

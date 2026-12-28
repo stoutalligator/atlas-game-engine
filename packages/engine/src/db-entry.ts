@@ -6,6 +6,7 @@ export type { GamesDb, GamesDbOptions } from "./db/client.js";
 
 // Putty content: pipeline, review rules, the schedule the game reads, and alerts.
 export {
+  approvePuttyHoles,
   puttyFeedback,
   puttyFeedbackDigest,
   refreshPuttyHoles,
@@ -157,6 +158,7 @@ export {
   displayName,
   doodleLeaderboard,
   driftAllTimeLeaderboard,
+  puttyBestRound,
   puttyLeaderboard,
   puttyLongDriveLeaderboard,
   seafarerLeaderboard,

@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import "@stoutalligator/engine/styles.css";
 
 import {
+  getPuttyBestRound,
   loadDailyGameSave,
   removeDailyGameSave,
   saveDailyGameSave,
@@ -19,6 +20,9 @@ import {
 } from "@/app/play/actions";
 import { memoryGameStorage } from "@/lib/memoryGameStorage";
 import { syncedGameStorage } from "@/lib/syncedGameStorage";
+
+/** How long the best round waits for the player's own finish to be saved, ms. */
+const SAVE_WAIT = 6000;
 
 /** Fired after a finish is saved, so the leaderboard can refresh. */
 export const GAME_SUBMITTED_EVENT = "games:submitted";
@@ -58,6 +62,24 @@ export function GamePlayer({
     if (signedIn && !replayDate) startDailyGame(game, localDateKey()).catch(() => {});
   }, [game, signedIn, replayDate]);
 
+  // The server shows the best round only once this player's finish is in, so asking waits for that.
+  const [saved] = useState(() => {
+    let done = () => {};
+    const wait = new Promise<void>((resolve) => {
+      done = resolve;
+    });
+    return { wait, done };
+  });
+  const bestRound = useCallback(
+    async (date: string) => {
+      if (!signedIn) return null;
+      if (!replayDate)
+        await Promise.race([saved.wait, new Promise((r) => setTimeout(r, SAVE_WAIT))]);
+      return getPuttyBestRound(date);
+    },
+    [signedIn, replayDate, saved],
+  );
+
   const onComplete = useCallback(
     (result: GameResult) => {
       if (!signedIn || replayDate) return;
@@ -71,9 +93,10 @@ export function GamePlayer({
           setResultTags(res.tags);
           window.dispatchEvent(new Event(GAME_SUBMITTED_EVENT));
         })
-        .catch(() => {});
+        .catch(() => {})
+        .finally(saved.done);
     },
-    [game, signedIn, replayDate],
+    [game, signedIn, replayDate, saved],
   );
 
   return (
@@ -84,6 +107,7 @@ export function GamePlayer({
       storage={storage}
       onComplete={onComplete}
       resultTags={resultTags}
+      puttyBestRound={bestRound}
     />
   );
 }

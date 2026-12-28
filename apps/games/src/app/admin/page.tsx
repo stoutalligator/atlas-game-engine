@@ -1,4 +1,5 @@
 import { loadWordWebQueue, wordWebQueueStatus } from "@stoutalligator/engine/db";
+import { THREE_HOLES_EPOCH } from "@stoutalligator/engine/server";
 import Link from "next/link";
 
 import { REVIEW_GAMES, REVIEW_TITLES, requireAdmin } from "@/lib/admin";
@@ -18,7 +19,7 @@ export default async function AdminPage() {
       gamesDb.doodleVariant.count({ where: { status: "draft" } }),
       gamesDb.puttySchedule.findMany({
         where: { puzzleDate: { gte: from } },
-        select: { puzzleDate: true },
+        select: { puzzleDate: true, secondId: true, thirdId: true },
       }),
       gamesDb.boxPlotSchedule.findMany({
         where: { puzzleDate: { gte: from } },
@@ -42,7 +43,15 @@ export default async function AdminPage() {
     new Date(Date.now() + i * 86_400_000).toISOString().slice(0, 10),
   );
   const rows: { name: string; have: Set<string> }[] = [
-    { name: "Putty", have: new Set(puttySched.map((r) => r.puzzleDate)) },
+    {
+      name: "Putty",
+      have: new Set(
+        // (A day of three holes is planned once all three are.)
+        puttySched
+          .filter((r) => r.puzzleDate < THREE_HOLES_EPOCH || (r.secondId && r.thirdId))
+          .map((r) => r.puzzleDate),
+      ),
+    },
     { name: "Box Plot", have: new Set(boxSched.map((r) => r.puzzleDate)) },
     { name: "Doodle", have: new Set(doodleSched.map((r) => r.puzzleDate)) },
     { name: "Outlier", have: new Set(outlierSched.map((r) => r.puzzleDate)) },

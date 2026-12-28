@@ -12,7 +12,7 @@ Art for the games site's new home page. All paths are inside `apps/games/public/
 
 ## 1. Pack 1 wrapper (most important)
 
-- [x] `art/pack-1.png`, **1000 × 1400**, PNG with a **transparent background**
+- [x] `art/pack-1.webp`, **1000 × 1400**, WebP with a **transparent background**
 - A blue foil booster wrapper with crimped top and bottom edges.
 - Text: "ATLAS GAMES" and "PACK 1", with the logo above.
 - Picture: a lighthouse and red-roofed house on a rocky coast, pines, sea and clouds.
@@ -37,14 +37,14 @@ Framing, so nothing important gets cut or covered:
 
 ## 3. Hero painting
 
-- [x] `art/hero-map.jpg`, about 3:1 (2880 × 960 is ideal)
+- [x] `art/hero-map.webp`, about 3:1 (2880 × 960 is ideal)
 - Coastline scene that fades to plain parchment on the left, where the title and button sit.
 - Keep the key details in the middle band. The top and bottom are cropped on wide screens.
 
 ## 4. Logo (optional)
 
 - [ ] A compass-style "A" as in the mock, square, **512 × 512** or SVG, transparent background
-- It would replace `brand/helm-logo.png` (also the browser tab icon), so it must read at 32 px.
+- It would replace `brand/helm-logo.png` (shown at 40 px, kept at 160) and `brand/icon.png` (the browser tab icon, 64 px), so it must read at 32 px.
 
 ## 5. Archive Pack (later)
 

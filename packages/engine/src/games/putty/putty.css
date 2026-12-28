@@ -136,7 +136,7 @@
   inset: 0;
   background: rgba(15, 23, 42, 0.6);
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: minmax(0, 1fr) auto;
   padding: 16px;
   gap: 8px;
   border: 0;
@@ -168,9 +168,12 @@
   width: 100%;
   height: 100%;
 }
+/* The side map's own shape, only bigger. */
 .pt-map-canvas {
-  width: 100%;
   height: 100%;
+  max-width: 100%;
+  aspect-ratio: 9 / 20;
+  justify-self: center;
   border-radius: 14px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
@@ -573,4 +576,176 @@
   color: #fff;
   font: 600 12px / 1.4 system-ui, sans-serif;
   cursor: pointer;
+}
+
+/* The highlight reel: bars top and bottom, the angle's name, and how to leave. */
+.pt-reel {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: solid rgba(8, 12, 22, 0.88);
+  border-width: 38px 0;
+}
+.pt-reel-tag,
+.pt-reel-skip {
+  position: absolute;
+  left: 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pt-reel-tag {
+  top: -38px;
+}
+.pt-reel-tag b {
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #dc2626;
+  font-weight: 800;
+}
+.pt-reel-tag .pt-reel-ghost {
+  background: #0e7490;
+}
+.pt-best {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  margin: 12px 0 0;
+}
+.pt-reel-skip {
+  bottom: -38px;
+}
+.pt-agains {
+  position: absolute;
+  inset: auto 12px 20px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.pt-again {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 18px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--pt-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.25);
+  cursor: pointer;
+}
+.pt-again svg {
+  width: 22px;
+  height: 22px;
+}
+/* (A tap anywhere skips, so nothing else is in the way.) */
+.pt-frame:has(.pt-reel) .pt-tool {
+  visibility: hidden;
+}
+/* (Its second line: how it went in.) */
+.pt-frame .pt-banner {
+  z-index: 3;
+  white-space: pre-line;
+  text-align: center;
+}
+
+/* A day of three holes: the scorecard, between holes and at the end. */
+.pt-card {
+  width: 100%;
+  margin: 14px 0 0;
+  border-collapse: collapse;
+  color: var(--ag-ink, #0f172a);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.pt-card th,
+.pt-card td {
+  padding: 9px 8px;
+  border-top: 1px solid var(--ag-line, #cbd5e1);
+  text-align: left;
+  vertical-align: middle;
+}
+.pt-card thead th {
+  border-top: 0;
+  padding-block: 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.pt-card tbody th {
+  font-weight: 700;
+}
+.pt-card tfoot th,
+.pt-card tfoot td {
+  border-top-width: 2px;
+  font-weight: 800;
+}
+.pt-card td b {
+  font-size: 16px;
+  font-weight: 900;
+}
+.pt-card button {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pt-card tr[data-on="true"] {
+  background: rgba(132, 204, 22, 0.2);
+}
+.pt-card tr[data-on="true"] button {
+  text-decoration: none;
+}
+
+/* Between holes: how it went and the way on, over the view. */
+.pt-agains[data-next="true"] {
+  inset: auto 12px 16px;
+}
+.pt-next-score {
+  /* A row to itself, over the buttons. */
+  flex: 0 0 min(100%, 260px);
+  box-sizing: border-box;
+  margin: 0 max(0px, (100% - 260px) / 2);
+  padding: 10px 20px;
+  border-radius: 16px;
+  background: #fff;
+  color: var(--pt-ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.25);
+}
+.pt-next-score b {
+  display: block;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+.pt-again.pt-next {
+  order: 1;
+  padding: 0 14px 0 20px;
+  background: #0f172a;
+  color: #fff;
+}
+.pt-again.pt-next:hover {
+  background: #1e293b;
 }

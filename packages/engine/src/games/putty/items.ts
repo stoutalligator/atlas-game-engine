@@ -13,6 +13,7 @@ import {
   HOLE_RADIUS,
   type Lie,
   type Vec2,
+  WIDE_CUP,
   deckAt,
   deckHalf,
   groundAt,
@@ -38,26 +39,75 @@ export type ItemId =
   | "puck"
   | "plane"
   | "baseball"
-  | "tennis";
+  | "tennis"
+  | "wedge"
+  | "aeroring"
+  | "flyer"
+  | "vortex"
+  | "volleyball"
+  | "fieldgoal";
 
 /** Every item there is, longest first (a day deals some of them: see `bagOf`). */
 export const ITEMS: readonly ItemId[] = [
   "driver",
+  "aeroring",
   "frisbee",
+  "vortex",
   "lacrosse",
   "bow",
   "baseball",
   "javelin",
   "puck",
+  "flyer",
   "boomerang",
+  "wedge",
   "plane",
   "tennis",
   "softball",
   "football",
   "soccer",
+  "volleyball",
+  "fieldgoal",
   "cornhole",
   "croquet",
 ];
+
+/**
+ * Items of the same sport: never two of them in one bag (from `RULES_EPOCH`).
+ * Anything not listed is a sport of its own.
+ */
+const SPORTS: Partial<Record<ItemId, string>> = {
+  driver: "golf",
+  wedge: "golf",
+  frisbee: "disc",
+  aeroring: "disc",
+  flyer: "disc",
+  football: "football",
+  vortex: "football",
+  fieldgoal: "football",
+};
+export const sportOf = (item: ItemId): string => SPORTS[item] ?? item;
+
+/** Flying discs: thrown flat, banked to bend. */
+export const isDisc = (item: ItemId) =>
+  item === "frisbee" || item === "aeroring" || item === "flyer";
+/** Thrown with a spiral, that wobbles if it's let go off the beat. */
+export const spirals = (item: ItemId) => item === "football" || item === "vortex";
+/** Kicked end over end: it lands on a point or its side, and hops any way it likes. */
+export const tumbles = (item: ItemId) => item === "fieldgoal";
+/** Golf balls, struck with a club. */
+export const isGolf = (item: ItemId) => item === "driver" || item === "wedge";
+
+/** Holes played with real physics (physics.ts). */
+export const isReal = (h?: { kit?: number }) => (h?.kit ?? 0) >= 3;
+/** Holes where dropping it in the cup itself saves a stroke, and the flagstick gives (from `RULES_EPOCH`). */
+export const cupCounts = (h?: { kit?: number }) => (h?.kit ?? 0) >= 4;
+/** The size of a hole's cup, metres. */
+export const cupRadius = (h?: { kit?: number }) => (cupCounts(h) ? WIDE_CUP : CUP_RADIUS);
+
+/** The score once it's in: in the ring it costs a stroke, in the cup itself that stroke is given back (never under 1). */
+export const holedStrokes = (before: number, cup: boolean) =>
+  Math.max(1, before + 1 - (cup ? 1 : 0));
 
 /** The nine items every hole had before bags were dealt. */
 export const CLASSIC_BAG: readonly ItemId[] = [
@@ -109,7 +159,8 @@ export type Control =
   | "bow"
   | "run"
   | "swipe"
-  | "pendulum";
+  | "pendulum"
+  | "rally";
 
 export interface ItemSpec {
   id: ItemId;
@@ -421,6 +472,116 @@ export const SPECS: Record<ItemId, ItemSpec> = {
     blurb: "Serve it: topspin skips on a long way, slice checks up",
     con: "Wind pushes it · bouncy",
   },
+  wedge: {
+    id: "wedge",
+    name: "Golf wedge",
+    emoji: "⛳",
+    control: "golf",
+    carry: 50,
+    apex: 16,
+    time: 5,
+    roll: 2,
+    bounce: 0.3,
+    wind: 0.32,
+    bend: 0.08,
+    radius: 0.03,
+    release: 0.03,
+    lie: { rough: 0.85, sand: 0.8 },
+    blurb: "High and soft: backspin stops it dead · good from sand",
+    con: "Short range only · floats in the wind",
+  },
+  aeroring: {
+    id: "aeroring",
+    name: "Aeroring",
+    emoji: "⭕",
+    control: "disc",
+    carry: 165,
+    apex: 12,
+    time: 5.6,
+    roll: 3.4,
+    bounce: 0,
+    wind: 0.55,
+    bend: 0.22,
+    radius: 0.12,
+    release: 1.1,
+    lie: { rough: 0.6, sand: 0.45 },
+    blurb: "Longest after the driver, and bends round trees",
+    con: "Wind pushes it · weak from rough",
+  },
+  flyer: {
+    id: "flyer",
+    name: "Frisbee",
+    emoji: "🥏",
+    control: "disc",
+    carry: 90,
+    apex: 9,
+    time: 5,
+    roll: 2,
+    bounce: 0,
+    wind: 0.6,
+    bend: 0.35,
+    radius: 0.14,
+    release: 1.1,
+    lie: { rough: 0.85, sand: 0.7 },
+    blurb: "Floats, bends a lot and lands soft",
+    con: "Mid range · the wind takes it",
+  },
+  vortex: {
+    id: "vortex",
+    name: "Vortex football",
+    emoji: "🚀",
+    control: "throw",
+    carry: 170,
+    apex: 20,
+    time: 5,
+    roll: 5,
+    bounce: 0.4,
+    wind: 0.2,
+    bend: 0,
+    radius: 0.06,
+    release: 1.6,
+    lie: { rough: 0.8, sand: 0.6 },
+    blurb: "Long and flat like a drive · cuts through the wind",
+    con: "A wobbly spiral drops short",
+  },
+  fieldgoal: {
+    id: "fieldgoal",
+    name: "Field goal kick",
+    emoji: "🦵",
+    control: "kick",
+    carry: 45,
+    apex: 14,
+    time: 3.3,
+    roll: 2.5,
+    bounce: 0.4,
+    wind: 0.3,
+    bend: 0.12,
+    radius: 0.12,
+    release: 0.03,
+    loft: [0.8, 1.2, 0.9, 1.1],
+    lie: { rough: 0.85, sand: 0.6 },
+    blurb: "Tap for how straight, swipe for how far",
+    con: "Off the green it goes wide, and it can hop anywhere",
+  },
+  volleyball: {
+    id: "volleyball",
+    name: "Volleyball",
+    emoji: "🏐",
+    control: "rally",
+    carry: 80,
+    apex: 14,
+    time: 3.6,
+    roll: 4,
+    bounce: 0.6,
+    wind: 0.35,
+    bend: 0.12,
+    radius: 0.105,
+    release: 2.4,
+    loft: [0.5, 1.5, 0.7, 1.3],
+    lie: {},
+    blurb: "Bump, set, spike on the beat · good from any lie",
+    con: "Off the beat it goes short and crooked",
+  },
 };
 
 /**
@@ -445,7 +606,7 @@ const KIT3: Partial<Record<ItemId, Partial<ItemSpec>>> = {
 
 /** An item's numbers on a hole. */
 export function specOf(item: ItemId, h?: Pick<GolfHole, "kit">): ItemSpec {
-  const tuned = h?.kit === 3 ? KIT3[item] : h?.kit === 2 ? KIT2[item] : undefined;
+  const tuned = isReal(h) ? KIT3[item] : h?.kit === 2 ? KIT2[item] : undefined;
   return tuned ? { ...SPECS[item], ...tuned } : SPECS[item];
 }
 
@@ -480,18 +641,32 @@ const GROUND: Partial<
 
 /** How fast an item rolling or sliding on a lie slows down on this hole. */
 export function rollDecel(
-  h: Partial<Pick<GolfHole, "gravity" | "ice" | "murk" | "theme" | "weather">> | undefined,
+  h: Partial<Pick<GolfHole, "gravity" | "ice" | "murk" | "theme" | "weather" | "kit">> | undefined,
   lie: Lie,
   item: ItemId,
 ): number {
   // On a winter course the puck is on ice and packed snow: in its element.
   if (item === "puck" && wintry(h)) return decelOn({ ...h, ice: false }, lie) * PUCK_ON_ICE[lie];
+  // From `RULES_EPOCH` it only slides like that on ice: grass takes hold of it.
+  if (item === "puck" && cupCounts(h)) return decelOn(h, lie) * PUCK_ON_GRASS[lie];
   return decelOn(h, lie) * (GROUND[item]?.grip[lie] ?? 1);
 }
 
 /** A winter course: snowy alpine or glacier ground, or snow falling. */
 export const wintry = (h: Partial<Pick<GolfHole, "theme" | "weather">> | undefined) =>
   !!h && (h.theme === "alpine" || h.theme === "glacier" || h.weather === "snow");
+
+/** The puck's grip on grass from `RULES_EPOCH`, as a share of a ball's. */
+const PUCK_ON_GRASS: Record<Lie, number> = {
+  tee: 1.5,
+  fairway: 1.5,
+  fringe: 1.5,
+  green: 1.4,
+  rough: 2.4,
+  sand: 2.4,
+  water: 1,
+  oob: 2.4,
+};
 
 /**
  * The puck's grip on a winter course, as a share of a ball's: it skims over
@@ -638,12 +813,16 @@ export type EventKind =
   | "oob"
   /** Off the flagstick, and round the cup's edge and out (real physics only). */
   | "pin"
-  | "lip";
+  | "lip"
+  /** Into the flag's cloth. */
+  | "flag";
 
 export interface ShotEvent {
   t: number;
   kind: EventKind;
   speed: number;
+  /** Off the flagstick or into the flag: how far, and which way, the top of the stick is knocked, metres. */
+  knock?: [number, number];
 }
 
 export interface Frame {
@@ -669,6 +848,10 @@ export interface ShotResult {
   frames: Frame[];
   events: ShotEvent[];
   duration: number;
+  /** Dropped in the cup itself, not just stopped inside the ring. */
+  cup?: boolean;
+  /** A football let go off the centre: how loose its spiral is (0 … 1), for drawing. */
+  wobble?: number;
   /** An arrow stuck in a tree, or the bag's final turn, for drawing. */
   pose: { stuck: boolean; spin: number };
 }
@@ -680,7 +863,7 @@ export function carryFor(
   s: Pick<Swing, "power" | "loft" | "spiral"> & { aim?: number },
   h?: Partial<Pick<GolfHole, "gravity" | "murk" | "kit" | "wind">>,
 ): number {
-  if (h?.kit === 3) return realCarry(item, lie, s, h);
+  if (isReal(h)) return realCarry(item, lie, s, h);
   const S = specOf(item, h);
   const p = Math.max(0, s.power);
   let c = S.carry * p * (S.lie[lie] ?? 1) * flightScale(h);
@@ -702,7 +885,7 @@ export function reach(
   lie: Lie = "fairway",
   h?: Partial<Pick<GolfHole, "gravity" | "ice" | "murk" | "kit" | "theme" | "weather">>,
 ): number {
-  if (h?.kit === 3) return realReach(item, lie, h);
+  if (isReal(h)) return realReach(item, lie, h);
   const run = decelOn(h, "fairway");
   if (groundOnly(item)) return (rollSpeedOf(item) ** 2 / (2 * rollDecel(h, lie, item))) | 0;
   const S = specOf(item, h);
@@ -776,7 +959,7 @@ export function simulate(
   sw: Swing,
   opts: SimOptions = {},
 ): ShotResult {
-  if (h.kit === 3) return simulateReal(h, from, item, sw, opts);
+  if (isReal(h)) return simulateReal(h, from, item, sw, opts);
   const dt = opts.dt ?? 1 / 240;
   const record = opts.record ?? true;
   const S = specOf(item, h);

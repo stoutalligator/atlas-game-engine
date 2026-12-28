@@ -97,6 +97,12 @@ describe("Putty real physics", () => {
       tennis: [70, 105],
       softball: [85, 115],
       football: [60, 85],
+      wedge: [45, 65],
+      aeroring: [175, 205],
+      flyer: [80, 110],
+      vortex: [165, 200],
+      volleyball: [70, 90],
+      fieldgoal: [42, 62],
       soccer: [60, 85],
       cornhole: [10, 14],
       croquet: [8, 12],
@@ -193,6 +199,17 @@ describe("Putty real physics", () => {
         const from = { x: 0, y: 300 - d };
         const sw = assistedSwing(h, from, id, swing(N, 1, { loft: 0.5 }));
         expect(simulate(h, from, id, sw).outcome, `${id} from ${d} m`).toBe("holed");
+      }
+  });
+
+  it("holes each kind of field goal kick from close in", () => {
+    const h = { ...green(), kit: 4 };
+    for (const loft of [0.05, 0.25, 0.5, 0.75, 1])
+      for (const d of [1.2, 1.5, 2, 2.5, 3, 4, 5]) {
+        const from = { x: 0, y: 300 - d };
+        const sw = assistedSwing(h, from, "fieldgoal", swing(N, 1, { loft }));
+        const r = simulate(h, from, "fieldgoal", sw);
+        expect(r.outcome, `loft ${loft} from ${d} m`).toBe("holed");
       }
   });
 

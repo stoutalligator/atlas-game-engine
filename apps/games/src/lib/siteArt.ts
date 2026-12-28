@@ -48,6 +48,6 @@ export const gameAccent = (id: GameId): string => GAME_ACCENT[id] ?? "#8ead8b";
 
 /** A pack's cover; packs without one show their games' icons. */
 const PACK_COVER: Record<string, GameArt> = {
-  "pack-1": { src: "/art/pack-1.png", alt: "" },
+  "pack-1": { src: "/art/pack-1.webp", alt: "" },
 };
 export const packCover = (id: string): GameArt | null => PACK_COVER[id] ?? null;

@@ -210,20 +210,33 @@ export function drawFootball3d(
   }
   ctx.save();
   ctx.clip();
-  // The white stripes: rings round the ball near each tip, the near one in front.
+  // The white stripes: rings round the ball near each tip, of which only the side facing us shows.
   if (r >= 6) {
     ctx.strokeStyle = "rgba(255,255,255,0.85)";
     ctx.lineWidth = Math.max(1, r * 0.09);
     for (const sx of [-1, 1]) {
-      // A ring's centre along the axis; a nose-on ring behind the ball is hidden.
+      // How far round from the nearest point it can be seen, where the ball narrows by `slope`:
+      // half way side-on, all of it on the end towards us and none on the end away.
+      const slope = 0.6;
+      const edge = k > 1e-3 ? (slope * sx * a[2]) / k : sx * a[2] * 1e3;
+      if (edge >= 1) continue;
+      const seen = Math.acos(Math.max(-1, edge));
+      const near = a[2] < 0 ? Math.PI : 0;
       const along = sx * 0.6 * (half / r);
-      if (a[2] * sx > 0.5) continue;
       const cx = x + Math.cos(ang) * along * r;
       const cy = y + Math.sin(ang) * along * r;
       ctx.beginPath();
       // Where the stripe runs the ball is a little narrower than its middle.
       const ring = fat * 0.84;
-      ctx.ellipse(cx, cy, Math.max(r * 0.08, ring * Math.abs(a[2])), ring, ang, 0, TAU);
+      ctx.ellipse(
+        cx,
+        cy,
+        Math.max(r * 0.08, ring * Math.abs(a[2])),
+        ring,
+        ang,
+        near - seen,
+        near + seen,
+      );
       ctx.stroke();
     }
   }
@@ -609,18 +622,20 @@ export function drawDisc(
   flat = 0.38,
   /** How far it has turned: the print on top goes round with it. */
   spin = 0,
+  /** Its lit edge, its colour and its underside. */
+  [light, main, under]: readonly [string, string, string] = ["#fdba74", "#f97316", "#b4480b"],
 ) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(tilt);
   // Underside rim.
-  ctx.fillStyle = "#b4480b";
+  ctx.fillStyle = under;
   ctx.beginPath();
   ctx.ellipse(0, r * 0.08, r, r * flat, 0, 0, TAU);
   ctx.fill();
   const g = ctx.createLinearGradient(0, -r * flat, 0, r * flat);
-  g.addColorStop(0, "#fdba74");
-  g.addColorStop(1, "#f97316");
+  g.addColorStop(0, light);
+  g.addColorStop(1, main);
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.ellipse(0, 0, r, r * flat, 0, 0, TAU);
@@ -793,6 +808,210 @@ function drawBowIcon(ctx: Ctx, s: number) {
   ctx.stroke();
   ctx.restore();
   drawArrow(ctx, s * 0.2, s * 0.5, s * 0.82, s * 0.5, s * 0.06);
+}
+
+/** A wedge: a lofted steel blade on its shaft, and a ball. */
+function drawWedgeIcon(ctx: Ctx, s: number) {
+  drawWedge(ctx, s * 0.76, s * 0.08, s * 0.34, s * 0.76, s * 0.3);
+  drawGolfBall(ctx, s * 0.76, s * 0.8, s * 0.1);
+}
+
+/**
+ * A wedge from the hands (gx, gy) to its heel (hx, hy): a steel blade `w`
+ * wide, its toe pointing away from the golfer. Its grooved face shows, or its
+ * plain `back` (seen from behind the ball, the face looks at the target).
+ */
+export function drawWedge(
+  ctx: Ctx,
+  gx: number,
+  gy: number,
+  hx: number,
+  hy: number,
+  w: number,
+  back = false,
+) {
+  const L = Math.hypot(hx - gx, hy - gy) || 1;
+  const ux = (hx - gx) / L;
+  const uy = (hy - gy) / L;
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#cbd5e1";
+  ctx.lineWidth = Math.max(1.5, w * 0.13);
+  ctx.beginPath();
+  ctx.moveTo(gx, gy);
+  ctx.lineTo(hx, hy);
+  ctx.stroke();
+  ctx.strokeStyle = "#7f1d1d";
+  ctx.lineWidth = Math.max(3, w * 0.2);
+  ctx.beginPath();
+  ctx.moveTo(gx, gy);
+  ctx.lineTo(gx + ux * L * 0.22, gy + uy * L * 0.22);
+  ctx.stroke();
+  ctx.translate(hx, hy);
+  // (Drawn with its toe to the left; turned over when the golfer is on that side.)
+  if (gx < hx) ctx.scale(-1, 1);
+  const g = ctx.createLinearGradient(0, -w * 0.4, 0, w * 0.3);
+  g.addColorStop(0, "#f1f5f9");
+  g.addColorStop(1, "#94a3b8");
+  ctx.fillStyle = g;
+  ctx.strokeStyle = "#475569";
+  ctx.lineWidth = Math.max(1, w * 0.05);
+  ctx.beginPath();
+  ctx.moveTo(w * 0.08, -w * 0.12);
+  ctx.quadraticCurveTo(-w * 0.5, -w * 0.22, -w * 0.86, -w * 0.46);
+  ctx.quadraticCurveTo(-w * 1.06, -w * 0.1, -w * 0.82, w * 0.24);
+  ctx.quadraticCurveTo(-w * 0.4, w * 0.36, w * 0.08, w * 0.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  if (back) {
+    // The thick sole along the bottom of its back.
+    ctx.fillStyle = "rgba(51,65,85,0.45)";
+    ctx.beginPath();
+    ctx.moveTo(w * 0.08, w * 0.06);
+    ctx.quadraticCurveTo(-w * 0.45, w * 0.12, -w * 0.93, -w * 0.02);
+    ctx.quadraticCurveTo(-w * 0.92, w * 0.12, -w * 0.82, w * 0.24);
+    ctx.quadraticCurveTo(-w * 0.4, w * 0.36, w * 0.08, w * 0.2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
+  ctx.strokeStyle = "rgba(71,85,105,0.8)";
+  ctx.lineWidth = Math.max(0.7, w * 0.035);
+  for (let k = 0; k < 4; k++) {
+    const y = -w * 0.08 + k * w * 0.08;
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.72, y);
+    ctx.lineTo(-w * 0.2, y + w * 0.01);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** A thin open flying ring. */
+export function drawRing(ctx: Ctx, x: number, y: number, r: number, tilt = 0, flat = 0.42) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(tilt);
+  const ring = (dy: number, style: string, w: number) => {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.ellipse(0, dy, r * 0.85, r * 0.85 * flat, 0, 0, TAU);
+    ctx.stroke();
+  };
+  ring(r * 0.07, "#9a3412", r * 0.26);
+  ring(0, "#ff7a1a", r * 0.24);
+  ring(-r * 0.02, "rgba(255,255,255,0.6)", Math.max(1, r * 0.05));
+  ctx.restore();
+}
+
+/** A foam Vortex-style football: a ball for a nose, a tail and three fins, pointing along `angle`. */
+export function drawVortex(ctx: Ctx, x: number, y: number, r: number, angle = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.lineJoin = "round";
+  ctx.fillStyle = "#1d4ed8";
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.45, 0);
+  ctx.lineTo(-r * 0.8, -r * 0.42);
+  ctx.lineTo(-r * 1.05, -r * 0.42);
+  ctx.lineTo(-r * 0.92, 0);
+  ctx.lineTo(-r * 1.05, r * 0.42);
+  ctx.lineTo(-r * 0.8, r * 0.42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = "#1e3a8a";
+  ctx.lineWidth = Math.max(1.5, r * 0.16);
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.95, 0);
+  ctx.lineTo(0, 0);
+  ctx.stroke();
+  const g = ctx.createLinearGradient(0, -r * 0.45, 0, r * 0.45);
+  g.addColorStop(0, "#fdba74");
+  g.addColorStop(0.5, "#f97316");
+  g.addColorStop(1, "#c2410c");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(r, 0);
+  ctx.bezierCurveTo(r * 0.85, -r * 0.5, r * 0.05, -r * 0.56, -r * 0.35, 0);
+  ctx.bezierCurveTo(r * 0.05, r * 0.56, r * 0.85, r * 0.5, r, 0);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The little stand a kicked football waits on: its top round (x, y), for a ball `r` half as long. */
+export function drawKickingTee(ctx: Ctx, x: number, y: number, r: number) {
+  ctx.fillStyle = "#f97316";
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.24, y - r * 0.1);
+  ctx.lineTo(x + r * 0.24, y - r * 0.1);
+  ctx.lineTo(x + r * 0.42, y + r * 0.12);
+  ctx.lineTo(x - r * 0.42, y + r * 0.12);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** The field goal kick: yellow posts, and the ball on its way up between them. */
+function drawFieldGoalIcon(ctx: Ctx, s: number) {
+  const posts = (style: string, w: number) => {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    ctx.moveTo(s * 0.14, s * 0.06);
+    ctx.lineTo(s * 0.14, s * 0.66);
+    ctx.lineTo(s * 0.86, s * 0.66);
+    ctx.lineTo(s * 0.86, s * 0.06);
+    ctx.moveTo(s * 0.5, s * 0.66);
+    ctx.lineTo(s * 0.5, s * 0.95);
+    ctx.stroke();
+  };
+  ctx.save();
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  posts("#854d0e", s * 0.11);
+  posts("#facc15", s * 0.07);
+  drawFootball3d(ctx, s * 0.5, s * 0.33, s * 0.26, [0.4, 0.92, 0], [0.9, -0.4, -1]);
+  ctx.restore();
+}
+
+/** A volleyball: panels in bands of blue, yellow and white. */
+export function drawVolleyball(ctx: Ctx, x: number, y: number, r: number, spin = 0) {
+  ctx.save();
+  sphere(ctx, x, y, r, "#ffffff", "#cbd5e1");
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TAU);
+  ctx.clip();
+  ctx.translate(x, y);
+  ctx.rotate(spin);
+  // Three swirls of three bands each, meeting in the middle.
+  for (let k = 0; k < 3; k++) {
+    ctx.save();
+    ctx.rotate((k / 3) * TAU);
+    for (const [at, color] of [
+      [0.32, "#facc15"],
+      [0.7, "#2563eb"],
+    ] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = r * 0.27;
+      ctx.beginPath();
+      ctx.arc(r * 0.98, -r * 0.1, r * (1.02 - at * 0.72), Math.PI * 0.62, Math.PI * 1.42);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(30,41,59,0.5)";
+    ctx.lineWidth = Math.max(0.8, r * 0.045);
+    ctx.beginPath();
+    ctx.arc(r * 0.98, -r * 0.1, r * 0.99, Math.PI * 0.62, Math.PI * 1.42);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+  ctx.save();
+  soccerShade(ctx, x, y, r);
+  ctx.restore();
 }
 
 /** A croquet mallet, head down, and its ball. */
@@ -1187,6 +1406,9 @@ function drawPuckIcon(ctx: Ctx, s: number) {
   drawPuck(ctx, s * 0.62, s * 0.8, s * 0.14, 0.45);
 }
 
+/** The frisbee for playing catch. */
+const SKY_DISC = ["#bae6fd", "#0ea5e9", "#075985"] as const;
+
 /** The bag's picture of an item, drawn in an s × s square. */
 export function drawItemIcon(ctx: Ctx, item: string, s: number) {
   switch (item) {
@@ -1232,6 +1454,24 @@ export function drawItemIcon(ctx: Ctx, item: string, s: number) {
       break;
     case "puck":
       drawPuckIcon(ctx, s);
+      break;
+    case "wedge":
+      drawWedgeIcon(ctx, s);
+      break;
+    case "aeroring":
+      drawRing(ctx, s / 2, s / 2, s * 0.44, -0.2, 0.5);
+      break;
+    case "flyer":
+      drawDisc(ctx, s / 2, s / 2, s * 0.42, -0.2, 0.5, 0, SKY_DISC);
+      break;
+    case "vortex":
+      drawVortex(ctx, s / 2, s / 2, s * 0.44, -0.6);
+      break;
+    case "fieldgoal":
+      drawFieldGoalIcon(ctx, s);
+      break;
+    case "volleyball":
+      drawVolleyball(ctx, s / 2, s / 2, s * 0.38, 0.3);
       break;
     case "plane":
       drawPlane(ctx, s / 2, s * 0.55, s * 0.36, 0.5, -0.1);

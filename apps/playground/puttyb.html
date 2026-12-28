@@ -2,8 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Putty in 3D sandbox</title>
-    <meta name="claude:search" content="A playable test of the Putty golf game in 3D. The player picks a day and plays that day's hole, with its own bag of items, weather and course." />
+    <title>Putty future days sandbox</title>
+    <meta name="claude:search" content="A playable test of the Putty golf game in 3D. The player picks a day, plays that day's three holes, each with its own bag, and can play just one of them, start near the pin, or try the new items." />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
     <style>
@@ -12,7 +12,10 @@
       .lab { height: 100dvh; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; font: 600 16px/1.3 Geist, system-ui, sans-serif; color: #fff; }
       .lab header { display: grid; grid-template-columns: 44px 1fr 44px auto; gap: 6px; padding: 8px; }
       .lab header select, .lab header button { height: 44px; border: 0; border-radius: 10px; padding: 0 12px; font: inherit; background: #1f5a3f; color: #fff; min-width: 0; }
-      .lab header select { flex: 1; }
+      .lab .try { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 0 8px 8px; }
+      .lab .try select { height: 44px; border: 0; border-radius: 10px; padding: 0 4px 0 8px; font: inherit; background: #1f5a3f; color: #fff; min-width: 0; text-overflow: ellipsis; }
+      .lab .try select:disabled { opacity: .5; }
+      .lab .wait { margin: 0; padding: 48px 16px; text-align: center; font-weight: 600; }
       .lab button { cursor: pointer; }
       .lab :focus-visible { outline: 3px solid #ffe27a; outline-offset: 1px; }
       .lab main { flex: 1; min-height: 0; overflow: auto; padding: 8px; background: #fff; color: #0f172a; }

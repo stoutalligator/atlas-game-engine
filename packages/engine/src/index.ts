@@ -19,18 +19,26 @@ export {
 export type { GamePack, PackStatus } from "./packs.js";
 export { GameIcon } from "./ui/GameIcon.js";
 
-// Individual games
+// Individual games. Each is fetched when it is first shown: import nothing but types from a game's
+// component file here, or its code goes back into every page.
 export {
   AssumptionDrift,
-  type AssumptionDriftProps,
-} from "./games/assumption-drift/AssumptionDrift.js";
-export {
   BlackSwan,
-  type BlackSwanApi,
-  type BlackSwanDay,
-  type BlackSwanPrompt,
-  type BlackSwanProps,
-  type BlackSwanSlotState,
+  BoxPlot,
+  CubeRush,
+  Doodle,
+  Putty,
+  RiskPool,
+  Seafarer,
+  WordWeb,
+} from "./gameParts.js";
+export type { AssumptionDriftProps } from "./games/assumption-drift/AssumptionDrift.js";
+export type {
+  BlackSwanApi,
+  BlackSwanDay,
+  BlackSwanPrompt,
+  BlackSwanProps,
+  BlackSwanSlotState,
 } from "./games/black-swan/BlackSwan.js";
 export { BLACK_SWAN_TIERS } from "./games/black-swan/logic.js";
 export type {
@@ -40,12 +48,7 @@ export type {
   BlackSwanTierKey,
   GuessMatch,
 } from "./games/black-swan/logic.js";
-export {
-  Doodle,
-  type DoodleApi,
-  type DoodleDay,
-  type DoodleProps,
-} from "./games/doodle/Doodle.js";
+export type { DoodleApi, DoodleDay, DoodleProps } from "./games/doodle/Doodle.js";
 export type {
   DoodleDifficulty,
   DoodlePath,
@@ -55,15 +58,12 @@ export type {
   DoodleResult,
   DoodleType,
 } from "./games/doodle/types.js";
-export { BoxPlot, type BoxPlotProps } from "./games/box-plot/BoxPlot.js";
-export { CubeRush } from "./games/cube-rush/CubeRush.js";
+export type { BoxPlotProps } from "./games/box-plot/BoxPlot.js";
 export { cubeRushForDate } from "./games/cube-rush/daily.js";
-export { RiskPool } from "./games/risk-pool/RiskPool.js";
-export {
-  Seafarer,
-  type SeafarerFinish,
-  type SeafarerProps,
-  type SeafarerSubmission,
+export type {
+  SeafarerFinish,
+  SeafarerProps,
+  SeafarerSubmission,
 } from "./games/seafarer/Seafarer.js";
 export {
   SEAFARER_PACKS,
@@ -73,12 +73,14 @@ export {
   seafarerPack,
 } from "./games/seafarer/packs/index.js";
 export type { SeafarerPack, SeafarerPuzzle } from "./games/seafarer/types.js";
-export { WordWeb, type WordWebProps } from "./games/wordweb/WordWeb.js";
-export { Putty, type PuttyProps } from "./games/putty/Putty.js";
+export type { WordWebProps } from "./games/wordweb/WordWeb.js";
+export type { PuttyProps } from "./games/putty/Putty.js";
+export type { PuttyBestRound } from "./games/putty/ghost.js";
 export {
   PUTTY_SCHEDULE_DAYS,
   PUTTY_VARIANTS,
   parsePuttyHoleId,
+  puttyCourse,
   puttyHoleId,
   puttyScheduledVariant,
 } from "./games/putty/schedule.js";

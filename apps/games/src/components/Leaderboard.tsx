@@ -1,6 +1,6 @@
 "use client";
 
-import { localDateKey } from "@stoutalligator/engine";
+import { localDateKey } from "@stoutalligator/engine/catalog";
 import type { LeaderRow, LeaderboardData } from "@stoutalligator/engine/db";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
