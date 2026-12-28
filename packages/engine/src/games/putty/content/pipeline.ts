@@ -22,8 +22,9 @@ import { type PuttyFeatureFeedback, suggestionPlan } from "./suggestionPlan.js";
 //                 can play in about par, steered by review feedback: features
 //                 that keep getting rejected get more suggestions, and "too
 //                 easy" / "too hard" rejections pick harder or easier holes.
-//   3. review   — an admin plays each hole, approves or rejects it, and reports
-//                 bugs at /admin/games/putty
+//   3. approve  — nobody has to review: for each of a date's holes still without an
+//                 approved one, the suggestion nearest par is approved. An admin can
+//                 still play, approve or reject the others in the games site's admin
 //   4. schedule — every date from the day after tomorrow gets an approved hole;
 //                 the day after tomorrow, the last chance to plan it, takes the
 //                 best unreviewed suggestion if nothing is approved
@@ -143,7 +144,14 @@ export async function refreshPuttyHoles(db: GamesDb): Promise<PuttyRefreshResult
 export async function puttyFeedback(db: GamesDb): Promise<Map<string, PuttyFeatureFeedback>> {
   const [holes, reports] = await Promise.all([
     db.puttyHole.findMany({
-      select: { feature: true, status: true, rejectReason: true, botMean: true, par: true },
+      select: {
+        feature: true,
+        status: true,
+        rejectReason: true,
+        reviewedBy: true,
+        botMean: true,
+        par: true,
+      },
     }),
     db.puttyHoleReport.findMany({
       where: { status: "open" },
@@ -171,7 +179,8 @@ export async function puttyFeedback(db: GamesDb): Promise<Map<string, PuttyFeatu
   for (const h of holes) {
     const f = get(h.feature);
     f.suggested++;
-    if (h.status === "approved") {
+    // (Approved by the pipeline says nothing about what people think of it.)
+    if (h.status === "approved" && h.reviewedBy !== AUTO_REVIEWER) {
       f.approved++;
       tilts.set(h.feature, [...(tilts.get(h.feature) ?? []), h.botMean - h.par]);
     }
@@ -256,6 +265,56 @@ export async function suggestPuttyHoles(
     }
   }
   return out;
+}
+
+/** Who a hole the pipeline approved was reviewed by. */
+export const AUTO_REVIEWER = "pipeline";
+
+/**
+ * Approves a hole for every place from the day after tomorrow that has none planned or
+ * approved: of its suggestions (each one the bot can play in about par), the fairest.
+ * Returns the ids.
+ */
+export async function approvePuttyHoles(
+  db: GamesDb,
+  opts: { days?: number } = {},
+): Promise<string[]> {
+  const start = firstPlannableDay();
+  const days = opts.days ?? PUTTY_SCHEDULE_DAYS;
+  const puzzleDate = { gte: start, lte: addDays(start, days - 1) };
+  const [holes, planned] = await Promise.all([
+    db.puttyHole.findMany({
+      where: { puzzleDate, status: { in: ["draft", "approved"] } },
+      select: { id: true, puzzleDate: true, variant: true, status: true, botMean: true, par: true },
+    }),
+    db.puttySchedule.findMany({
+      where: { puzzleDate },
+      select: { puzzleDate: true, holeId: true, secondId: true, thirdId: true },
+    }),
+  ]);
+  const planOf = new Map(planned.map((p) => [p.puzzleDate, [p.holeId, p.secondId, p.thirdId]]));
+  const ids: string[] = [];
+  for (let i = 0; i < days; i++) {
+    const date = addDays(start, i);
+    for (let slot = 0; slot < holesOn(date); slot++) {
+      const here = holes.filter((h) => h.puzzleDate === date && slotOf(h.variant) === slot);
+      if (planOf.get(date)?.[slot] || here.some((h) => h.status === "approved")) continue;
+      const pick = fairest(here);
+      if (pick) ids.push(pick.id);
+    }
+  }
+  if (ids.length)
+    await db.puttyHole.updateMany({
+      where: { id: { in: ids }, status: "draft" },
+      data: {
+        status: "approved",
+        rejectReason: null,
+        reviewNote: "Approved by the pipeline: the bot can play it in about par.",
+        reviewedBy: AUTO_REVIEWER,
+        reviewedAt: new Date(),
+      },
+    });
+  return ids;
 }
 
 export interface PuttyScheduleResult {

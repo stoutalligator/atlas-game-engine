@@ -2,8 +2,9 @@ name: Content pipelines
 
 # Keeps the games stocked, against the develop database (where content is made and reviewed): Putty
 # holes, Box Plot boards and Doodle candidates are synced, generated as drafts and scheduled 14+ days
-# ahead. Nothing is approved here. Alerts are printed as workflow warnings; a host that sends email
-# does that itself. Content then moves on by promotion (docs/promotion.md).
+# ahead. Putty holes the bot can play in about par are approved here; the others' drafts wait for an
+# admin. Alerts are printed as workflow warnings; a host that sends email does that itself. Content then
+# moves on by promotion (docs/promotion.md).
 # Off until the repository variable GAMES_DB_AUTOMATION is "on".
 
 on:
