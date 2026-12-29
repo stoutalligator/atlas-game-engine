@@ -21,6 +21,7 @@ import {
 import {
   type ItemId,
   type ShotResult,
+  type Swing,
   frameAt,
   simulate,
   swing,
@@ -47,6 +48,17 @@ export interface ShotSpec {
   curve?: number;
 }
 
+/** A shot of a saved round, played again from its own swing. */
+export interface SavedShot {
+  date: string;
+  variant: number;
+  item: ItemId;
+  from: Vec2;
+  swing: Swing;
+}
+
+export type AnyShot = ShotSpec | SavedShot;
+
 export type Angle = "chase" | "side" | "green" | "above";
 
 export const W = 540;
@@ -55,7 +67,7 @@ export const H = 960;
 const STEP = 1 / 60;
 
 interface Take {
-  spec: ShotSpec;
+  spec: AnyShot;
   hole: GolfHole;
   res: ShotResult;
   from: Vec2;
@@ -68,18 +80,22 @@ interface Take {
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The shot, and everything that moves in it. */
-export function takeOf(spec: ShotSpec): Take {
+export function takeOf(spec: AnyShot): Take {
   const hole = holeFor(spec.date, spec.variant);
-  const from = spec.back
-    ? { ...pointAlong(hole, Math.max(5, hole.length - spec.back)).p }
-    : { ...hole.tee };
-  const aim = Math.atan2(hole.pin.y - from.y, hole.pin.x - from.x) + spec.off;
-  const res = simulate(
-    hole,
-    from,
-    spec.item,
-    swing(aim, spec.power, { loft: spec.loft ?? 0.6, curve: spec.curve ?? 0 }),
-  );
+  const saved = "swing" in spec;
+  const from = saved
+    ? spec.from
+    : spec.back
+      ? { ...pointAlong(hole, Math.max(5, hole.length - spec.back)).p }
+      : { ...hole.tee };
+  const sw = saved
+    ? spec.swing
+    : swing(Math.atan2(hole.pin.y - from.y, hole.pin.x - from.x) + spec.off, spec.power, {
+        loft: spec.loft ?? 0.6,
+        curve: spec.curve ?? 0,
+      });
+  const aim = sw.aim;
+  const res = simulate(hole, from, spec.item, sw);
   const sh = showing(res, spec.item);
   const poses: ItemPose[] = [];
   const chase: Camera[] = [];
@@ -157,7 +173,7 @@ export function takeOf(spec: ShotSpec): Take {
 }
 
 const takes = new Map<string, Take>();
-export const take = (spec: ShotSpec): Take => {
+export const take = (spec: AnyShot): Take => {
   const key = JSON.stringify(spec);
   let t = takes.get(key);
   if (!t) {
@@ -187,7 +203,7 @@ async function courseFor(t: Take): Promise<Course> {
 }
 
 /** Draws a shot `el` seconds in from an angle; `now` is the film's own time (water, flag, weather). */
-export async function shoot(spec: ShotSpec, el: number, angle: Angle, now: number): Promise<void> {
+export async function shoot(spec: AnyShot, el: number, angle: Angle, now: number): Promise<void> {
   const t = take(spec);
   const c = await courseFor(t);
   const k = Math.max(0, Math.min(t.poses.length - 1, Math.round(el / STEP)));
@@ -206,11 +222,59 @@ export async function shoot(spec: ShotSpec, el: number, angle: Angle, now: numbe
   drawAids(ctx, t.hole, P, { now, obj: t.poses[k], spot: t.from, aim: null, guide: null });
 }
 
+/** A glide down the whole hole to its flag, `u` 0 … 1 of the way. */
+export async function fly(spec: AnyShot, u: number, now: number): Promise<void> {
+  const t = take(spec);
+  const { hole } = t;
+  const c = await courseFor(t);
+  const e = u * u * (3 - 2 * u);
+  /** The hole's line with its corners rounded off, and the lie of the land along it. */
+  const along = (s: number): [number, number, number] => {
+    const sum = [0, 0, 0];
+    for (let k = -4; k <= 4; k++) {
+      const q = pointAlong(hole, Math.max(-60, Math.min(hole.length, s + k * 12))).p;
+      sum[0] += q.x;
+      sum[1] += q.y;
+      sum[2] += groundZ(hole, q.x, q.y);
+    }
+    return sum.map((v) => v / 9) as [number, number, number];
+  };
+  const s = -40 + (hole.length - 5) * e;
+  const [x, y, z] = along(s);
+  const [ax, ay, az] = along(Math.min(hole.length, s + 100));
+  const up = z + 27 - 9 * e;
+  const cam: Camera = {
+    x,
+    y,
+    z: up,
+    yaw: Math.atan2(ay - y, ax - x),
+    pitch: Math.atan2(up - az, Math.max(20, Math.hypot(ax - x, ay - y))),
+  };
+  const P = makeProjector(cam, { w: W, h: H, focal: H * 0.95, cx: W / 2, cy: H * 0.46 });
+  c.setPin(0, 0, 0);
+  c.draw(P, null, now, null);
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  drawAids(ctx, hole, P, { now, obj: null, spot: hole.tee, aim: null, guide: null });
+}
+
+/** The frame just drawn, as one JPEG. */
+export function still(): string {
+  const out = document.createElement("canvas");
+  out.width = W * 2;
+  out.height = H * 2;
+  const o = out.getContext("2d") as CanvasRenderingContext2D;
+  if (course) o.drawImage(course.c.canvas, 0, 0, out.width, out.height);
+  o.drawImage(flat, 0, 0);
+  return out.toDataURL("image/jpeg", 0.93);
+}
+
 export { ctx, stage };
 Object.assign(window, {
   film: {
     shoot,
-    info: (s: ShotSpec) => {
+    fly,
+    still,
+    info: (s: AnyShot) => {
       const { res, hole } = take(s);
       return {
         outcome: res.outcome,

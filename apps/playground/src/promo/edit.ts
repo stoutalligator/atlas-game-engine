@@ -1,0 +1,481 @@
+import { EVENT_SFX, PLAY } from "../../../../packages/engine/src/games/putty/PuttyPlay";
+// Cuts filmed footage into a video: which clip shows when, and everything laid over it (captions that
+// follow the voice, item labels, the map, the end card), with the game's own sounds at their moments.
+// The timing is all in cut.json, so it can be fitted to a recorded voice without filming again.
+import { PuttyAudio, type Sfx } from "../../../../packages/engine/src/games/putty/audio";
+import { holeFor } from "../../../../packages/engine/src/games/putty/day";
+import { drawPlan } from "../../../../packages/engine/src/games/putty/holeRender";
+import {
+  type ItemId,
+  type Swing,
+  bagOf,
+  frameAt,
+  simulate,
+} from "../../../../packages/engine/src/games/putty/items";
+import { drawItemIcon } from "../../../../packages/engine/src/games/putty/sprites";
+import GUIDE from "./cut.json";
+
+interface Scene {
+  at: number;
+  to: number;
+  clip: string;
+  /** Moment of the clip it starts at, and how fast it plays. */
+  el: number;
+  rate: number;
+  kind: string;
+  shot?: number;
+}
+interface Clip {
+  name: string;
+  from: number;
+  to: number;
+  step: number;
+  frames: number;
+}
+interface Round {
+  date: string;
+  variant: number;
+  par: number;
+  strokes: number;
+  log: { item: ItemId; from: { x: number; y: number }; swing: Swing; far: number; left: number }[];
+}
+
+const W = 540;
+const H = 960;
+/** Clear of the buttons and text TikTok, Reels and Shorts lay over a video. */
+const TOP = 118;
+const CAPTION_Y = 640;
+const FONT = '"Inter Display", Inter, sans-serif';
+const YELLOW = "#ffe14d";
+const INK = "#0b2b1d";
+/** The cut fitted to a voice (promo-fit.py), or the guide one. */
+const CUT: typeof GUIDE = await fetch("/film/cut.json").then((r) => (r.ok ? r.json() : GUIDE));
+const scenes = CUT.scenes as Scene[];
+const names = CUT.names as Record<string, string>;
+
+const stage = document.getElementById("film") as HTMLDivElement;
+const cv = document.createElement("canvas");
+cv.width = W * 2;
+cv.height = H * 2;
+stage.append(cv);
+const ctx = cv.getContext("2d") as CanvasRenderingContext2D;
+
+const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+/** Springs from 0 to 1, a little past on the way. */
+const pop = (t: number) => (t <= 0 ? 0 : 1 - Math.exp(-13 * t) * Math.cos(15 * t));
+const font = (px: number, weight = 900) => {
+  ctx.font = `${weight} ${px}px ${FONT}`;
+};
+
+const [clips, round] = (await Promise.all(
+  ["/film/clips.json", "/film/round.json"].map((u) => fetch(u).then((r) => r.json())),
+)) as [Clip[], Round];
+const hole = holeFor(round.date, round.variant);
+const results = round.log.map((s) => simulate(hole, s.from, s.item, s.swing));
+
+const pictures = new Map<string, Promise<ImageBitmap>>();
+function picture(name: string, el: number): Promise<ImageBitmap> {
+  const c = clips.find((x) => x.name === name);
+  if (!c) throw new Error(`no clip ${name}`);
+  const k = clamp(Math.round((el - c.from) / c.step), 0, c.frames - 1);
+  const url = `/film/${name}/${String(k).padStart(4, "0")}.jpg`;
+  let p = pictures.get(url);
+  if (!p) {
+    p = fetch(url)
+      .then((r) => r.blob())
+      .then(createImageBitmap);
+    pictures.set(url, p);
+    // (A few at a time: they are large.)
+    const first = pictures.size > 12 && pictures.keys().next().value;
+    if (first) {
+      void pictures.get(first)?.then((b) => b.close());
+      pictures.delete(first);
+    }
+  }
+  return p;
+}
+
+function outlined(text: string, x: number, y: number, px: number, fill: string) {
+  font(px);
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(0,0,0,0.92)";
+  ctx.lineWidth = px * 0.22;
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = fill;
+  ctx.fillText(text, x, y);
+}
+
+/** A few words at a time, the one being said lit up. */
+function caption(t: number) {
+  const line = CUT.voice.find((v) => t >= v.at && t < v.to + 0.25);
+  if (!line) return;
+  const words = line.text.split(" ");
+  const cost = words.map((w) => w.length + 2 + (/[.?]$/.test(w) ? 5 : /,$/.test(w) ? 2 : 0));
+  const total = cost.reduce((a, b) => a + b, 0);
+  let sum = 0;
+  const starts = cost.map((c) => {
+    const s = line.at + ((line.to - line.at) * sum) / total;
+    sum += c;
+    return s;
+  });
+  // Broken after a stop, or once there's a line's worth.
+  const groups: number[][] = [[]];
+  words.forEach((w, i) => {
+    const g = groups[groups.length - 1];
+    g.push(i);
+    const long = g.map((k) => words[k]).join(" ").length;
+    const next = words[i + 1];
+    // (Never a word left by itself at the end of a phrase.)
+    const lone = !!next && /[.?,]$/.test(next) && long + next.length <= 27;
+    if (next && (/[.?,]$/.test(w) || (long + next.length > 17 && !lone))) groups.push([]);
+  });
+  const now = starts.reduce((a, s, i) => (t >= s ? i : a), 0);
+  const g = groups.find((x) => x.includes(now)) as number[];
+  const px = 45;
+  font(px);
+  const shown = g.map((i) => words[i].replace(/[.,]$/, "").toUpperCase());
+  const gap = 12;
+  // Wrapped if it's too wide for the clear middle of the screen.
+  const rows: number[][] = [[]];
+  let wide = 0;
+  shown.forEach((w, k) => {
+    const ww = ctx.measureText(w).width;
+    if (wide && wide + gap + ww > 410) {
+      rows.push([]);
+      wide = 0;
+    }
+    rows[rows.length - 1].push(k);
+    wide += (wide ? gap : 0) + ww;
+  });
+  const grow = 0.86 + 0.14 * pop(t - starts[g[0]]);
+  ctx.save();
+  ctx.translate(W / 2, CAPTION_Y);
+  ctx.scale(grow, grow);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  rows.forEach((row, r) => {
+    const ws = row.map((k) => ctx.measureText(shown[k]).width);
+    let x = -(ws.reduce((a, b) => a + b, 0) + gap * (row.length - 1)) / 2;
+    row.forEach((k, j) => {
+      outlined(shown[k], x, r * 54, px, g[k] === now ? YELLOW : "#fff");
+      x += ws[j] + gap;
+    });
+  });
+  ctx.restore();
+}
+
+/** An item's picture on a white disc. */
+function badge(item: ItemId, x: number, y: number, size: number, used = false) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha *= used ? 0.4 : 1;
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath();
+  ctx.arc(0, size * 0.05, size / 2, 0, 7);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.arc(0, 0, size / 2, 0, 7);
+  ctx.fill();
+  const s = size * 0.76;
+  ctx.translate(-s / 2, -s / 2);
+  drawItemIcon(ctx, item, s);
+  ctx.restore();
+}
+
+function pill(
+  text: string,
+  x: number,
+  y: number,
+  px: number,
+  bg: string,
+  fg: string,
+  left = false,
+) {
+  font(px, 800);
+  const w = ctx.measureText(text).width + px * 1.5;
+  const x0 = left ? x : x - w / 2;
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.roundRect(x0, y - px * 0.95, w, px * 1.9, px * 0.95);
+  ctx.fill();
+  ctx.fillStyle = fg;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x0 + px * 0.75, y + 1);
+  return w;
+}
+
+const nameOf = (i: number) => (names[round.log[i].item] ?? round.log[i].item).toUpperCase();
+
+/** When the opening line gets to the first club. */
+const namedAt = (s: Scene) => s.at + (s.to - s.at) * 0.76;
+
+/** The opening: each club slams in as it's named. */
+function hook(s: Scene, t: number) {
+  const i = s.shot ?? 0;
+  // The first is named late, once the line has got to it.
+  const from = i === 0 ? namedAt(s) : s.at;
+  const k = pop(t - from);
+  if (!k) return;
+  ctx.save();
+  ctx.translate(W / 2, 226);
+  ctx.scale(k, k);
+  ctx.rotate((1 - k) * -0.4);
+  badge(round.log[i].item, 0, 0, 190);
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = clamp((t - from) * 8);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  outlined(nameOf(i), W / 2, 362, 50, YELLOW);
+  ctx.restore();
+}
+
+/** The whole bag, dealt out over the flight down the hole; the ones used later stay lit. */
+function bag(s: Scene, t: number) {
+  const all = [...bagOf(hole)];
+  pill(`PAR ${round.par}  ·  ${Math.round(hole.length)} M`, W / 2, TOP + 12, 23, "#fff", INK);
+  all.forEach((item, i) => {
+    const k = pop(t - s.at - 0.25 - i * 0.09);
+    if (!k) return;
+    ctx.save();
+    ctx.translate(W / 2 + ((i % 5) - (i < 5 ? 2 : 1.5)) * 84, TOP + 96 + Math.floor(i / 5) * 86);
+    ctx.scale(k, k);
+    badge(item, 0, 0, 74);
+    ctx.restore();
+  });
+}
+
+/** Who's playing, which stroke, with what, and how far it went. */
+function shot(s: Scene, t: number) {
+  const i = s.shot ?? 0;
+  const first = scenes.find((x) => x.kind === "shot" && x.shot === i) as Scene;
+  const k = pop(t - first.at);
+  pill(CUT.tag, 32, TOP, 18, YELLOW, INK, true);
+  ctx.save();
+  ctx.translate(76, TOP + 74);
+  ctx.scale(k, k);
+  badge(round.log[i].item, 0, 0, 88);
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = clamp((t - first.at) * 6);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  outlined(nameOf(i), 134, TOP + 58, 32, "#fff");
+  outlined(`STROKE ${i + 1}`, 134, TOP + 94, 20, YELLOW);
+  ctx.restore();
+  // How far it has gone, counting up as it flies.
+  const res = results[i];
+  const el = Math.min(res.duration, s.el + (t - s.at) * s.rate);
+  const f = frameAt(res, el);
+  const { from, far } = round.log[i];
+  if (far < 20) return;
+  const gone = el >= res.duration ? far : Math.hypot(f.x - from.x, f.y - from.y);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  outlined(`${Math.round(gone)} m`, W / 2, 300, 66, "#fff");
+}
+
+const PATHS = ["#ffe14d", "#ff8a3d", "#ff5fa8", "#a78bfa", "#38bdf8"];
+
+/** The round on the hole's own map: how it was done. */
+function map(s: Scene, t: number) {
+  const u = t - s.at;
+  const k = pop(u);
+  const w = 250;
+  const h = 430;
+  ctx.fillStyle = "rgba(5,25,16,0.55)";
+  ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W / 2, 374);
+  ctx.scale(k, k);
+  ctx.translate(-w / 2, -h / 2);
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(0, 0, w, h, 22);
+  ctx.clip();
+  const at = drawPlan(ctx, hole, w, h, { ball: null, trail: [], aim: null });
+  results.forEach((res, i) => {
+    const f = clamp((u - 0.35 - i * 0.55) / 0.5);
+    if (!f) return;
+    ctx.strokeStyle = "rgba(0,0,0,0.45)";
+    for (const [lw, col] of [
+      [8, "rgba(0,0,0,0.45)"],
+      [5, PATHS[i % PATHS.length]],
+    ] as const) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      for (let j = 0; j <= 40; j++) {
+        const q = at(frameAt(res, (res.duration * f * j) / 40));
+        if (j) ctx.lineTo(q[0], q[1]);
+        else ctx.moveTo(q[0], q[1]);
+      }
+      ctx.stroke();
+    }
+  });
+  ctx.restore();
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, w, h, 22);
+  ctx.stroke();
+  round.log.forEach((l, i) => {
+    const kk = pop(u - 0.35 - i * 0.55);
+    if (!kk) return;
+    const a = at(l.from);
+    ctx.save();
+    // (Off to the side of the line, so the short last one doesn't sit on the pin.)
+    ctx.translate(a[0] + (i % 2 ? -52 : 52), a[1] - (i === round.log.length - 1 ? 6 : 24));
+    ctx.scale(kk, kk);
+    badge(l.item, 0, 0, 58);
+    ctx.restore();
+  });
+  ctx.restore();
+  const under = round.strokes - round.par;
+  const score = under <= -3 ? "ALBATROSS" : (["EAGLE", "BIRDIE", "PAR"][under + 2] ?? `+${under}`);
+  ctx.save();
+  const j = pop(u - 0.05);
+  ctx.translate(W / 2, TOP + 4);
+  ctx.scale(j, j);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  outlined(`${score}!`, 0, 0, 62, YELLOW);
+  ctx.restore();
+}
+
+const PINK = ["#ffe14d", "#ff5fa8", "#38bdf8", "#4ade80", "#fff"];
+/** Confetti from when the last shot drops. */
+function confetti(u: number) {
+  if (u < 0 || u > 2.6) return;
+  for (let i = 0; i < 70; i++) {
+    const r = (n: number) => ((Math.sin(i * 127.1 + n * 311.7) * 43758.5) % 1) + 0;
+    const vx = r(1) * 330;
+    const vy = -520 - Math.abs(r(2)) * 420;
+    const x = W / 2 + vx * u;
+    const y = 560 + vy * u + 640 * u * u;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(r(3) * 6 + u * 9 * r(4));
+    ctx.globalAlpha = clamp((2.6 - u) * 1.5);
+    ctx.fillStyle = PINK[i % PINK.length];
+    ctx.fillRect(-6, -3.5, 12, 7);
+    ctx.restore();
+  }
+}
+
+function end(s: Scene, t: number) {
+  const u = t - s.at;
+  ctx.fillStyle = "rgba(6,38,25,0.72)";
+  ctx.fillRect(0, 0, W, H);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.save();
+  ctx.translate(W / 2, 236);
+  const k = pop(u);
+  ctx.scale(k, k);
+  outlined("CAN YOU", 0, 0, 62, "#fff");
+  outlined(`BEAT ${round.strokes}?`, 0, 74, 84, YELLOW);
+  ctx.restore();
+  round.log.forEach((l, i) => {
+    const q = pop(u - 0.3 - i * 0.12);
+    if (!q) return;
+    ctx.save();
+    ctx.translate(W / 2 + (i - (round.log.length - 1) / 2) * 112, 420);
+    ctx.scale(q, q);
+    badge(l.item, 0, 0, 96);
+    ctx.restore();
+  });
+  const j = pop(u - 0.7);
+  if (j) {
+    ctx.save();
+    ctx.translate(W / 2, 532);
+    ctx.scale(j, j);
+    pill("games.study-atlas.com", 0, 0, 27, YELLOW, INK);
+    ctx.restore();
+  }
+}
+
+/** Draws the video at `t` seconds. */
+async function show(t: number, words = true): Promise<void> {
+  const s = scenes.find((x) => t >= x.at && t < x.to) ?? scenes[scenes.length - 1];
+  const img = await picture(s.clip, s.el + (t - s.at) * s.rate);
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.globalAlpha = 1;
+  // A small punch in at each cut, easing off.
+  const z = s.kind === "map" || s.kind === "end" ? 1 : 1 + 0.05 * Math.exp(-(t - s.at) * 7);
+  ctx.filter = s.kind === "map" || s.kind === "end" ? "blur(14px)" : "none";
+  ctx.drawImage(img, (W - W * z) / 2, (H - H * z) / 2, W * z, H * z);
+  ctx.filter = "none";
+  if (s.kind === "hook") hook(s, t);
+  else if (s.kind === "bag") bag(s, t);
+  else if (s.kind === "shot") shot(s, t);
+  else if (s.kind === "map") map(s, t);
+  else end(s, t);
+  confetti(t - CUT.quiet[1]);
+  if (words) caption(t);
+}
+
+/** The game's own sounds where the footage has them, as 16-bit stereo (base64). */
+async function sounds(): Promise<string> {
+  const rate = 44100;
+  const off = new OfflineAudioContext(1, Math.ceil(CUT.length * rate), rate);
+  const audio = new PuttyAudio();
+  const noise = off.createBuffer(1, rate, rate);
+  const d = noise.getChannelData(0);
+  for (let i = 0; i < rate; i++) d[i] = Math.random() * 2 - 1;
+  const master = off.createGain();
+  master.connect(off.destination);
+  Object.assign(audio, { ctx: off, master, noise });
+  const cues = new Map<number, [Sfx, number][]>();
+  const cue = (t: number, s: Sfx, k: number) => {
+    // (The browser can only stop on whole blocks of 128 samples.)
+    const at = Math.ceil((t * rate) / 128) * 128;
+    if (t >= 0 && t < CUT.length - 0.05) cues.set(at, [...(cues.get(at) ?? []), [s, k]]);
+  };
+  for (const s of scenes) {
+    if (s.kind !== "hook") cue(s.at, "whoosh", 0.12);
+    if (s.shot === undefined) continue;
+    const res = results[s.shot];
+    const until = s.el + (s.to - s.at) * s.rate;
+    if (s.el < 0.2) cue(s.at + 0.02, PLAY[res.item].sfx, 0.9);
+    for (const e of res.events) {
+      const fx = EVENT_SFX[e.kind];
+      if (fx && e.t >= s.el && e.t < until)
+        cue(s.at + (e.t - s.el) / s.rate, fx, clamp(e.speed / 12, 0.15));
+    }
+  }
+  const hooks = scenes.filter((s) => s.kind === "hook");
+  hooks.forEach((s, i) => cue(i ? s.at : namedAt(s), "thunk", 0.7));
+  cue(CUT.quiet[1], "ace", 1);
+  for (const s of scenes)
+    if (s.kind === "map") results.forEach((_, k) => cue(s.at + 0.35 + k * 0.55, "tap", 0.6));
+  for (const [at, list] of cues) {
+    const now = () => {
+      for (const [s, k] of list) audio.play(s, k);
+      if (at) void off.resume();
+    };
+    if (at) void off.suspend(at / rate).then(now);
+    else now();
+  }
+  const pcm = (await off.startRendering()).getChannelData(0);
+  const bytes = new Uint8Array(new Int16Array(pcm.map((v) => clamp(v, -1, 1) * 32767)).buffer);
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 0x8000)
+    out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(out);
+}
+
+await document.fonts.ready;
+Object.assign(window, {
+  edit: {
+    show,
+    sounds,
+    length: CUT.length,
+    quiet: CUT.quiet,
+    still: () => cv.toDataURL("image/jpeg", 0.95),
+  },
+});

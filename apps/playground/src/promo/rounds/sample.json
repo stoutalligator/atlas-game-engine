@@ -1,0 +1,60 @@
+{
+  "date": "2026-12-28",
+  "variant": 0,
+  "par": 4,
+  "strokes": 3,
+  "kit": 3,
+  "log": [
+    {
+      "item": "frisbee",
+      "from": { "x": 0, "y": 0 },
+      "swing": {
+        "aim": 1.488093883312771,
+        "power": 1,
+        "curve": -0.7,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": true
+      },
+      "outcome": "rest",
+      "cup": false,
+      "sec": 13.4,
+      "far": 204,
+      "left": 162.5
+    },
+    {
+      "item": "bow",
+      "from": { "x": -8.340268980741927, "y": 203.60136639106875 },
+      "swing": {
+        "aim": 1.4682431048577076,
+        "power": 1,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "outcome": "rest",
+      "cup": false,
+      "sec": 3.1,
+      "far": 156,
+      "left": 6.7
+    },
+    {
+      "item": "puck",
+      "from": { "x": 7.057121861017751, "y": 358.5979875676462 },
+      "swing": {
+        "aim": 1.356379587232764,
+        "power": 0.060986521272460056,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "outcome": "holed",
+      "cup": false,
+      "sec": 4.7,
+      "far": 7,
+      "left": 0.6
+    }
+  ]
+}
