@@ -1,18 +1,15 @@
 # The voice
 
-Working folder ROOT: `lib` = pip install onnxruntime kokoro-onnx soundfile faster-whisper, `lib4` = pyworld,
-`k` = the Kokoro model (Apache-2.0), `dl/wh` = Systran/faster-whisper-small.en, `s` = these files, `out` = the takes.
+One take of the whole script by a described person, with single lines said again where needed. Working folder ROOT:
+`dl/design` and `dl/base` = Qwen3-TTS 1.7B VoiceDesign and Base (Apache-2.0; `pip install qwen-tts`), `out` = the takes.
 
-1. `say.py ROOT part parts` speaks each phrase of `putty.json` eight ways and scores them (`pick.py`); `shout.py ROOT`
-   makes the birdie and the crowd. `picks.json` is the takes chosen.
-2. `../promo-build.py ROOT/out picks.json OUT` times the whole cut to them.
-3. `../promo-music.py`, `../promo-edit.cjs`, `../promo-mix.sh` make the video.
+1. `qwen.py ROOT NAME seeds threads [bf]` reads `text.json` in one go as the person in `voices.json`. About 4 minutes
+   a take. **The voice is `mid2`**; its take is `mid2-1`.
+2. `pickup.py ROOT` says changed lines again in that take's voice (the takes are named at the bottom of it). The
+   shout is always said on its own.
+3. `split.py ROOT/out splits.json OUT` cuts the takes at their own pauses. `shout.py` makes the crowd (Kokoro);
+   copy its `crowd*` into OUT.
+4. `../promo-build.py OUT OUT/picks.json CUT` times the video, then `promo-music.py`, `promo-edit.cjs`, `promo-mix.sh`.
 
-## The voice now: the whole script in one take
-
-1. `qwen.py ROOT NAME seeds threads [bf]` reads `text.json` in one go as the person described in `voices.json`, with
-   Qwen3-TTS VoiceDesign (Apache-2.0; `pip install qwen-tts`, the model in `ROOT/dl/design`). About 4 minutes a take.
-   The one used is `mid1`.
-2. `pickup.py` says single lines again in the voice of a take (Qwen3-TTS Base, in `ROOT/dl/base`): the birdie.
-3. `split.py` cuts the take at its own pauses (`splits.json`), and `promo-build.py` times the video to it, keeping
-   those pauses wherever the picture allows. `crowd.json` and the crowd come from `shout.py`.
+Listen to words spelled one way and said two (bow, lead, live): a transcript can't tell them apart. Spell them by
+sound in `text.json` ("boh").

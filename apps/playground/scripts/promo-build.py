@@ -78,7 +78,7 @@ say("7-0", win + 0.03)
 recap = win + max(dur["7-0"] + 0.25, 1.75)
 t = say("8-0", recap + 0.1)
 last = max(t + 0.1, recap + 2.4)
-t = say("9-0", last + 0.12)
+t = say("9-0", max(last + 0.12, t + gap("9-0", 0)))
 t = say("9-1", t + gap("9-1", 0.12))
 length = t + 1.0
 

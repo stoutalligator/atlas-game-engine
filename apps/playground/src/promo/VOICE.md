@@ -6,7 +6,9 @@
 4. Par four. Disc first. Two hundred and four meters!
 5. Now the bow... It's on the green!
 6. One shot left for a birdie. Let's go with... a hockey puck!
-7. It slides... it slides... and it's in!
+7. It's going... it's going... and in!
 8. BIRDIE!
 9. Think you can beat three shots on a par four?
-10. Today's holes are free. Just go to games.study-atlas.com.
+10. It's a free to play game at games.study-atlas.com.
+
+Written for the voice, "bow" is spelled "boh" (or it says the other one) and the address is spelled out.

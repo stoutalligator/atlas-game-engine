@@ -140,7 +140,10 @@ function caption(t: number) {
     const next = words[i + 1];
     // (Never a word left by itself at the end of a phrase.)
     const lone = !!next && /[.?!,]$/.test(next) && long + next.length <= 27;
-    if (next && (/[.?!,]$/.test(w) || (long + next.length > 17 && !lone))) groups.push([]);
+    // (Nor "a" or "the" at the end of a line.)
+    const small =
+      !!next && /^(a|an|the)$/i.test(next) && long + 2 + (words[i + 2]?.length ?? 0) > 17;
+    if (next && (/[.?!,]$/.test(w) || small || (long + next.length > 17 && !lone))) groups.push([]);
   });
   const now = starts.reduce((a, s, i) => (t >= s ? i : a), 0);
   const g = groups.find((x) => x.includes(now)) as number[];
