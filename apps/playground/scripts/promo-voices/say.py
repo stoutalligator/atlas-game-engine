@@ -1,17 +1,20 @@
-"""Says new lines in the host's voice: say.py MODEL OUT lines.json [seed]
+"""Says new lines in the host's voice: say.py MODEL OUT story.json|lines.json [seed] [takes] [passage,…]
 
-lines.json: {"name": "what to say", …}. Each is said four times (OUT/name-0.wav … -3.wav) so the best can be kept.
+From a story it says each passage of its script (OUT/<story>-<passage>-0.wav …), or only those listed.
+lines.json is {"name": "what to say", …}. Each is said a few times (OUT/name-0.wav …, 4 unless told) so the best can be kept.
 MODEL is a folder with Qwen3-TTS-12Hz-1.7B-Base. About a minute for ten short lines on four cores.
 """
 import json
 import os
+import re
 import sys
 
 import soundfile as sf
 import torch
 from qwen_tts import Qwen3TTSModel
 
-model, out, lines, *seed = sys.argv[1:]
+model, out, lines, *more = sys.argv[1:]
+seed, takes = more[:1], int(more[1]) if len(more) > 1 else 4
 torch.set_num_threads(os.cpu_count() or 4)
 torch.manual_seed(int(seed[0]) if seed else 1)
 m = Qwen3TTSModel.from_pretrained(model, device_map="cpu", dtype=torch.bfloat16)
@@ -23,9 +26,19 @@ host = m.create_voice_clone_prompt(
     "and it's in! BIRDIE!!! Think you can beat three shots on a par four?",
 )[0]
 os.makedirs(out, exist_ok=True)
-for name, text in json.load(open(lines)).items():
+story = json.load(open(lines))
+if "script" in story:
+    base = os.path.basename(lines).removesuffix(".json")
+    story = {f"{base}-{k}": " ".join(v) for k, v in story["script"].items() if len(more) < 3 or k in more[2].split(",")}
+for name, text in story.items():
+    # Words he'd otherwise get wrong, and three marks for a shout.
+    text = re.sub(r"games\.study-atlas\.com", "games dot study atlas dot com", text)
+    text = re.sub(r"\bbow\b", "boh", text).replace("Bow", "Boh")
+    text = re.sub(r"\*(.*)!$", r"\1!!!", text)
+    if "-shout" in name:
+        text = re.sub(r"!$", "!!!", text)
     said, r = m.generate_voice_clone(
-        text=[text] * 4, language=["English"] * 4, voice_clone_prompt=[host] * 4,
+        text=[text] * takes, language=["English"] * takes, voice_clone_prompt=[host] * takes,
         max_new_tokens=60 + 2 * len(text), temperature=0.95)
     for i, y in enumerate(said):
         sf.write(f"{out}/{name}-{i}.wav", y, r)

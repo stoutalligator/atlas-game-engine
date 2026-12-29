@@ -1,0 +1,333 @@
+{
+  "shots": {
+    "golf": {
+      "date": "2027-11-13",
+      "variant": 0,
+      "item": "driver",
+      "from": {
+        "x": 0,
+        "y": 0
+      },
+      "swing": {
+        "aim": 1.3020932278961275,
+        "power": 0.35,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 84.6,
+      "sec": 4.04,
+      "par": 5,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 2.29,
+        "bounce": 3.01
+      }
+    },
+    "ice": {
+      "date": "2033-06-03",
+      "variant": 0,
+      "item": "puck",
+      "from": {
+        "x": 0,
+        "y": 0
+      },
+      "swing": {
+        "aim": 1.377736637481598,
+        "power": 1.0474172902526335,
+        "curve": 0,
+        "loft": 0.4191624561324716,
+        "spiral": 1,
+        "bendsBack": true
+      },
+      "far": 132,
+      "sec": 12.22,
+      "par": 5,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 1.89,
+        "bounce": 2.34
+      }
+    },
+    "fire": {
+      "date": "2028-12-29",
+      "variant": 0,
+      "item": "javelin",
+      "from": {
+        "x": 119.59414227463348,
+        "y": 421.9902457543274
+      },
+      "swing": {
+        "aim": 0.9651026609593304,
+        "power": 0.9250359337544068,
+        "curve": 0,
+        "loft": 0.806228000111878,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 91.1,
+      "sec": 3.95,
+      "par": 5,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 3.95
+      }
+    },
+    "sea": {
+      "date": "2032-01-25",
+      "variant": 0,
+      "item": "football",
+      "from": {
+        "x": 82.63455075140914,
+        "y": 397.0552772318876
+      },
+      "swing": {
+        "aim": 1.6822983631646593,
+        "power": 0.9972996382974089,
+        "curve": 0,
+        "loft": 0.2606023559346795,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 56.8,
+      "sec": 6.18,
+      "par": 5,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 2.87,
+        "bounce": 4.38
+      }
+    },
+    "moon": {
+      "date": "2029-04-20",
+      "variant": 0,
+      "item": "driver",
+      "from": {
+        "x": 0,
+        "y": 0
+      },
+      "swing": {
+        "aim": 1.6288581349311397,
+        "power": 1.0489165084902197,
+        "curve": 0,
+        "loft": 0.3492118420079351,
+        "spiral": 1,
+        "bendsBack": true
+      },
+      "far": 501.1,
+      "sec": 19.4,
+      "par": 4,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 12.85,
+        "bounce": 14.39
+      }
+    },
+    "sky": {
+      "date": "2027-10-23",
+      "variant": 0,
+      "item": "lacrosse",
+      "from": {
+        "x": -6.403566419812185,
+        "y": 441.0274346657011
+      },
+      "swing": {
+        "aim": 1.6093883143285308,
+        "power": 0.6096505627501756,
+        "curve": 0,
+        "loft": 0.5035931559279562,
+        "spiral": 1,
+        "bendsBack": true
+      },
+      "far": 89.6,
+      "sec": 8.72,
+      "par": 5,
+      "outcome": "holed",
+      "events": {
+        "launch": 0,
+        "land": 3.04,
+        "bounce": 4.32
+      }
+    }
+  },
+  "script": {
+    "a": [
+      "This is golf.",
+      "This is also golf.",
+      "Hockey puck on a glacier.",
+      "Javelin into a volcano.",
+      "Football...",
+      "at the bottom of the ocean.",
+      "And yes, you can play on the Moon.",
+      "That's five hundred meters!"
+    ],
+    "b": [
+      "There are new holes every day,",
+      "and you never know where you'll end up.",
+      "Last shot, up in the sky islands.",
+      "Don't fall off... don't fall off..."
+    ],
+    "shout": ["Don't fall off...", "IT'S IN!"],
+    "c": ["See where today's holes are, at", "games.study-atlas.com."]
+  },
+  "scenes": [
+    {
+      "shot": "golf",
+      "angle": "chase",
+      "el": [0, 1.8],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "plain": true
+      },
+      "min": 1.3
+    },
+    {
+      "shot": "ice",
+      "angle": "chase",
+      "el": [0, 5],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "plain": true,
+        "sub": "GLACIER"
+      },
+      "min": 1.2
+    },
+    {
+      "shot": "ice",
+      "angle": "chase",
+      "el": "on",
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "plain": true,
+        "sub": "GLACIER"
+      },
+      "min": 1.5
+    },
+    {
+      "shot": "fire",
+      "angle": "chase",
+      "el": [0, 2.4],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "plain": true,
+        "sub": "VOLCANO"
+      },
+      "min": 2
+    },
+    {
+      "shot": "sea",
+      "angle": "chase",
+      "el": [0, 3.4],
+      "says": 2,
+      "over": {
+        "kind": "shot",
+        "plain": true,
+        "sub": "OCEAN FLOOR"
+      },
+      "min": 2.4
+    },
+    {
+      "shot": "moon",
+      "angle": "chase",
+      "el": [0, 8.4],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "THE MOON"
+      },
+      "min": 2.6
+    },
+    {
+      "shot": "moon",
+      "angle": "chase",
+      "el": "on",
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "THE MOON"
+      },
+      "min": 1.9
+    },
+    {
+      "shot": 0,
+      "angle": 0,
+      "el": 0,
+      "says": 2,
+      "over": {
+        "kind": "title",
+        "text": ""
+      },
+      "cuts": [["ice", "fly", 0.3, 0.62], ["fire", "fly", 0.45, 0.75], ["sea", "fly", 0.3, 0.6]],
+      "min": 3.6
+    },
+    {
+      "shot": "sky",
+      "angle": "fly",
+      "el": [0.45, 1],
+      "says": 1,
+      "over": {
+        "kind": "title",
+        "text": ""
+      },
+      "min": 2.4
+    },
+    {
+      "shot": "sky",
+      "angle": "chase",
+      "el": [0, 3.2],
+      "over": {
+        "kind": "shot",
+        "sub": "SKY ISLANDS"
+      },
+      "min": 1.7,
+      "quiet": true
+    },
+    {
+      "shot": "sky",
+      "angle": "green",
+      "el": [3.4, 8.7],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "SKY ISLANDS"
+      },
+      "min": 3.4,
+      "late": 0.2
+    },
+    {
+      "shot": "sky",
+      "angle": "green",
+      "el": 8.75,
+      "says": 1,
+      "over": {
+        "kind": "win",
+        "text": "IT'S IN!"
+      },
+      "min": 1.9,
+      "drop": true
+    },
+    {
+      "shot": "moon",
+      "angle": "fly",
+      "el": [0.1, 0.4],
+      "says": 2,
+      "over": {
+        "kind": "end",
+        "small": "WHERE WILL",
+        "text": "YOU PLAY?",
+        "shots": ["ice", "fire", "sea", "moon", "sky"]
+      },
+      "tail": 1
+    }
+  ]
+}

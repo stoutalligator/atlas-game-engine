@@ -1,54 +1,84 @@
+// Cuts filmed footage into a video: everything laid over it (captions that follow the voice, item labels,
+// scores, maps, the end card), with the game's own sounds at their moments. What shows when is all in the
+// cut promo-build.py makes from a story, so nothing here knows which video it is.
 import { EVENT_SFX, PLAY } from "../../../../packages/engine/src/games/putty/PuttyPlay";
-// Cuts filmed footage into a video: which clip shows when, and everything laid over it (captions that
-// follow the voice, item labels, the map, the end card), with the game's own sounds at their moments.
-// The timing is all in cut.json, so it can be fitted to a recorded voice without filming again.
 import { PuttyAudio, type Sfx } from "../../../../packages/engine/src/games/putty/audio";
 import { holeFor } from "../../../../packages/engine/src/games/putty/day";
+import type { GolfHole } from "../../../../packages/engine/src/games/putty/hole";
 import { drawPlan } from "../../../../packages/engine/src/games/putty/holeRender";
 import {
   type ItemId,
+  type ShotResult,
   type Swing,
   bagOf,
   frameAt,
   simulate,
 } from "../../../../packages/engine/src/games/putty/items";
 import { drawItemIcon } from "../../../../packages/engine/src/games/putty/sprites";
-import GUIDE from "./cut.json";
 
+type Team = "red" | "blue";
+interface Shot {
+  date: string;
+  variant: number;
+  item: ItemId;
+  from: { x: number; y: number };
+  swing: Swing;
+  /** Whose it is, in a match. */
+  team?: Team;
+  /** Metres it went, and its name on screen. */
+  far: number;
+  name: string;
+}
+/** What's laid over a scene. */
+interface Over {
+  kind: "none" | "hook" | "title" | "bag" | "shot" | "pick" | "options" | "win" | "map" | "end";
+  /** Shot: the line under the name. */
+  sub?: string;
+  /** Shot, hook: no metres counted up. */
+  plain?: boolean;
+  /** A big word stamped on, `stampAt` seconds in. */
+  stamp?: string;
+  stampAt?: number;
+  /** Hook, win, map, end: the words. */
+  text?: string;
+  small?: string;
+  /** Map: whose shots. Pick: the ones already played, then the one it stops on. */
+  shots?: string[];
+  /** Pick: when the bag starts to go round, and stops (seconds in). */
+  spin?: number;
+  reveal?: number;
+  /** Options: the choices, and the one now being shown (0 …) with how it went. */
+  options?: ItemId[];
+  names?: string[];
+  on?: number;
+  fate?: (boolean | null)[];
+  count?: boolean;
+  /** Win: a bad one. */
+  sad?: boolean;
+  color?: Team;
+}
 interface Scene {
   at: number;
   to: number;
-  clip: string;
-  /** Moment of the clip it starts at, and how fast it plays. */
+  shot: string;
+  angle: string;
+  /** Moment of the shot it starts at, and how fast it plays. */
   el: number;
   rate: number;
-  kind: string;
-  shot?: number;
-  /** The bag: when it's dealt, and how long the game's name shows first (seconds in). */
-  deal?: number;
-  title?: number;
-  /** Choosing what's next: when the bag starts to spin, and when it stops. */
-  spin?: number;
-  reveal?: number;
+  over: Over;
+  /** The score kept at the top: strokes for red and blue, or for each hole. */
+  hud?: { duel?: [number, number]; holes?: (number | null)[]; pars?: number[] };
+  /** When each thing said in it starts, seconds into the video. */
+  says: number[];
 }
-interface Line {
-  at: number;
-  to: number;
-  text: string;
-}
-interface Clip {
-  name: string;
-  from: number;
-  to: number;
-  step: number;
-  frames: number;
-}
-interface Round {
-  date: string;
-  variant: number;
-  par: number;
-  strokes: number;
-  log: { item: ItemId; from: { x: number; y: number }; swing: Swing; far: number; left: number }[];
+interface Cut {
+  length: number;
+  tag: string;
+  /** When the drums stop, and when everything lands. */
+  quiet: [number, number];
+  shots: Record<string, Shot>;
+  voice: { at: number; to: number; text: string }[];
+  scenes: Scene[];
 }
 
 const W = 540;
@@ -59,12 +89,11 @@ const CAPTION_Y = 640;
 const FONT = '"Inter Display", Inter, sans-serif';
 const YELLOW = "#ffe14d";
 const INK = "#0b2b1d";
-/** The cut fitted to a voice (promo-fit.py), or the guide one. */
-const CUT: typeof GUIDE = await fetch("/film/cut.json").then((r) => (r.ok ? r.json() : GUIDE));
-const scenes = CUT.scenes as Scene[];
-/** What's said when: a sentence at a time where that's known. */
-const lines = (CUT.voice as (Line & { parts?: Line[] })[]).flatMap((v) => v.parts ?? [v]);
-const names = CUT.names as Record<string, string>;
+const TEAM: Record<Team, string> = { red: "#ff3b30", blue: "#2f7bff" };
+
+const CUT = (await fetch("/film/cut.json").then((r) => r.json())) as Cut;
+const { scenes, shots } = CUT;
+const lines = CUT.voice;
 
 const stage = document.getElementById("film") as HTMLDivElement;
 const cv = document.createElement("canvas");
@@ -80,33 +109,26 @@ const font = (px: number, weight = 900) => {
   ctx.font = `${weight} ${px}px ${FONT}`;
 };
 
-const [clips, round] = (await Promise.all(
-  ["/film/clips.json", "/film/round.json"].map((u) => fetch(u).then((r) => r.json())),
-)) as [Clip[], Round];
-const hole = holeFor(round.date, round.variant);
-const results = round.log.map((s) => simulate(hole, s.from, s.item, s.swing));
-
-const pictures = new Map<string, Promise<ImageBitmap>>();
-function picture(name: string, el: number): Promise<ImageBitmap> {
-  const c = clips.find((x) => x.name === name);
-  if (!c) throw new Error(`no clip ${name}`);
-  const k = clamp(Math.round((el - c.from) / c.step), 0, c.frames - 1);
-  const url = `/film/${name}/${String(k).padStart(4, "0")}.jpg`;
-  let p = pictures.get(url);
-  if (!p) {
-    p = fetch(url)
-      .then((r) => r.blob())
-      .then(createImageBitmap);
-    pictures.set(url, p);
-    // (A few at a time: they are large.)
-    const first = pictures.size > 12 && pictures.keys().next().value;
-    if (first) {
-      void pictures.get(first)?.then((b) => b.close());
-      pictures.delete(first);
-    }
+const holes = new Map<string, GolfHole>();
+const holeOf = (s: Shot): GolfHole => {
+  const key = `${s.date}~${s.variant}`;
+  let h = holes.get(key);
+  if (!h) {
+    h = holeFor(s.date, s.variant);
+    holes.set(key, h);
   }
-  return p;
-}
+  return h;
+};
+const results = new Map<string, ShotResult>();
+const resultOf = (id: string): ShotResult => {
+  let r = results.get(id);
+  if (!r) {
+    const s = shots[id];
+    r = simulate(holeOf(s), s.from, s.item, s.swing);
+    results.set(id, r);
+  }
+  return r;
+};
 
 function outlined(text: string, x: number, y: number, px: number, fill: string) {
   font(px);
@@ -182,8 +204,27 @@ function caption(t: number) {
   ctx.restore();
 }
 
-/** An item's picture on a white disc. */
-function badge(item: ItemId, x: number, y: number, size: number, used = false) {
+/** Middle of the screen, scaled in. */
+function at(x: number, y: number, k: number, draw: () => void) {
+  if (!k) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  draw();
+  ctx.restore();
+}
+
+/** As big as asked, or as fits across. */
+function fitted(text: string, y: number, px: number, fill: string, wide = W - 44) {
+  font(100);
+  const fit = Math.min(px, wide / (ctx.measureText(text).width / 100 + 0.22));
+  outlined(text, 0, y, fit, fill);
+}
+
+/** An item's picture on a white disc, ringed in its team's colour. */
+function badge(item: ItemId, x: number, y: number, size: number, used = false, team?: Team) {
   ctx.save();
   ctx.translate(x, y);
   ctx.globalAlpha *= used ? 0.4 : 1;
@@ -195,6 +236,11 @@ function badge(item: ItemId, x: number, y: number, size: number, used = false) {
   ctx.beginPath();
   ctx.arc(0, 0, size / 2, 0, 7);
   ctx.fill();
+  if (team) {
+    ctx.strokeStyle = TEAM[team];
+    ctx.lineWidth = size * 0.09;
+    ctx.stroke();
+  }
   const s = size * 0.76;
   ctx.translate(-s / 2, -s / 2);
   drawItemIcon(ctx, item, s);
@@ -224,130 +270,165 @@ function pill(
   return w;
 }
 
-const nameOf = (i: number) => (names[round.log[i].item] ?? round.log[i].item).toUpperCase();
+/** The first scene of a run that shows the same thing, so its label doesn't bounce in again. */
+const startOf = (s: Scene, same: (x: Scene) => boolean) => {
+  let i = scenes.indexOf(s);
+  while (i > 0 && same(scenes[i - 1])) i--;
+  return scenes[i];
+};
 
-/** When the opening line gets to the first club. */
-const namedAt = (_: Scene) => CUT.named;
-
-/** The opening: each club slams in as it's named. */
-function hook(s: Scene, t: number) {
-  const i = s.shot ?? 0;
-  // The first is named late, once the line has got to it.
-  const from = i === 0 ? namedAt(s) : s.at;
-  const k = pop(t - from);
-  if (!k) return;
-  ctx.save();
-  ctx.translate(W / 2, 226);
-  ctx.scale(k, k);
-  ctx.rotate((1 - k) * -0.4);
-  badge(round.log[i].item, 0, 0, 190);
-  ctx.restore();
-  ctx.save();
-  ctx.globalAlpha = clamp((t - from) * 8);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  outlined(nameOf(i), W / 2, 362, 50, YELLOW);
-  ctx.restore();
+/** The score along the top. */
+function hud(s: Scene, t: number) {
+  const h = s.hud;
+  if (!h) return;
+  const before = scenes[scenes.indexOf(s) - 1]?.hud;
+  const y = TOP - 4;
+  if (h.duel)
+    for (const [i, team] of (["red", "blue"] as const).entries()) {
+      const fresh = before?.duel && before.duel[i] !== h.duel[i];
+      const k = fresh ? 0.6 + 0.4 * pop(t - s.at) : 1;
+      const x = W / 2 + (i ? 112 : -112);
+      ctx.fillStyle = TEAM[team];
+      ctx.beginPath();
+      ctx.roundRect(x - 104, y - 28, 208, 56, 28);
+      ctx.fill();
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "left";
+      font(28);
+      ctx.fillStyle = "#fff";
+      ctx.fillText(team.toUpperCase(), x - 80, y + 2);
+      at(x + 72, y + 1, k, () => {
+        font(44);
+        ctx.fillStyle = "#fff";
+        ctx.fillText(String(h.duel?.[i]), 0, 2);
+      });
+    }
+  if (h.holes) {
+    const boxes = [...h.holes.map((v, i) => ({ v, name: `PAR ${h.pars?.[i]}`, sum: false }))];
+    boxes.push({ v: h.holes.reduce((a: number, b) => a + (b ?? 0), 0), name: "TOTAL", sum: true });
+    boxes.forEach(({ v, name, sum }, i) => {
+      const x = W / 2 + (i - 1.5) * 112;
+      const old = sum
+        ? before?.holes?.reduce((a: number, b) => a + (b ?? 0), 0)
+        : before?.holes?.[i];
+      const k = before && old !== v ? 0.5 + 0.5 * pop(t - s.at) : 1;
+      ctx.fillStyle = sum ? YELLOW : "rgba(255,255,255,0.95)";
+      ctx.beginPath();
+      ctx.roundRect(x - 50, y - 34, 100, 74, 16);
+      ctx.fill();
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      font(16, 800);
+      ctx.fillStyle = INK;
+      ctx.fillText(name, x, y - 17);
+      at(x, y + 16, k, () => {
+        font(40);
+        ctx.fillStyle = INK;
+        ctx.fillText(v === null ? "–" : String(v), 0, 2);
+      });
+    });
+  }
 }
 
-/** The whole bag, dealt out over the flight down the hole; the ones used later stay lit. */
-function bag(s: Scene, t: number) {
-  const all = [...bagOf(hole)];
-  const u = t - s.at;
-  if (s.title && u < s.title + 0.2) {
-    const k = pop(u - 0.05) * clamp((s.title + 0.2 - u) * 5);
-    ctx.save();
-    ctx.translate(W / 2, 300);
-    ctx.scale(k, k);
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    outlined("PUTTY", 0, 0, 128, YELLOW);
-    ctx.restore();
-    return;
-  }
-  pill(`PAR ${round.par}  ·  ${Math.round(hole.length)} M`, W / 2, TOP + 12, 23, "#fff", INK);
-  all.forEach((item, i) => {
-    const k = pop(u - (s.deal ?? 0.25) - i * 0.09);
-    if (!k) return;
-    ctx.save();
-    const x = W / 2 + ((i % 5) - (i < 5 ? 2 : 1.5)) * 84;
-    const y = TOP + 96 + Math.floor(i / 5) * 86;
-    ctx.translate(x, y);
-    ctx.scale(k, k);
-    badge(item, 0, 0, 74);
-    ctx.restore();
+/** A word stamped across the picture. */
+function stamp(s: Scene, t: number) {
+  const { stamp: text, stampAt = 0 } = s.over;
+  if (!text || t < s.at + stampAt) return;
+  const u = t - s.at - stampAt;
+  at(W / 2, 470, 1 + 1.1 * Math.exp(-u * 18), () => {
+    ctx.rotate(-0.06);
+    ctx.globalAlpha = clamp(u * 12);
+    fitted(text, 0, 84, YELLOW);
   });
 }
 
-/** Who's playing, which stroke, with what, and how far it went. */
+/** An opening flash: what was played, slammed in, or just words. */
+function hook(s: Scene, t: number) {
+  const { text, small } = s.over;
+  const u = t - s.at;
+  if (text) {
+    at(W / 2, 270, 0.5 + 0.5 * pop(u), () => fitted(text, 0, 92, YELLOW));
+    if (small) at(W / 2, 356, pop(u - 0.15), () => fitted(small, 0, 50, "#fff"));
+    return;
+  }
+  const shot = shots[s.shot];
+  at(W / 2, 226, pop(u), () => badge(shot.item, 0, 0, 190, false, shot.team));
+  at(W / 2, 362, clamp(u * 8), () => fitted(shot.name, 0, 50, YELLOW));
+}
+
+/** The whole bag, dealt out over the flight down the hole. */
+function bag(s: Scene, t: number) {
+  const hole = holeOf(shots[s.shot]);
+  const u = t - s.at;
+  const y0 = TOP + (s.hud ? 74 : 12);
+  pill(`PAR ${hole.par}  ·  ${Math.round(hole.length)} M`, W / 2, y0, 23, "#fff", INK);
+  [...bagOf(hole)].forEach((item, i) =>
+    at(
+      W / 2 + ((i % 5) - (i < 5 ? 2 : 1.5)) * 84,
+      y0 + 84 + Math.floor(i / 5) * 86,
+      pop(u - 0.15 - i * 0.09),
+      () => badge(item, 0, 0, 74),
+    ),
+  );
+}
+
+/** Which item, which stroke, and how far it went. */
 function shot(s: Scene, t: number) {
-  const i = s.shot ?? 0;
-  const first = scenes.find((x) => x.kind === "shot" && x.shot === i) as Scene;
-  const k = pop(t - first.at);
-  pill(CUT.tag, 32, TOP, 18, YELLOW, INK, true);
-  ctx.save();
-  ctx.translate(76, TOP + 74);
-  ctx.scale(k, k);
-  badge(round.log[i].item, 0, 0, 88);
-  ctx.restore();
+  const id = s.shot;
+  const { item, name, team, from, far } = shots[id];
+  const first = startOf(s, (x) => x.over.kind === "shot" && x.shot === id);
+  const y = s.hud ? TOP + 4 : TOP;
+  if (!s.hud && CUT.tag) pill(CUT.tag, 32, TOP, 18, YELLOW, INK, true);
+  at(76, y + 82, pop(t - first.at), () => badge(item, 0, 0, 88, false, team));
   ctx.save();
   ctx.globalAlpha = clamp((t - first.at) * 6);
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  outlined(nameOf(i), 134, TOP + 58, 32, "#fff");
-  outlined(`STROKE ${i + 1}`, 134, TOP + 94, 20, YELLOW);
+  outlined(name, 134, y + (s.over.sub ? 66 : 82), 32, "#fff");
+  if (s.over.sub) outlined(s.over.sub, 134, y + 102, 20, YELLOW);
   ctx.restore();
-  // How far it has gone, counting up as it flies.
-  const res = results[i];
+  if (far < 3 || s.over.plain) return;
+  // Counting up as it flies.
+  const res = resultOf(id);
   const el = Math.min(res.duration, s.el + (t - s.at) * s.rate);
   const f = frameAt(res, el);
-  const { from, far } = round.log[i];
-  if (far < 20) return;
   const gone = el >= res.duration ? far : Math.hypot(f.x - from.x, f.y - from.y);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  outlined(`${Math.round(gone)} m`, W / 2, 300, 66, "#fff");
+  outlined(`${Math.round(gone)} m`, W / 2, s.hud ? 324 : 308, 66, "#fff");
 }
 
-/** One stroke left: what's still in the bag goes round, and stops on the last item. */
+/** What's still in the bag goes round, and stops on the next item. */
 function pick(s: Scene, t: number) {
   const u = t - s.at;
-  const { spin = 0, reveal = 1 } = s;
-  const last = round.log.length - 1;
-  const gone = round.log.slice(0, last).map((l) => l.item);
-  const left = [...bagOf(hole)].filter((i) => !gone.includes(i));
-  pill(CUT.tag, 32, TOP, 18, YELLOW, INK, true);
+  const { spin = 0, reveal = 1, shots: ids = [] } = s.over;
+  const played = ids.map((i) => shots[i]);
+  const next = played[played.length - 1];
+  const gone = played.slice(0, -1).map((l) => l.item);
+  const left = [...bagOf(holeOf(next))].filter((i) => !gone.includes(i));
+  if (!s.hud && CUT.tag) pill(CUT.tag, 32, TOP, 18, YELLOW, INK, true);
   if (u < spin) {
-    // Two strokes gone, one to go.
-    round.log.forEach((l, i) => {
-      const k = pop(u - 0.1 - i * 0.14);
-      if (!k) return;
-      ctx.save();
-      ctx.translate(W / 2 + (i - last / 2) * 128, 270);
-      ctx.scale(k, k);
-      if (i < last) badge(l.item, 0, 0, 104, true);
-      else {
+    // Gone, and one to go.
+    played.forEach((l, i) =>
+      at(W / 2 + (i - gone.length / 2) * 128, 270, pop(u - 0.1 - i * 0.14), () => {
+        if (i < gone.length) return badge(l.item, 0, 0, 104, true);
         ctx.fillStyle = YELLOW;
         ctx.beginPath();
         ctx.arc(0, 0, 58 + 4 * Math.sin(u * 9), 0, 7);
         ctx.fill();
         font(70);
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
         ctx.fillStyle = INK;
         ctx.fillText("?", 0, 4);
-      }
-      ctx.restore();
-    });
+      }),
+    );
     return;
   }
   const on = u >= reveal;
   // Slowing down as it nears the end.
   const q = clamp((u - spin) / Math.max(0.1, reveal - spin));
   const steps = Math.max(4, Math.round((reveal - spin) * 11));
-  const n = left.indexOf(round.log[last].item) - steps + Math.floor((1 - (1 - q) ** 1.7) * steps);
-  const item = on ? round.log[last].item : left[((n % left.length) + left.length) % left.length];
-  const k = on ? 0.75 + 0.45 * pop(u - reveal) : 0.85;
+  const n = left.indexOf(next.item) - steps + Math.floor((1 - (1 - q) ** 1.7) * steps);
+  const item = on ? next.item : left[((n % left.length) + left.length) % left.length];
   if (on) {
     const b = clamp((u - reveal) / 0.45);
     ctx.strokeStyle = `rgba(255,225,77,${1 - b})`;
@@ -356,29 +437,78 @@ function pick(s: Scene, t: number) {
     ctx.arc(W / 2, 262, 100 + b * 210, 0, 7);
     ctx.stroke();
   }
-  ctx.save();
-  ctx.translate(W / 2, 262);
-  ctx.scale(k, k);
-  badge(item, 0, 0, 200);
-  ctx.restore();
-  if (on) {
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    outlined(nameOf(last), W / 2, 424, 50, YELLOW);
+  at(W / 2, 262, on ? 0.75 + 0.45 * pop(u - reveal) : 0.85, () => badge(item, 0, 0, 200));
+  if (on) at(W / 2, 424, 1, () => fitted(next.name, 0, 50, YELLOW));
+}
+
+/** A, B or C: dealt as they're named, then each one's fate. */
+function options(s: Scene, t: number) {
+  const { options: list = [], names = [], on, fate = [], count } = s.over;
+  const all = scenes.filter((x) => x.over.kind === "options");
+  const dealt = all[0];
+  list.forEach((item, i) => {
+    // (The first three things said over the first of them are the choices.)
+    const k = s === dealt ? pop(t - (dealt.says[i] ?? dealt.at)) : 1;
+    const now = on === i;
+    const x = W / 2 + (i - 1) * 156;
+    const y = 208;
+    const dim = on !== undefined && !now;
+    at(x, y, k * (now ? 1.12 : dim ? 0.86 : 1), () => {
+      ctx.globalAlpha = dim ? 0.6 : 1;
+      badge(item, 0, 0, 128);
+      ctx.fillStyle = YELLOW;
+      ctx.beginPath();
+      ctx.arc(-48, -48, 25, 0, 7);
+      ctx.fill();
+      font(32);
+      ctx.fillStyle = INK;
+      ctx.fillText("ABC"[i], -48, -46);
+      outlined(names[i] ?? "", 0, 88, 21, "#fff");
+      const f = fate[i];
+      if (f === undefined || f === null) return;
+      ctx.globalAlpha = 1;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (const [lw, col] of [
+        [22, "rgba(0,0,0,0.85)"],
+        [13, f ? "#3ddc62" : "#ff3b30"],
+      ] as const) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        if (f) {
+          ctx.moveTo(-32, 2);
+          ctx.lineTo(-8, 28);
+          ctx.lineTo(36, -28);
+        } else {
+          ctx.moveTo(-30, -30);
+          ctx.lineTo(30, 30);
+          ctx.moveTo(30, -30);
+          ctx.lineTo(-30, 30);
+        }
+        ctx.stroke();
+      }
+    });
+  });
+  if (count) {
+    // Three, two, one: the last three things said.
+    const from = s.says.slice(-3);
+    const i = from.filter((a) => t >= a).length;
+    if (i) {
+      const u = t - from[i - 1];
+      at(W / 2, 440, 1 + 1.2 * Math.exp(-u * 14), () => outlined(String(4 - i), 0, 0, 190, YELLOW));
+    }
   }
 }
 
-const scoreName = () => {
-  const under = round.strokes - round.par;
-  return under <= -3 ? "ALBATROSS" : (["EAGLE", "BIRDIE", "PAR"][under + 2] ?? `+${under}`);
-};
-
-/** The score, slammed in as big as the screen takes. */
+/** The big moment, slammed in as big as the screen takes. */
 function win(s: Scene, t: number) {
   const u = t - s.at;
+  const { text = "", sad, color } = s.over;
+  const back = sad ? "30,50,90" : color === "blue" ? "47,123,255" : "255,225,77";
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2 + u * 0.35;
-    ctx.fillStyle = `rgba(255,225,77,${0.24 * clamp(u * 6) * clamp((s.to - t) * 5)})`;
+    ctx.fillStyle = `rgba(${back},${0.26 * clamp(u * 6) * clamp((s.to - t) * 5)})`;
     ctx.beginPath();
     ctx.moveTo(W / 2, 400);
     ctx.lineTo(W / 2 + Math.cos(a) * 1100, 400 + Math.sin(a) * 1100);
@@ -391,93 +521,87 @@ function win(s: Scene, t: number) {
   ctx.beginPath();
   ctx.arc(W / 2, 400, 60 + b * 460, 0, 7);
   ctx.stroke();
-  const text = `${scoreName()}!`;
-  font(100);
-  const fit = (W - 44) / (ctx.measureText(text).width / 100 + 0.22);
-  // In from too big, then beating while it's held.
+  // Two words go one above the other. In from too big, then beating while it's held.
+  const rows = text.split("|");
   const k = 1 + 1.6 * Math.exp(-u * 16) + 0.05 * Math.sin(u * 13) * Math.exp(-u * 1.5);
-  ctx.save();
-  ctx.translate(W / 2, 400);
-  ctx.rotate(-0.07);
-  ctx.scale(k, k);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  outlined(text, 0, 7, fit, "#ff5a1f");
-  outlined(text, 0, 0, fit, YELLOW);
-  ctx.restore();
+  at(W / 2, 400, k, () => {
+    ctx.rotate(-0.07);
+    rows.forEach((row, i) => {
+      font(100);
+      const fit = Math.min(190, (W - 44) / (ctx.measureText(row).width / 100 + 0.22));
+      const y = (i - (rows.length - 1) / 2) * 138;
+      outlined(row, 0, y + 7, fit, sad ? "#ff3b30" : "#ff5a1f");
+      outlined(row, 0, y, fit, sad ? "#fff" : color ? "#fff" : YELLOW);
+    });
+  });
   ctx.fillStyle = `rgba(255,255,255,${0.85 * Math.exp(-u * 11)})`;
   ctx.fillRect(0, 0, W, H);
 }
 
 const PATHS = ["#ffe14d", "#ff8a3d", "#ff5fa8", "#a78bfa", "#38bdf8"];
 
-/** The round on the hole's own map: how it was done. */
+/** The shots on the hole's own map: how it was done. */
 function map(s: Scene, t: number) {
   const u = t - s.at;
-  const k = pop(u);
+  const { shots: ids = [], text = "" } = s.over;
   const w = 250;
   const h = 430;
+  const hole = holeOf(shots[ids[0]]);
+  const each = Math.min(0.55, (s.to - s.at - 0.9) / ids.length);
   ctx.fillStyle = "rgba(5,25,16,0.55)";
   ctx.fillRect(0, 0, W, H);
-  ctx.save();
-  ctx.translate(W / 2, 374);
-  ctx.scale(k, k);
-  ctx.translate(-w / 2, -h / 2);
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(0, 0, w, h, 22);
-  ctx.clip();
-  const at = drawPlan(ctx, hole, w, h, { ball: null, trail: [], aim: null });
-  results.forEach((res, i) => {
-    const f = clamp((u - 0.35 - i * 0.55) / 0.5);
-    if (!f) return;
-    ctx.strokeStyle = "rgba(0,0,0,0.45)";
-    for (const [lw, col] of [
-      [8, "rgba(0,0,0,0.45)"],
-      [5, PATHS[i % PATHS.length]],
-    ] as const) {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = lw;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.beginPath();
-      for (let j = 0; j <= 40; j++) {
-        const q = at(frameAt(res, (res.duration * f * j) / 40));
-        if (j) ctx.lineTo(q[0], q[1]);
-        else ctx.moveTo(q[0], q[1]);
-      }
-      ctx.stroke();
-    }
-  });
-  ctx.restore();
-  ctx.strokeStyle = "#fff";
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.roundRect(0, 0, w, h, 22);
-  ctx.stroke();
-  round.log.forEach((l, i) => {
-    const kk = pop(u - 0.35 - i * 0.55);
-    if (!kk) return;
-    const a = at(l.from);
+  at(W / 2, 374, pop(u), () => {
+    ctx.translate(-w / 2, -h / 2);
     ctx.save();
-    // (Off to the side of the line, so the short last one doesn't sit on the pin.)
-    ctx.translate(a[0] + (i % 2 ? -52 : 52), a[1] - (i === round.log.length - 1 ? 6 : 24));
-    ctx.scale(kk, kk);
-    badge(l.item, 0, 0, 58);
+    ctx.beginPath();
+    ctx.roundRect(0, 0, w, h, 22);
+    ctx.clip();
+    const on = drawPlan(ctx, hole, w, h, { ball: null, trail: [], aim: null });
+    ids.forEach((id, i) => {
+      const f = clamp((u - 0.35 - i * each) / 0.5);
+      if (!f) return;
+      const res = resultOf(id);
+      const { team } = shots[id];
+      for (const [lw, col] of [
+        [8, "rgba(0,0,0,0.45)"],
+        [5, team ? TEAM[team] : PATHS[i % PATHS.length]],
+      ] as const) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        for (let j = 0; j <= 40; j++) {
+          const q = on(frameAt(res, (res.duration * f * j) / 40));
+          if (j) ctx.lineTo(q[0], q[1]);
+          else ctx.moveTo(q[0], q[1]);
+        }
+        ctx.stroke();
+      }
+    });
     ctx.restore();
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, w, h, 22);
+    ctx.stroke();
+    // (Beside the line, each clear of the one before.)
+    let low = Number.POSITIVE_INFINITY;
+    const spots = ids.map((id, i) => {
+      const a = on(shots[id].from);
+      const y = Math.min(a[1] - 20, low - 34);
+      low = y;
+      return [a[0] + (i % 2 ? -58 : 58), clamp(y, 8, h - 10)] as const;
+    });
+    ids.forEach((id, i) => {
+      const k = pop(u - 0.35 - i * each);
+      if (k)
+        at(spots[i][0], spots[i][1], k, () =>
+          badge(shots[id].item, 0, 0, 58, false, shots[id].team),
+        );
+    });
   });
-  ctx.restore();
-  const score = scenes.some((x) => x.kind === "win")
-    ? `${round.strokes} SHOTS · PAR ${round.par}`
-    : `${scoreName()}!`;
-  ctx.save();
-  const j = pop(u - 0.05);
-  ctx.translate(W / 2, TOP + 4);
-  ctx.scale(j, j);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  outlined(score, 0, 0, score.length > 10 ? 44 : 62, YELLOW);
-  ctx.restore();
+  at(W / 2, TOP + 4, pop(u - 0.05), () => fitted(text, 0, 44, YELLOW));
 }
 
 const PINK = ["#ffe14d", "#ff5fa8", "#38bdf8", "#4ade80", "#fff"];
@@ -500,57 +624,71 @@ function confetti(u: number) {
   }
 }
 
+/** Can you beat it, and where. */
 function end(s: Scene, t: number) {
   const u = t - s.at;
+  const { small = "", text = "", shots: ids = [] } = s.over;
   ctx.fillStyle = "rgba(6,38,25,0.72)";
   ctx.fillRect(0, 0, W, H);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.save();
-  ctx.translate(W / 2, 236);
-  const k = pop(u);
-  ctx.scale(k, k);
-  outlined("CAN YOU", 0, 0, 62, "#fff");
-  outlined(`BEAT ${round.strokes}?`, 0, 74, 84, YELLOW);
-  ctx.restore();
-  round.log.forEach((l, i) => {
-    const q = pop(u - 0.3 - i * 0.12);
-    if (!q) return;
-    ctx.save();
-    ctx.translate(W / 2 + (i - (round.log.length - 1) / 2) * 112, 420);
-    ctx.scale(q, q);
-    badge(l.item, 0, 0, 96);
-    ctx.restore();
+  at(W / 2, 236, pop(u), () => {
+    fitted(small, 0, 62, "#fff", 470);
+    fitted(text, 74, 84, YELLOW, 470);
   });
-  const j = pop(u - 0.7);
-  if (j) {
-    ctx.save();
-    ctx.translate(W / 2, 532);
-    ctx.scale(j, j);
-    // Bigger while it's being read out.
-    const site = lines.find((l) => l.text.includes("study-atlas"));
-    const big = site ? pop(t - site.at - 0.25) : 0;
-    ctx.translate(0, 14 * big);
-    pill("games.study-atlas.com", 0, 0, 27 + 7 * big, YELLOW, INK);
-    ctx.restore();
-  }
+  const size = ids.length > 4 ? 78 : 96;
+  ids.forEach((id, i) =>
+    at(W / 2 + (i - (ids.length - 1) / 2) * (size + 14), 420, pop(u - 0.3 - i * 0.12), () =>
+      badge(shots[id].item, 0, 0, size, false, shots[id].team),
+    ),
+  );
+  // The address, bigger while it's being read out.
+  const site = lines.find((l) => l.text.includes("study-atlas"));
+  const big = site ? pop(t - site.at - 0.25) : 0;
+  at(W / 2, 532 + 14 * big, pop(u - 0.7), () =>
+    pill("games.study-atlas.com", 0, 0, 27 + 7 * big, YELLOW, INK),
+  );
 }
 
-/** Draws the video at `t` seconds. */
-async function show(t: number, words = true): Promise<void> {
+const DRAW: Record<Over["kind"], (s: Scene, t: number) => void> = {
+  none: () => {},
+  hook,
+  title: (s, t) =>
+    at(W / 2, 300, pop(t - s.at - 0.05) * clamp((s.to - t) * 6), () =>
+      outlined(s.over.text ?? "PUTTY", 0, 0, 128, YELLOW),
+    ),
+  bag,
+  shot,
+  pick,
+  options,
+  win,
+  map,
+  end,
+};
+
+/** Draws the video at `t` seconds over its filmed picture. */
+async function show(t: number, url: string): Promise<void> {
   const s = scenes.find((x) => t >= x.at && t < x.to) ?? scenes[scenes.length - 1];
-  const img = await picture(s.clip, s.el + (t - s.at) * s.rate);
+  const blob = await fetch(url).then((r) => {
+    if (!r.ok) throw new Error(`not filmed: ${url}`);
+    return r.blob();
+  });
+  const img = await createImageBitmap(blob);
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   ctx.globalAlpha = 1;
-  // A small punch in at each cut, easing off.
+  const { kind } = s.over;
   const u = t - s.at;
-  const still = s.kind === "map" || s.kind === "end";
-  const push = s.kind === "win" ? 0.12 + 0.05 * u : s.kind === "pick" ? 0.03 * u : 0;
+  const still = kind === "map" || kind === "end";
+  // A small punch in at each cut, easing off (not where one picture runs on into the next).
+  const prev = scenes[scenes.indexOf(s) - 1];
+  const runsOn =
+    prev?.shot === s.shot &&
+    prev.angle === s.angle &&
+    Math.abs(prev.el + (prev.to - prev.at) * prev.rate - s.el) < 0.02;
+  const push = kind === "win" ? 0.12 + 0.05 * u : kind === "pick" ? 0.03 * u : 0;
   // (A blurred picture is drawn past the edges, which would fade out.)
-  const z = still ? 1.08 : 1 + push + 0.05 * Math.exp(-u * 7);
-  // The birdie shakes the picture.
-  const jolt = s.kind === "win" ? 16 * Math.exp(-u * 6) : 0;
-  ctx.filter = s.kind === "map" || s.kind === "end" ? "blur(14px)" : "none";
+  const z = still ? 1.08 : 1 + push + (runsOn && kind !== "win" ? 0 : 0.05 * Math.exp(-u * 7));
+  // The big moment shakes the picture.
+  const jolt = kind === "win" ? 16 * Math.exp(-u * 6) : 0;
+  ctx.filter = still ? "blur(14px)" : "none";
   ctx.drawImage(
     img,
     (W - W * z) / 2 + jolt * Math.sin(u * 71),
@@ -558,19 +696,16 @@ async function show(t: number, words = true): Promise<void> {
     W * z,
     H * z,
   );
+  img.close();
   ctx.filter = "none";
-  if (s.kind === "hook") hook(s, t);
-  else if (s.kind === "bag") bag(s, t);
-  else if (s.kind === "shot") shot(s, t);
-  else if (s.kind === "pick") pick(s, t);
-  else if (s.kind === "win") win(s, t);
-  else if (s.kind === "map") map(s, t);
-  else end(s, t);
-  confetti(t - CUT.quiet[1]);
-  if (words) caption(t);
+  DRAW[kind](s, t);
+  if (kind !== "win" && kind !== "end" && kind !== "map") hud(s, t);
+  stamp(s, t);
+  if (!scenes.some((x) => x.over.sad)) confetti(t - CUT.quiet[1]);
+  caption(t);
 }
 
-/** The game's own sounds where the footage has them, as 16-bit stereo (base64). */
+/** The game's own sounds where the footage has them, as 16-bit mono (base64). */
 async function sounds(): Promise<string> {
   const rate = 44100;
   const off = new OfflineAudioContext(1, Math.ceil(CUT.length * rate), rate);
@@ -588,9 +723,24 @@ async function sounds(): Promise<string> {
     if (t >= 0 && t < CUT.length - 0.05) cues.set(at, [...(cues.get(at) ?? []), [s, k]]);
   };
   for (const s of scenes) {
-    if (s.kind !== "hook") cue(s.at, "whoosh", 0.12);
-    if (s.shot === undefined) continue;
-    const res = results[s.shot];
+    const { over } = s;
+    cue(s.at, over.kind === "hook" ? "thunk" : "whoosh", over.kind === "hook" ? 0.7 : 0.1);
+    if (over.stamp) cue(s.at + (over.stampAt ?? 0), "thunk", 1);
+    if (over.kind === "options") {
+      if (over.count) for (const a of s.says.slice(-3)) cue(a, "tap", 1);
+      if (s === scenes.find((x) => x.over.kind === "options"))
+        for (const a of s.says.slice(0, 3)) cue(a, "thunk", 0.6);
+    }
+    if (over.kind === "pick") {
+      const { spin = 0, reveal = 1 } = over;
+      const steps = Math.max(4, Math.round((reveal - spin) * 11));
+      for (let k = 1; k < steps; k++)
+        cue(s.at + spin + (reveal - spin) * (1 - (1 - k / steps) ** (1 / 1.7)), "tap", 0.45);
+      cue(s.at + reveal, "thunk", 1);
+    }
+    if (over.kind === "map") over.shots?.forEach((_, k) => cue(s.at + 0.35 + k * 0.4, "tap", 0.6));
+    if (s.angle === "fly" || s.angle === "look" || s.rate <= 0) continue;
+    const res = resultOf(s.shot);
     const until = s.el + (s.to - s.at) * s.rate;
     if (s.el < 0.2) cue(s.at + 0.02, PLAY[res.item].sfx, 0.9);
     for (const e of res.events) {
@@ -599,20 +749,10 @@ async function sounds(): Promise<string> {
         cue(s.at + (e.t - s.el) / s.rate, fx, clamp(e.speed / 12, 0.15));
     }
   }
-  const hooks = scenes.filter((s) => s.kind === "hook");
-  hooks.forEach((s, i) => cue(i ? s.at : namedAt(s), "thunk", 0.7));
-  cue(CUT.quiet[1], "ace", 1);
-  cue(CUT.quiet[1] + 0.05, "cheer", 1);
-  for (const s of scenes) {
-    if (s.kind !== "pick") continue;
-    const { spin = 0, reveal = 1 } = s;
-    const steps = Math.max(4, Math.round((reveal - spin) * 11));
-    for (let k = 1; k < steps; k++)
-      cue(s.at + spin + (reveal - spin) * (1 - (1 - k / steps) ** (1 / 1.7)), "tap", 0.45);
-    cue(s.at + reveal, "thunk", 1);
-  }
-  for (const s of scenes)
-    if (s.kind === "map") results.forEach((_, k) => cue(s.at + 0.35 + k * 0.55, "tap", 0.6));
+  if (!scenes.some((s) => s.over.sad)) {
+    cue(CUT.quiet[1], "ace", 1);
+    cue(CUT.quiet[1] + 0.05, "cheer", 1);
+  } else cue(CUT.quiet[1], "thunk", 1);
   for (const [at, list] of cues) {
     const now = () => {
       for (const [s, k] of list) audio.play(s, k);
@@ -631,11 +771,5 @@ async function sounds(): Promise<string> {
 
 await document.fonts.ready;
 Object.assign(window, {
-  edit: {
-    show,
-    sounds,
-    length: CUT.length,
-    quiet: CUT.quiet,
-    still: () => cv.toDataURL("image/jpeg", 0.95),
-  },
+  edit: { show, sounds, still: () => cv.toDataURL("image/jpeg", 0.95) },
 });

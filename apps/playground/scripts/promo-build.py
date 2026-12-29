@@ -1,151 +1,194 @@
-"""Builds a cut around a script spoken phrase by phrase.
+"""Times a story from what's said in it: promo-build.py <story.json> <voice dir> <out dir>
 
-python3 promo-build.py <voice dir> <picks.json> <out dir>
-The voice dir has one 16-bit mono WAV a phrase (p<line>-<phrase>-<take>.wav); picks.json says which take of
-each, and its words. Writes cut.json (for promo-edit.cjs) and voice.wav.
+Every scene of the story lasts as long as its lines (or its `min`), and its footage plays at whatever speed fills that.
+Writes cut.json (for promo-film.cjs and promo-edit.cjs) and voice.wav, and prints when the video ends, when the music
+holds back and when it lands. See docs/promo-videos.md for what a story file holds.
 """
 import json
 import os
-import subprocess
+import re
 import sys
-
-import numpy as np
-
-vdir, picks, out = sys.argv[1:]
-SR = 44100
-picks = json.load(open(picks))
-said = {}
-for key, p in picks.items():
-    # (Part of one long take: left as it was said, all of it turned up alike below. The shout is on its own.)
-    f = "anull" if p.get("whole") else "loudnorm=I=-17:TP=-2"
-    raw = subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-i", f"{vdir}/p{key}-{p['take']}.wav", "-af", f, "-ar", str(SR), "-ac", "1", "-f", "f32le", "-"],
-        check=True, capture_output=True).stdout
-    a = np.frombuffer(raw, "<f4")
-    loud = np.flatnonzero(np.abs(a) > 0.008)
-    said[key] = a[max(0, loud[0] - 1200) : loud[-1] + 2600].copy()
-dur = {k: len(a) / SR for k, a in said.items()}
-whole = [k for k, p in picks.items() if p.get("whole")]
-if whole:
-    gain = 0.13 / np.sqrt(np.mean(np.concatenate([said[k] for k in whole]) ** 2))
-    for k in whole:
-        said[k] = said[k] * gain
-at = {}
-
-
-def say(key, t):
-    at[key] = t
-    return t + dur[key]
-
-
-def gap(key, usual):
-    """The pause before a phrase: the speaker's own, if they said it all in one go."""
-    return picks[key].get("gap", usual)
-
-
-# When everything happens, from what's said.
-t = say("0-0", 0.1)
-t = say("0-1", t + gap("0-1", 0.08))
-hook_end = t + 0.05
-t = say("1-0", hook_end + 0.08)
-title_end = t
-t = say("1-1", t + gap("1-1", 0.12))
-t = say("2-0", t + gap("2-0", 0.12))
-one = t + 0.12
-t = say("3-0", one + 0.08)
-t = say("3-1", t + gap("3-1", 0.1))
-land = max(t + 0.15, one + 2.2)
-t = say("3-2", land + 0.1)
-two = max(t, land + 1.7) + 0.05
-t = say("4-0", two + 0.06)
-green = max(t + 0.1, two + 1.5)
-t = say("4-1", green + 1.0)
-hold = t + 0.1
-t = say("5-0", hold + 0.05)
-spin = t
-t = say("5-1", t + gap("5-1", 0.05))
-reveal = t + max(0.35, gap("5-2", 0))
-t = say("5-2", reveal)
-roll = t + 0.1
-t = say("6-0", roll + 0.5)
-cup = max(t + 0.15, roll + 1.9)
-t = say("6-1", cup + 0.05)
-win = max(t + 0.3 + dur["6-2"] + 0.22, cup + 2.7)
-say("6-2", win - 0.22 - dur["6-2"])
-say("7-0", win + 0.03)
-recap = win + max(dur["7-0"] + 0.25, 1.75)
-t = say("8-0", recap + 0.1)
-last = max(t + 0.1, recap + 2.4)
-t = say("9-0", max(last + 0.12, t + gap("9-0", 0)))
-t = say("9-1", t + gap("9-1", 0.12))
-length = t + 1.0
-
-S = []
-
-
-def scene(a, b, clip, el, to_el, kind, shot=None, **kw):
-    s = {"at": round(a, 3), "to": round(b, 3), "clip": clip, "el": el, "rate": round((to_el - el) / (b - a), 4), "kind": kind, **kw}
-    if shot is not None:
-        s["shot"] = shot
-    S.append(s)
-
-
-third = hook_end / 3
-scene(0, third, "s1-chase", 0.12, 1.5, "hook", 0)
-scene(third, 2 * third, "s2-side", 0.5, 1.4, "hook", 1)
-scene(2 * third, hook_end, "s3-green", 3.2, 4.0, "hook", 2)
-scene(hook_end, one, "fly", 0, 1, "bag", deal=round(at["1-1"] + 0.9 - hook_end, 3), title=round(title_end - hook_end + 0.3, 3))
-scene(one, land, "s1-chase", 0, 4.4, "shot", 0)
-scene(land, two, "s1-end", 10, 13.2, "shot", 0)
-scene(two, green, "s2-chase", 0, 3.0, "shot", 1)
-scene(green, hold, "s2-green", 1.9, 1.9 + (hold - green) * 1.35, "shot", 1)
-scene(hold, roll, "s3-chase", 0, 0, "pick", spin=round(spin - hold, 3), reveal=round(reveal - hold, 3))
-scene(roll, cup, "s3-chase", 0, 2.25, "shot", 2)
-scene(cup, win, "s3-green", 2.15, 5, "shot", 2)
-scene(win, recap, "s3-green", 5, 5, "win")
-scene(recap, last, "s3-green", 5, 5, "map")
-scene(last, length, "fly", 0.1, 0.35, "end")
-
-n = int(length * SR)
-v = np.zeros(n)
-for k, a in said.items():
-    if k == "7-0":
-        continue
-    i = int(at[k] * SR)
-    v[i : i + len(a)] += a[: n - i]
-# The shout: the voice, with a small crowd of the same words a hair apart behind it, and a little room.
-i = int(at["7-0"] * SR)
-main = said["7-0"] * 1.5
-v[i : i + len(main)] += main
-rng = np.random.default_rng(4)
-host = f"{os.path.dirname(os.path.abspath(__file__))}/promo-voices/host"
-for k, a in enumerate(json.load(open(f"{host}/crowd.json")) if picks["7-0"].get("crowd") else []):
-    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", f"{host}/{a['file']}", "-af",
-        f"rubberband=pitch={2 ** (a['up'] / 12):.4f}:tempo={a['tempo']},highpass=f=220,lowpass=f=5200,loudnorm=I=-20:TP=-3",
-        "-ar", str(SR), "-ac", "1", "-f", "f32le", "-"], check=True, capture_output=True).stdout
-    c = np.frombuffer(raw, "<f4")
-    c = c[np.flatnonzero(np.abs(c) > 0.01)[0] :]
-    j = i + int((0.02 + 0.05 * rng.random()) * SR)
-    v[j : j + len(c)] += c * 0.42
-for d, g in ((0.09, 0.22), (0.17, 0.13), (0.28, 0.07)):
-    j = i + int(d * SR)
-    v[j : j + len(main)] += main * g
-v = np.tanh(v * 1.1) * 0.9
 import wave
 
+import numpy as np
+import soundfile as sf
+
+story_file, vdir, out = sys.argv[1:4]
+story = json.load(open(story_file))
+SR = 44100
+NAMES = {
+    "driver": "Driver", "wedge": "Golf wedge", "softball": "Softball", "aeroring": "Disc", "frisbee": "Disc", "flyer": "Disc",
+    "football": "Football", "vortex": "Football", "fieldgoal": "Field goal kick", "soccer": "Soccer ball", "bow": "Bow",
+    "javelin": "Javelin", "cornhole": "Cornhole bag", "croquet": "Croquet", "lacrosse": "Lacrosse ball",
+    "boomerang": "Boomerang", "puck": "Hockey puck", "plane": "Paper airplane", "baseball": "Baseball",
+    "tennis": "Tennis ball", "volleyball": "Volleyball",
+}
+sounds = {}
+
+
+def level(w, r):
+    """How loud someone is while they're speaking."""
+    n = int(0.05 * r)
+    e = np.sqrt(np.mean(w[: len(w) // n * n].reshape(-1, n) ** 2, 1))
+    return np.sqrt(np.mean(e[e > e.max() * 0.15] ** 2))
+
+
+def sound(name):
+    """A take at our rate, as loud as the others."""
+    if name not in sounds:
+        w, r = sf.read(f"{vdir}/{name}.flac")
+        w = w if w.ndim == 1 else w.mean(1)
+        w = w * 0.15 / level(w, r)
+        # (Through its spectrum, so nothing above the old rate is made up.)
+        n = int(len(w) * SR / r)
+        spec = np.fft.rfft(w)
+        full = np.zeros(n // 2 + 1, complex)
+        k = min(len(spec), len(full))
+        full[:k] = spec[:k]
+        sounds[name] = np.fft.irfft(full, n) * n / len(w)
+    return sounds[name]
+
+
+def speed(y, up):
+    """Higher and quicker (or lower and slower), for a voice in the crowd."""
+    f = 2 ** (up / 12)
+    return np.interp(np.arange(int(len(y) / f)) * f, np.arange(len(y)), y)
+
+
+phrases, before = [], (None, 0)
+for p in json.load(open(f"{vdir}/phrases.json")):
+    w = sound(p["file"])
+    i, j = int(p["from"] * SR), min(len(w), int(p["to"] * SR))
+    loud = np.flatnonzero(np.abs(w[i:j]) > 0.012) + i
+    first, last = max(i, loud[0] - int(0.03 * SR)), min(j, loud[-1] + int(0.06 * SR))
+    y = w[first:last].copy()
+    n = int(0.008 * SR)
+    y[:n] *= np.linspace(0, 1, n)
+    y[-n:] *= np.linspace(1, 0, n)
+    # The speaker's own pause before it (a long breath is shortened a little).
+    own = first / SR - before[1] if before[0] == p["file"] else 0.2
+    phrases.append({**p, "y": y, "dur": len(y) / SR, "gap": p.get("gap", min(0.42, max(0.03, own)))})
+    before = (p["file"], last / SR)
+
+def when(shot, x):
+    """A moment of a shot: seconds, or when it hits something ("trunk", "splash-.4"), or its "end"."""
+    if x == "on" or not isinstance(x, str):
+        return x
+    name, sign, more = re.match(r"([a-z]+)([+-]?)([\d.]*)$", x).groups()
+    s = story["shots"][shot]
+    return max(0, (s["sec"] if name == "end" else s["events"][name]) + (float(more) if more else 0) * (-1 if sign == "-" else 1))
+
+
+scenes, voice, t, n, quiet, drop = [], [], 0.0, 0, None, None
+for s in story["scenes"]:
+    says = phrases[n : n + s.get("says", 0)]
+    n += len(says)
+    start = t
+    t += s.get("lead", 0)
+    starts = []
+    for k, p in enumerate(says):
+        t += 0.05 if not start and not k else 0.03 if p.get("shout") else 0 if s.get("lead") and not k else p["gap"]
+        if s.get("late") is not None and k == len(says) - 1:
+            # Held back so it lands with the picture.
+            t = max(t, start + s["min"] - s["late"] - p["dur"])
+        starts.append(round(t, 3))
+        voice.append({"at": round(t, 3), "to": round(t + p["dur"], 3), "text": p["text"], "p": p})
+        t += p["dur"]
+    t = max(t + s.get("tail", 0.04), start + s.get("min", 0))
+    if s.get("quiet"):
+        quiet = start
+    if s.get("drop"):
+        drop = start
+    # A scene is one piece of footage, or a few that share it.
+    cuts = s.get("cuts") or [[s["shot"], s.get("angle", "chase"), *(s["el"] if isinstance(s["el"], list) else [s["el"]] * 2 if s["el"] != "on" else [None, None])]]
+    each = (t - start) / len(cuts)
+    over = {"kind": "none", **s.get("over", {})}
+    for i, (shot, angle, a, b) in enumerate(cuts):
+        at = start + i * each
+        # Moments can hang on a line ("@1": when the scene's second line starts, "@1+": ends, "@1+-.3": a bit before that).
+        o = dict(over)
+        for k, v in over.items():
+            m = re.match(r"@(\d)(\+?)(-?[\d.]*)$", v) if isinstance(v, str) else None
+            if m:
+                j = int(m[1])
+                o[k] = round(starts[j] - at + (says[j]["dur"] if m[2] else 0) + float(m[3] or 0), 3)
+        row = {"at": round(at, 3), "to": round(at + each, 3), "shot": shot, "angle": angle, "el": [a, b], "over": o, "says": starts}
+        if "hud" in s:
+            row["hud"] = s["hud"]
+        scenes.append(row)
+# A camera that carries on through a few scenes keeps one speed throughout ("el": "on").
+i = 0
+while i < len(scenes):
+    j = i + 1
+    while j < len(scenes) and scenes[j]["el"][0] is None:
+        j += 1
+    a, b = (when(scenes[i]["shot"], x) for x in scenes[i]["el"])
+    if a == "on":
+        # Starts where the last one ended, but has its own end.
+        a = scenes[i - 1]["el"] + scenes[i - 1]["rate"] * (scenes[i - 1]["to"] - scenes[i - 1]["at"])
+    rate = (b - a) / (scenes[j - 1]["to"] - scenes[i]["at"])
+    for s in scenes[i:j]:
+        s["el"], s["rate"] = round(a + (s["at"] - scenes[i]["at"]) * rate, 5), round(rate, 6)
+    i = j
+# When a shot hits something, in the scene's own time ("E:trunk").
+for s in scenes:
+    x = s["over"].get("stampAt")
+    if isinstance(x, str):
+        s["over"]["stampAt"] = round((when(s["shot"], x.split(":")[-1]) - s["el"]) / s["rate"], 3)
+        if not 0 <= s["over"]["stampAt"] < s["to"] - s["at"]:
+            sys.exit(f"{s['shot']}: {x} isn't in its scene at {s['at']}")
+if n != len(phrases):
+    sys.exit(f"{story_file}: the scenes say {n} lines, the voice has {len(phrases)}")
+length = t
+
+v = np.zeros(int((length + 1) * SR))
+
+
+def put(y, at, k=1.0):
+    i = int(at * SR)
+    v[i : i + len(y)] += y[: len(v) - i] * k
+
+
+rng = np.random.default_rng(4)
+host = f"{os.path.dirname(os.path.abspath(__file__))}/promo-voices/host"
+for line in voice:
+    p = line.pop("p")
+    if not p.get("shout"):
+        put(p["y"], line["at"])
+        continue
+    # The shout: the voice, a small crowd saying it a hair apart behind, and a little room.
+    main = p["y"] * 1.4
+    put(main, line["at"])
+    crowd = []
+    if "crowd" not in p:
+        for a in json.load(open(f"{host}/crowd.json")):
+            w, r = sf.read(f"{host}/{a['file']}")
+            y = np.interp(np.arange(int(len(w) * SR / r)) * r / SR, np.arange(len(w)), w)
+            crowd.append(speed(y, a["up"]))
+    for a in p.get("crowd", []):
+        w = sound(a["file"])
+        w = w[int(a["share"] * len(w)) :]
+        crowd += [speed(w, up) for up in (-3.5, -1.2, 1.6, 3.8)]
+    for y in crowd:
+        y = y[np.flatnonzero(np.abs(y) > 0.02)[0] :]
+        put(y * 0.1 / level(y, SR), line["at"] + 0.02 + 0.05 * rng.random(), 0.42)
+    for d, g in ((0.09, 0.22), (0.17, 0.13), (0.28, 0.07)):
+        put(main, line["at"] + d, g)
+voice = [x for x, p in zip(voice, phrases) if not p.get("shout")]
+v = np.tanh(v[: int(length * SR)] * 1.1) * 0.9
+os.makedirs(out, exist_ok=True)
 with wave.open(f"{out}/voice.wav", "wb") as w:
     w.setnchannels(1)
     w.setsampwidth(2)
     w.setframerate(SR)
     w.writeframes((v * 32767).astype("<i2").tobytes())
 
-lines = []
-for k in sorted(at, key=at.get):
-    if k != "7-0":
-        lines.append({"at": round(at[k], 3), "to": round(at[k] + dur[k], 3), "text": picks[k]["text"]})
-cut = {
-    "length": round(length, 3), "quiet": [round(roll, 3), round(win, 3)], "tag": "YESTERDAY'S BEST · SAMPLE",
-    "names": {"frisbee": "Disc", "bow": "Bow", "puck": "Hockey puck"}, "named": 0.05, "clubs": [], "voice": lines, "scenes": S,
-}
-json.dump(cut, open(f"{out}/cut.json", "w"), indent=2)
-print(length, roll, win)
+shots = {k: {**s, "name": s.get("name", NAMES[s["item"]])} for k, s in story["shots"].items()}
+for s in shots.values():
+    if "team" in s:
+        s["tint"] = {"red": [1.0, 0.1, 0.07], "blue": [0.12, 0.42, 1.0]}[s["team"]]
+cut = {"length": round(length, 3), "quiet": [round(quiet, 3), round(drop, 3)], "tag": story.get("tag", ""), "shots": shots, "voice": voice, "scenes": scenes}
+json.dump(cut, open(f"{out}/cut.json", "w"), indent=1)
+for s in scenes:
+    print(f"{s['at']:6.2f} {s['to'] - s['at']:5.2f}s  {s['shot']}-{s['angle']} from {s['el']} x{s['rate']:.2f}  {s['over']['kind']}", file=sys.stderr)
+print(length, quiet, drop)

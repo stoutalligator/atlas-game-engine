@@ -1,36 +1,18 @@
-// Films a round's footage, one JPEG a frame: node scripts/promo-film.cjs <round.json> <out dir> [part/parts]
-// Needs the playground running (PROMO_URL, default http://localhost:5230). Frames already there are kept.
+// Films what a cut needs, one JPEG for every frame of the video: node scripts/promo-film.cjs <cut.json> <film dir> [part/parts]
+// Needs the playground running (PROMO_URL, default http://localhost:5230). Pictures already there are kept.
 const { chromium } = require("playwright");
-const { mkdirSync, existsSync, readFileSync, writeFileSync } = require("node:fs");
+const { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync } = require("node:fs");
+const { framesOf } = require("./promo-frames.cjs");
 
 const [file, out, part = "0/1"] = process.argv.slice(2);
 const [me, of] = part.split("/").map(Number);
-const round = JSON.parse(readFileSync(file, "utf8"));
-const shots = round.log.map((s) => ({ date: round.date, variant: round.variant, ...s }));
+const cut = JSON.parse(readFileSync(file, "utf8"));
 
-/** Every clip: which shot, from where, and the moments of it (seconds into the shot, or 0 … 1 of the flyover). */
-const clips = [{ name: "fly", shot: 0, angle: "fly", from: 0, to: 1, step: 1 / 125 }];
-shots.forEach((s, i) => {
-  const d = s.sec;
-  const n = i + 1;
-  const last = i === shots.length - 1;
-  // A long shot: its start and its finish, the middle left out.
-  if (d > 9) {
-    clips.push({ name: `s${n}-chase`, shot: i, angle: "chase", from: 0, to: 4.5, step: 0.05 });
-    clips.push({ name: `s${n}-end`, shot: i, angle: "chase", from: d - 3.4, to: d, step: 0.05 });
-  } else clips.push({ name: `s${n}-chase`, shot: i, angle: "chase", from: 0, to: d, step: 1 / 30 });
-  if (last || d < 4)
-    clips.push({
-      name: `s${n}-green`,
-      shot: i,
-      angle: "green",
-      from: Math.max(0, d - (last ? 2.6 : 1.4)),
-      to: d + 0.3,
-      step: last ? 1 / 45 : 1 / 60,
-    });
-  if (d < 4)
-    clips.push({ name: `s${n}-side`, shot: i, angle: "side", from: 0.1, to: 1.9, step: 1 / 30 });
-});
+/** Each picture once, a hole at a time (setting one up is slow). */
+const jobs = new Map();
+for (const f of framesOf(cut)) jobs.set(f.path, f);
+const hole = (f) => `${cut.shots[f.shot].date}~${cut.shots[f.shot].variant}`;
+const list = [...jobs.values()].sort((a, b) => hole(a).localeCompare(hole(b)));
 
 (async () => {
   const browser = await chromium.launch({
@@ -45,29 +27,26 @@ shots.forEach((s, i) => {
   page.on("pageerror", (e) => console.error("page:", e.message));
   await page.goto(`${process.env.PROMO_URL ?? "http://localhost:5230"}/promo.html`);
   await page.waitForFunction(() => window.film);
-  const list = [];
-  let all = 0;
-  for (const c of clips) {
-    const n = Math.floor((c.to - c.from) / c.step) + 1;
-    mkdirSync(`${out}/${c.name}`, { recursive: true });
-    list.push({ ...c, frames: n });
-    for (let k = 0; k < n; k++) {
-      if (all++ % of !== me) continue;
-      const path = `${out}/${c.name}/${String(k).padStart(4, "0")}.jpg`;
-      if (existsSync(path)) continue;
-      const at = c.from + k * c.step;
-      const data = await page.evaluate(
-        async ([s, angle, at, now]) => {
-          if (angle === "fly") await window.film.fly(s, at, now);
-          else await window.film.shoot(s, at, angle, now);
-          return window.film.still();
-        },
-        [shots[c.shot], c.angle, at, 5 + k / 30],
-      );
-      writeFileSync(path, Buffer.from(data.split(",")[1], "base64"));
-    }
+  let made = 0;
+  for (const [k, f] of list.entries()) {
+    if (k % of !== me) continue;
+    const path = `${out}/${f.path}`;
+    if (existsSync(path)) continue;
+    mkdirSync(path.replace(/\/[^/]*$/, ""), { recursive: true });
+    const data = await page.evaluate(
+      async ([s, angle, el]) => {
+        // (The water and the flag move with the shot, so a picture is the same whichever cut it's for.)
+        if (angle === "fly") await window.film.fly(s, el, 5 + el * 8);
+        else if (angle === "look") await window.film.look(s, el, 5 + el * 8);
+        else await window.film.shoot(s, el, angle, 5 + el);
+        return window.film.still();
+      },
+      [cut.shots[f.shot], f.angle, f.el],
+    );
+    writeFileSync(`${path}.part`, Buffer.from(data.split(",")[1], "base64"));
+    renameSync(`${path}.part`, path);
+    made++;
   }
-  if (!me) writeFileSync(`${out}/clips.json`, JSON.stringify(list, null, 1));
-  console.log(`part ${part} done, ${all} frames in all`);
+  console.log(`part ${part}: ${made} new pictures (${list.length} in the cut)`);
   await browser.close();
 })();

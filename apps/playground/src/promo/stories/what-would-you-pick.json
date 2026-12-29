@@ -1,0 +1,290 @@
+{
+  "shots": {
+    "a": {
+      "date": "2030-06-02",
+      "variant": 24,
+      "item": "javelin",
+      "from": {
+        "x": -142.6092524209154,
+        "y": 168.54680639428636
+      },
+      "swing": {
+        "aim": -2.8526100871211844,
+        "power": 1.0457603806396947,
+        "curve": 0,
+        "loft": 0.7195286799222231,
+        "spiral": 1,
+        "bendsBack": true
+      },
+      "far": 114.8,
+      "sec": 4.61,
+      "par": 4,
+      "outcome": "oob",
+      "events": {
+        "launch": 0,
+        "land": 4.61,
+        "oob": 4.61
+      }
+    },
+    "b": {
+      "date": "2030-06-02",
+      "variant": 24,
+      "item": "boomerang",
+      "from": {
+        "x": -142.6092524209154,
+        "y": 168.54680639428636
+      },
+      "swing": {
+        "aim": -2.779413803914841,
+        "power": 0.8012240412179381,
+        "curve": 0.6646782294847071,
+        "loft": 0.4017987627536058,
+        "spiral": 1,
+        "bendsBack": true
+      },
+      "far": 72.5,
+      "sec": 4.77,
+      "par": 4,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 4.49
+      }
+    },
+    "c": {
+      "date": "2030-06-02",
+      "variant": 24,
+      "item": "plane",
+      "from": {
+        "x": -142.6092524209154,
+        "y": 168.54680639428636
+      },
+      "swing": {
+        "aim": -3.0806472624338226,
+        "power": 0.7489246239187195,
+        "curve": 0,
+        "loft": 0.49786319620907304,
+        "spiral": 1,
+        "bendsBack": true
+      },
+      "far": 52.4,
+      "sec": 4.99,
+      "par": 4,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 4.83
+      }
+    }
+  },
+  "script": {
+    "a": [
+      "Seventy meters to the flag.",
+      "One shot. What are you picking?",
+      "A, the javelin.",
+      "B, the boomerang.",
+      "C, the paper airplane.",
+      "Lock it in.",
+      "Three...",
+      "two...",
+      "one."
+    ],
+    "b": [
+      "Javelin.",
+      "Over the top...",
+      "and way out of bounds.",
+      "Paper airplane.",
+      "It's floating...",
+      "and it just gives up.",
+      "But the boomerang.",
+      "It bends...",
+      "it keeps bending..."
+    ],
+    "shout": ["It keeps bending...", "ON THE GREEN!"],
+    "c": ["Did you get it right?", "Try today's holes free at", "games.study-atlas.com."]
+  },
+  "scenes": [
+    {
+      "shot": "b",
+      "angle": "look",
+      "el": [0, 0.45],
+      "says": 1,
+      "over": {
+        "kind": "hook",
+        "text": "70 METERS",
+        "small": "ONE SHOT"
+      }
+    },
+    {
+      "shot": "b",
+      "angle": "look",
+      "el": "on",
+      "says": 1,
+      "over": {
+        "kind": "hook",
+        "text": "70 METERS",
+        "small": "ONE SHOT"
+      }
+    },
+    {
+      "shot": "b",
+      "angle": "look",
+      "el": "on",
+      "says": 3,
+      "over": {
+        "kind": "options",
+        "options": ["javelin", "boomerang", "plane"],
+        "names": ["JAVELIN", "BOOMERANG", "PAPER PLANE"]
+      }
+    },
+    {
+      "shot": "b",
+      "angle": "look",
+      "el": "on",
+      "says": 4,
+      "over": {
+        "kind": "options",
+        "options": ["javelin", "boomerang", "plane"],
+        "names": ["JAVELIN", "BOOMERANG", "PAPER PLANE"],
+        "count": true
+      }
+    },
+    {
+      "shot": "a",
+      "angle": "chase",
+      "el": [0, 2.6],
+      "says": 2,
+      "over": {
+        "kind": "options",
+        "options": ["javelin", "boomerang", "plane"],
+        "names": ["JAVELIN", "BOOMERANG", "PAPER PLANE"],
+        "on": 0
+      },
+      "min": 1.7
+    },
+    {
+      "shot": "a",
+      "angle": "chase",
+      "el": ["on", "oob+.8"],
+      "says": 1,
+      "over": {
+        "kind": "options",
+        "options": ["javelin", "boomerang", "plane"],
+        "names": ["JAVELIN", "BOOMERANG", "PAPER PLANE"],
+        "on": 0,
+        "fate": [false],
+        "stamp": "OUT!",
+        "stampAt": "E:oob"
+      },
+      "min": 1.8
+    },
+    {
+      "shot": "c",
+      "angle": "chase",
+      "el": [0, 2.6],
+      "says": 2,
+      "over": {
+        "kind": "options",
+        "options": ["javelin", "boomerang", "plane"],
+        "names": ["JAVELIN", "BOOMERANG", "PAPER PLANE"],
+        "on": 2,
+        "fate": [false]
+      },
+      "min": 2
+    },
+    {
+      "shot": "c",
+      "angle": "chase",
+      "el": ["on", "end"],
+      "says": 1,
+      "over": {
+        "kind": "options",
+        "options": ["javelin", "boomerang", "plane"],
+        "names": ["JAVELIN", "BOOMERANG", "PAPER PLANE"],
+        "on": 2,
+        "fate": [false, null, false]
+      },
+      "min": 1.5
+    },
+    {
+      "shot": "b",
+      "angle": "chase",
+      "el": [0, 2.2],
+      "says": 1,
+      "over": {
+        "kind": "options",
+        "options": ["javelin", "boomerang", "plane"],
+        "names": ["JAVELIN", "BOOMERANG", "PAPER PLANE"],
+        "on": 1,
+        "fate": [false, null, false]
+      },
+      "min": 1.5,
+      "quiet": true
+    },
+    {
+      "shot": "b",
+      "angle": "chase",
+      "el": "on",
+      "says": 1,
+      "over": {
+        "kind": "options",
+        "options": ["javelin", "boomerang", "plane"],
+        "names": ["JAVELIN", "BOOMERANG", "PAPER PLANE"],
+        "on": 1,
+        "fate": [false, null, false]
+      },
+      "min": 0.9
+    },
+    {
+      "shot": "b",
+      "angle": "green",
+      "el": [3, 4.75],
+      "says": 1,
+      "over": {
+        "kind": "options",
+        "options": ["javelin", "boomerang", "plane"],
+        "names": ["JAVELIN", "BOOMERANG", "PAPER PLANE"],
+        "on": 1,
+        "fate": [false, null, false]
+      },
+      "min": 1.8
+    },
+    {
+      "shot": "b",
+      "angle": "green",
+      "el": 4.8,
+      "says": 1,
+      "over": {
+        "kind": "win",
+        "text": "ON THE|GREEN!"
+      },
+      "min": 1.8,
+      "drop": true
+    },
+    {
+      "shot": "b",
+      "angle": "green",
+      "el": 4.8,
+      "says": 1,
+      "over": {
+        "kind": "map",
+        "shots": ["a", "c", "b"],
+        "text": "B: THE BOOMERANG"
+      },
+      "min": 2.7
+    },
+    {
+      "shot": "b",
+      "angle": "fly",
+      "el": [0.1, 0.35],
+      "says": 2,
+      "over": {
+        "kind": "end",
+        "small": "WHAT WOULD",
+        "text": "YOU PICK?",
+        "shots": ["a", "b", "c"]
+      },
+      "tail": 1
+    }
+  ]
+}

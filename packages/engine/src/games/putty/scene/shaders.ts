@@ -456,7 +456,7 @@ void main(){ vO=aPos; vN=uRot*aNor; vP=uAt+uRot*aPos*uSize; vC=aCol; gl_Position
   vec4 n=uVP*vec4(vP+normalize(uCamV-vP)*uPull,1.); gl_Position.z=n.z/n.w*gl_Position.w; }`;
 /** uKind: 0 its own colours, 1 golf ball, 2 stitched ball, 3 croquet ball, 4 soccer ball, 5 tennis ball, 6 frisbee, 7 puck, 8 bag, 9 lacrosse ball, 10 paper plane, 11 volleyball, 12 flying ring. */
 export const ITEM_FS = `
-in vec3 vP; in vec3 vN; in vec3 vO; in vec4 vC; out vec4 o; uniform int uKind; uniform float uGhost; /* 1: another player's, pale and seen through */ uniform vec3 uSeam[48]; uniform vec3 uPatch[12];
+in vec3 vP; in vec3 vN; in vec3 vO; in vec4 vC; out vec4 o; uniform int uKind; uniform vec4 uTint; /* rgb, and how much of it (0: its own colours) */ uniform float uGhost; /* 1: another player's, pale and seen through */ uniform vec3 uSeam[48]; uniform vec3 uPatch[12];
 void main(){
   vec3 n=normalize(vN),v=normalize(vP-uCam); if(dot(n,v)>0.&&uKind==0) n=-n;
   vec3 alb=vC.rgb; vec3 q=normalize(vO);
@@ -481,6 +481,7 @@ void main(){
     float seam=min(abs(abs(f.x)-.34),1.-max(abs(f.x),abs(f.y))); alb=mix(vec3(.12,.13,.18),band,smoothstep(.0,.03+min(w,.1),seam));
   }
   if(uKind==12){ float an=atan(vO.y,vO.x); alb=mix(alb,vec3(.95),smoothstep(.86,.92,cos(an*3.))); }
+  if(uTint.a>0.) alb=mix(alb,uTint.rgb*(.4+.75*dot(alb,vec3(.3,.59,.11))),uTint.a);
   float ao=mix(.5,1.,smoothstep(-1.,.3,n.z));
   vec3 c=litAt(alb,n,1.,ao,vP)+lin(vec3(.35,.6,.3))*max(-n.z,0.)*.3*alb;
   if(uKind==10) c+=alb*uSunCol*.3; /* paper: the light comes through */

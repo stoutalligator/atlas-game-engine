@@ -1647,7 +1647,7 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
         stats.triangles += n * 3;
       });
     }
-    const drawItem = (ball: NonNullable<ReturnType<typeof itemAt>>, see: number) => {
+    const drawItem = (ball: NonNullable<ReturnType<typeof itemAt>>, see: number, tint?: V3) => {
       const p = P.item;
       frameUniforms(p, VP, eye, time, -1e4, 1);
       gl.uniform4f(L(p, "uBall"), 0, 0, 0, 0);
@@ -1665,6 +1665,7 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
       f1(p, "uSize", ball.scale);
       f1(p, "uPull", ball.pull);
       f1(p, "uGhost", see);
+      gl.uniform4f(L(p, "uTint"), ...(tint ?? ([0, 0, 0] as V3)), tint ? 0.88 : 0);
       gl.uniform1i(L(p, "uKind"), ball.kind);
       gl.uniformMatrix3fv(L(p, "uRot"), false, flat3(ball.rot));
       gl.bindVertexArray(ball.o.vao);
@@ -1673,7 +1674,7 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
       if (behind) gl.disable(gl.STENCIL_TEST);
       stats.draws++;
     };
-    if (solid) drawItem(solid, 0);
+    if (solid) drawItem(solid, 0, obj?.tint);
     if (faint) {
       // Its near side alone, seen through: its depth first, then its colour once.
       gl.colorMask(false, false, false, false);

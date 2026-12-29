@@ -1,0 +1,299 @@
+{
+  "tag": "WORST PICKS ONLY",
+  "shots": {
+    "s1": {
+      "date": "2028-09-09",
+      "variant": 25,
+      "item": "cornhole",
+      "from": {
+        "x": 0,
+        "y": 0
+      },
+      "swing": {
+        "aim": 1.4694865991003612,
+        "power": 0.9861514193937182,
+        "curve": 0,
+        "loft": 0.2697850091382861,
+        "spiral": 1,
+        "bendsBack": true
+      },
+      "far": 12,
+      "sec": 1.65,
+      "par": 3,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 1.65
+      }
+    },
+    "s2": {
+      "date": "2028-09-09",
+      "variant": 25,
+      "item": "croquet",
+      "from": {
+        "x": 0.4402654895215903,
+        "y": 11.989850107059166
+      },
+      "swing": {
+        "aim": 1.4891118982426361,
+        "power": 0.8145058648660779,
+        "curve": 0,
+        "loft": 0.23771921154111625,
+        "spiral": 1,
+        "bendsBack": true
+      },
+      "far": 3.7,
+      "sec": 1.57,
+      "par": 3,
+      "outcome": "rest",
+      "events": {
+        "launch": 0
+      }
+    },
+    "s3": {
+      "date": "2028-09-09",
+      "variant": 25,
+      "item": "plane",
+      "from": {
+        "x": 0.7366632830119781,
+        "y": 15.723147104203944
+      },
+      "swing": {
+        "aim": 1.1875745154155959,
+        "power": 0.9904778257943689,
+        "curve": 0,
+        "loft": 0.3468020370230079,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 98.5,
+      "sec": 9.66,
+      "par": 3,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "trunk": 8.69,
+        "land": 9.61
+      }
+    },
+    "s4": {
+      "date": "2028-09-09",
+      "variant": 25,
+      "item": "soccer",
+      "from": {
+        "x": 15.830181077103786,
+        "y": 113.0319809217125
+      },
+      "swing": {
+        "aim": 1.8314316767965588,
+        "power": 0.81585553009063,
+        "curve": 0.22984345722943544,
+        "loft": 0.24048651959747075,
+        "spiral": 1,
+        "bendsBack": true
+      },
+      "far": 61.5,
+      "sec": 12.48,
+      "par": 3,
+      "outcome": "holed",
+      "events": {
+        "launch": 0,
+        "land": 1.07,
+        "bounce": 2.39
+      }
+    }
+  },
+  "script": {
+    "a": [
+      "Can you finish a golf hole",
+      "with only the worst picks?",
+      "Let's find out.",
+      "Off the tee... a cornhole bag.",
+      "Twelve meters.",
+      "Incredible.",
+      "Next up, croquet.",
+      "Four meters.",
+      "Why did I do this?"
+    ],
+    "b": [
+      "Paper airplane.",
+      "Ooh, that's actually nice...",
+      "nope.",
+      "Straight into a rock.",
+      "Okay. Soccer ball, sixty meters out.",
+      "It's going... it's going...",
+      "there's no way..."
+    ],
+    "shout": ["There's no way...", "NO WAY!"],
+    "c": ["Four shots. Please do better than me.", "It's free to play at", "games.study-atlas.com."]
+  },
+  "scenes": [
+    {
+      "shot": 0,
+      "angle": 0,
+      "el": 0,
+      "says": 2,
+      "over": {
+        "kind": "hook",
+        "text": "WORST PICKS",
+        "small": "ONLY"
+      },
+      "cuts": [["s1", "chase", 0.1, 1.1], ["s2", "chase", 0.1, 1], ["s3", "chase", 0.6, 2.2]]
+    },
+    {
+      "shot": "s1",
+      "angle": "fly",
+      "el": [0.1, 1],
+      "says": 1,
+      "over": {
+        "kind": "bag"
+      },
+      "min": 2.2
+    },
+    {
+      "shot": "s1",
+      "angle": "chase",
+      "el": [0, 1.7],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 1"
+      },
+      "min": 1.7
+    },
+    {
+      "shot": "s1",
+      "angle": "chase",
+      "el": 1.7,
+      "says": 2,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 1",
+        "plain": true,
+        "stamp": "12 METERS",
+        "stampAt": "@0"
+      }
+    },
+    {
+      "shot": "s2",
+      "angle": "chase",
+      "el": [0, 1.6],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 2"
+      },
+      "min": 1.6
+    },
+    {
+      "shot": "s2",
+      "angle": "chase",
+      "el": 1.6,
+      "says": 2,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 2",
+        "plain": true,
+        "stamp": "4 METERS",
+        "stampAt": "@0"
+      }
+    },
+    {
+      "shot": "s3",
+      "angle": "chase",
+      "el": [0, "trunk-1.1"],
+      "says": 2,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 3"
+      },
+      "min": 3.9
+    },
+    {
+      "shot": "s3",
+      "angle": "chase",
+      "el": ["on", "trunk+1.2"],
+      "says": 2,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 3",
+        "stamp": "ROCK!",
+        "stampAt": "E:trunk"
+      },
+      "lead": 0.95,
+      "min": 2
+    },
+    {
+      "shot": "s4",
+      "angle": "chase",
+      "el": 0,
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 4",
+        "plain": true
+      }
+    },
+    {
+      "shot": "s4",
+      "angle": "chase",
+      "el": [0, 4.6],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 4"
+      },
+      "min": 2.7,
+      "quiet": true
+    },
+    {
+      "shot": "s4",
+      "angle": "green",
+      "el": [4.8, 12.5],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 4"
+      },
+      "min": 4,
+      "late": 0.15
+    },
+    {
+      "shot": "s4",
+      "angle": "green",
+      "el": 12.55,
+      "says": 1,
+      "over": {
+        "kind": "win",
+        "text": "NO WAY!"
+      },
+      "min": 1.8,
+      "drop": true
+    },
+    {
+      "shot": "s4",
+      "angle": "green",
+      "el": 12.55,
+      "says": 1,
+      "over": {
+        "kind": "map",
+        "shots": ["s1", "s2", "s3", "s4"],
+        "text": "4 SHOTS, PAR 3"
+      },
+      "min": 2.8
+    },
+    {
+      "shot": "s1",
+      "angle": "fly",
+      "el": [0.1, 0.35],
+      "says": 2,
+      "over": {
+        "kind": "end",
+        "small": "CAN YOU",
+        "text": "BEAT 4?",
+        "shots": ["s1", "s2", "s3", "s4"]
+      },
+      "tail": 1
+    }
+  ]
+}

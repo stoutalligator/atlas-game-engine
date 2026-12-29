@@ -1,0 +1,230 @@
+{
+  "tag": "YESTERDAY'S BEST",
+  "shots": {
+    "s1": {
+      "date": "2026-12-28",
+      "variant": 0,
+      "item": "frisbee",
+      "from": {
+        "x": 0,
+        "y": 0
+      },
+      "swing": {
+        "aim": 1.488093883312771,
+        "power": 1,
+        "curve": -0.7,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": true
+      },
+      "far": 203.8,
+      "sec": 13.37,
+      "par": 4,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 7.96
+      }
+    },
+    "s2": {
+      "date": "2026-12-28",
+      "variant": 0,
+      "item": "bow",
+      "from": {
+        "x": -8.340268980741927,
+        "y": 203.60136639106875
+      },
+      "swing": {
+        "aim": 1.4682431048577076,
+        "power": 1,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 155.8,
+      "sec": 3.06,
+      "par": 4,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 3.06
+      }
+    },
+    "s3": {
+      "date": "2026-12-28",
+      "variant": 0,
+      "item": "puck",
+      "from": {
+        "x": 7.057121861017751,
+        "y": 358.5979875676462
+      },
+      "swing": {
+        "aim": 1.356379587232764,
+        "power": 0.060986521272460056,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 7.1,
+      "sec": 4.66,
+      "par": 4,
+      "outcome": "holed",
+      "events": {
+        "launch": 0
+      }
+    }
+  },
+  "scenes": [
+    {
+      "shot": 0,
+      "angle": 0,
+      "el": 0,
+      "says": 2,
+      "over": {
+        "kind": "hook"
+      },
+      "cuts": [["s1", "chase", 0.12, 1.5], ["s2", "side", 0.5, 1.4], ["s3", "green", 3.2, 4]]
+    },
+    {
+      "shot": "s1",
+      "angle": "fly",
+      "el": [0, 1],
+      "says": 1,
+      "over": {
+        "kind": "title"
+      }
+    },
+    {
+      "shot": "s1",
+      "angle": "fly",
+      "el": "on",
+      "says": 2,
+      "over": {
+        "kind": "bag"
+      },
+      "tail": 0.12
+    },
+    {
+      "shot": "s1",
+      "angle": "chase",
+      "el": [0, 4.4],
+      "says": 2,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 1"
+      },
+      "min": 2.25
+    },
+    {
+      "shot": "s1",
+      "angle": "chase",
+      "el": [10, 13.4],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 1"
+      },
+      "min": 1.8
+    },
+    {
+      "shot": "s2",
+      "angle": "chase",
+      "el": [0, 2.6],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 2"
+      },
+      "min": 1.5
+    },
+    {
+      "shot": "s2",
+      "angle": "green",
+      "el": [1.7, 4.1],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 2"
+      },
+      "lead": 0.85,
+      "min": 1.9
+    },
+    {
+      "shot": "s3",
+      "angle": "chase",
+      "el": 0,
+      "says": 3,
+      "over": {
+        "kind": "pick",
+        "shots": ["s1", "s2", "s3"],
+        "spin": "@0+",
+        "reveal": "@2"
+      },
+      "tail": 0.1
+    },
+    {
+      "shot": "s3",
+      "angle": "chase",
+      "el": [0, 2.25],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "FOR BIRDIE"
+      },
+      "lead": 0.5,
+      "min": 1.9,
+      "quiet": true
+    },
+    {
+      "shot": "s3",
+      "angle": "green",
+      "el": [2.25, 4.7],
+      "says": 2,
+      "over": {
+        "kind": "shot",
+        "sub": "FOR BIRDIE"
+      },
+      "min": 2.7,
+      "late": 0.2
+    },
+    {
+      "shot": "s3",
+      "angle": "green",
+      "el": 4.75,
+      "says": 1,
+      "over": {
+        "kind": "win",
+        "text": "BIRDIE!"
+      },
+      "min": 1.75,
+      "drop": true
+    },
+    {
+      "shot": "s3",
+      "angle": "green",
+      "el": 4.75,
+      "says": 1,
+      "over": {
+        "kind": "map",
+        "shots": ["s1", "s2", "s3"],
+        "text": "3 SHOTS, PAR 4"
+      },
+      "min": 2.6
+    },
+    {
+      "shot": "s1",
+      "angle": "fly",
+      "el": [0.1, 0.35],
+      "says": 2,
+      "over": {
+        "kind": "end",
+        "small": "CAN YOU",
+        "text": "BEAT 3?",
+        "shots": ["s1", "s2", "s3"]
+      },
+      "tail": 1
+    }
+  ]
+}

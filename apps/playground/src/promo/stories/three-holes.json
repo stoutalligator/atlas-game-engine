@@ -1,0 +1,580 @@
+{
+  "tag": "YESTERDAY'S BEST",
+  "shots": {
+    "h1a": {
+      "date": "2027-11-13",
+      "variant": 24,
+      "item": "baseball",
+      "from": {
+        "x": 0,
+        "y": 0
+      },
+      "swing": {
+        "aim": 1.5779706250506675,
+        "power": 1,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 122.8,
+      "sec": 7.17,
+      "par": 4,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 5.62,
+        "bounce": 6.42
+      }
+    },
+    "h1b": {
+      "date": "2027-11-13",
+      "variant": 24,
+      "item": "aeroring",
+      "from": {
+        "x": -6.959835970980882,
+        "y": 122.56220813462896
+      },
+      "swing": {
+        "aim": 1.5338168931794536,
+        "power": 0.55,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 97.8,
+      "sec": 6.4,
+      "par": 4,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "canopy": 5.19,
+        "land": 6.4
+      }
+    },
+    "h1c": {
+      "date": "2027-11-13",
+      "variant": 24,
+      "item": "bow",
+      "from": {
+        "x": -4.883229773872376,
+        "y": 220.30368323821105
+      },
+      "swing": {
+        "aim": 2.47565647349611,
+        "power": 0.9,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 134.9,
+      "sec": 2.77,
+      "par": 4,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 2.77
+      }
+    },
+    "h1d": {
+      "date": "2027-11-13",
+      "variant": 24,
+      "item": "volleyball",
+      "from": {
+        "x": -111.60229374013001,
+        "y": 302.88865797200947
+      },
+      "swing": {
+        "aim": 0.18992663860330233,
+        "power": 0.0027486497135770062,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 1.3,
+      "sec": 1.27,
+      "par": 4,
+      "outcome": "holed",
+      "events": {
+        "launch": 0,
+        "land": 0.79,
+        "pin": 0.85,
+        "bounce": 1.03
+      }
+    },
+    "h2a": {
+      "date": "2027-11-13",
+      "variant": 12,
+      "item": "vortex",
+      "from": {
+        "x": 0,
+        "y": 0
+      },
+      "swing": {
+        "aim": 1.518213762045391,
+        "power": 1,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 166.7,
+      "sec": 8.14,
+      "par": 3,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 3.92,
+        "bounce": 5.96
+      }
+    },
+    "h2b": {
+      "date": "2027-11-13",
+      "variant": 12,
+      "item": "aeroring",
+      "from": {
+        "x": 11.438001484687687,
+        "y": 166.32391919347273
+      },
+      "swing": {
+        "aim": 1.1637184586792053,
+        "power": 0.07333803219874671,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 8.3,
+      "sec": 1.18,
+      "par": 3,
+      "outcome": "holed",
+      "events": {
+        "launch": 0,
+        "land": 0.91
+      }
+    },
+    "h3a": {
+      "date": "2027-11-13",
+      "variant": 0,
+      "item": "driver",
+      "from": {
+        "x": 0,
+        "y": 0
+      },
+      "swing": {
+        "aim": 1.3020932278961275,
+        "power": 1,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 239.2,
+      "sec": 7.15,
+      "par": 5,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 5.7,
+        "bounce": 6.43
+      }
+    },
+    "h3b": {
+      "date": "2027-11-13",
+      "variant": 0,
+      "item": "vortex",
+      "from": {
+        "x": 58.951144257304605,
+        "y": 231.8125094457919
+      },
+      "swing": {
+        "aim": 1.3112456987162018,
+        "power": 1,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 161.6,
+      "sec": 6.99,
+      "par": 5,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 4.19,
+        "bounce": 6.07
+      }
+    },
+    "h3c": {
+      "date": "2027-11-13",
+      "variant": 0,
+      "item": "lacrosse",
+      "from": {
+        "x": 100.46163367638185,
+        "y": 387.98761579921563
+      },
+      "swing": {
+        "aim": 1.3863392154045038,
+        "power": 0.9,
+        "curve": 0,
+        "loft": 0.5,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 108,
+      "sec": 8.9,
+      "par": 5,
+      "outcome": "holed",
+      "events": {
+        "launch": 0,
+        "land": 3.22,
+        "bounce": 4.57
+      }
+    }
+  },
+  "script": {
+    "a": [
+      "Three holes. Par twelve.",
+      "Let's see if we can beat it.",
+      "Hole one, par four.",
+      "Baseball...",
+      "disc...",
+      "bow...",
+      "and a little tap in.",
+      "Four! Right on par."
+    ],
+    "b": [
+      "Hole two, par three.",
+      "Football...",
+      "and the disc.",
+      "That's two! One under.",
+      "So it all comes down to the par five.",
+      "Driver. Huge!",
+      "Then the football.",
+      "Even better!"
+    ],
+    "c": ["This is for eagle.", "It's going... it's going...", "*EAGLE!"],
+    "d": [
+      "That's nine. Three under par.",
+      "Think you can beat it?",
+      "It's free to play at",
+      "games.study-atlas.com."
+    ]
+  },
+  "scenes": [
+    {
+      "shot": 0,
+      "angle": 0,
+      "el": 0,
+      "says": 2,
+      "over": {
+        "kind": "hook",
+        "text": "3 HOLES",
+        "small": "ONE SCORE"
+      },
+      "cuts": [["h1c", "chase", 0.2, 1.4], ["h2a", "chase", 0.3, 1.8], ["h3c", "green", 6, 7.4]]
+    },
+    {
+      "shot": "h1a",
+      "angle": "fly",
+      "el": [0.15, 1],
+      "says": 1,
+      "over": {
+        "kind": "bag"
+      },
+      "min": 2.1,
+      "hud": {
+        "holes": [null, null, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h1a",
+      "angle": "chase",
+      "el": [0, 2.6],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "HOLE 1"
+      },
+      "min": 1.35,
+      "hud": {
+        "holes": [null, null, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h1b",
+      "angle": "chase",
+      "el": [0, 2.6],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "HOLE 1"
+      },
+      "min": 1.35,
+      "hud": {
+        "holes": [null, null, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h1c",
+      "angle": "chase",
+      "el": [0, 2.7],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "HOLE 1"
+      },
+      "min": 1.4,
+      "hud": {
+        "holes": [null, null, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h1d",
+      "angle": "chase",
+      "el": [0, 1.3],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "HOLE 1"
+      },
+      "min": 1.3,
+      "hud": {
+        "holes": [null, null, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h1d",
+      "angle": "chase",
+      "el": 1.3,
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "HOLE 1",
+        "plain": true,
+        "stamp": "PAR",
+        "stampAt": 0.1
+      },
+      "min": 1.5,
+      "hud": {
+        "holes": [4, null, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h2a",
+      "angle": "fly",
+      "el": [0.2, 1],
+      "says": 1,
+      "over": {
+        "kind": "bag"
+      },
+      "min": 2,
+      "hud": {
+        "holes": [4, null, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h2a",
+      "angle": "chase",
+      "el": [0, 3.2],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "HOLE 2"
+      },
+      "min": 1.6,
+      "hud": {
+        "holes": [4, null, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h2a",
+      "angle": "green",
+      "el": [5, 8.1],
+      "over": {
+        "kind": "shot",
+        "sub": "HOLE 2"
+      },
+      "min": 1.6,
+      "hud": {
+        "holes": [4, null, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h2b",
+      "angle": "chase",
+      "el": [0, 1.2],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "HOLE 2"
+      },
+      "min": 1.4,
+      "hud": {
+        "holes": [4, null, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h2b",
+      "angle": "chase",
+      "el": 1.2,
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "HOLE 2",
+        "plain": true,
+        "stamp": "BIRDIE!",
+        "stampAt": 0.1
+      },
+      "min": 1.7,
+      "hud": {
+        "holes": [4, 2, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h3a",
+      "angle": "fly",
+      "el": [0.1, 1],
+      "says": 1,
+      "over": {
+        "kind": "bag"
+      },
+      "min": 2.6,
+      "hud": {
+        "holes": [4, 2, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h3a",
+      "angle": "chase",
+      "el": [0, 4.2],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "HOLE 3"
+      },
+      "min": 2.2,
+      "hud": {
+        "holes": [4, 2, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h3b",
+      "angle": "chase",
+      "el": [0, 3],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "HOLE 3"
+      },
+      "min": 1.5,
+      "hud": {
+        "holes": [4, 2, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h3b",
+      "angle": "chase",
+      "el": "on",
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "HOLE 3"
+      },
+      "min": 1.5,
+      "hud": {
+        "holes": [4, 2, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h3c",
+      "angle": "chase",
+      "el": [0, 3.4],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "FOR EAGLE"
+      },
+      "min": 2.1,
+      "hud": {
+        "holes": [4, 2, null],
+        "pars": [4, 3, 5]
+      },
+      "quiet": true
+    },
+    {
+      "shot": "h3c",
+      "angle": "green",
+      "el": [3.6, 8.9],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "FOR EAGLE"
+      },
+      "min": 3.2,
+      "hud": {
+        "holes": [4, 2, null],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h3c",
+      "angle": "green",
+      "el": 8.95,
+      "says": 1,
+      "over": {
+        "kind": "win",
+        "text": "EAGLE!"
+      },
+      "min": 1.8,
+      "drop": true
+    },
+    {
+      "shot": "h3c",
+      "angle": "green",
+      "el": 8.95,
+      "says": 1,
+      "over": {
+        "kind": "none",
+        "stamp": "3 UNDER PAR",
+        "stampAt": 0.35
+      },
+      "min": 2,
+      "hud": {
+        "holes": [4, 2, 3],
+        "pars": [4, 3, 5]
+      }
+    },
+    {
+      "shot": "h1a",
+      "angle": "fly",
+      "el": [0.1, 0.4],
+      "says": 3,
+      "over": {
+        "kind": "end",
+        "small": "CAN YOU",
+        "text": "BEAT 9?",
+        "shots": ["h3a", "h3b", "h3c"]
+      },
+      "tail": 1
+    }
+  ]
+}

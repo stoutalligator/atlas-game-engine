@@ -1,0 +1,128 @@
+[
+  {
+    "file": "../host/host",
+    "from": 0,
+    "to": 0.83,
+    "text": "Three shots."
+  },
+  {
+    "file": "../host/host",
+    "from": 0.83,
+    "to": 1.95,
+    "text": "That's all it took."
+  },
+  {
+    "file": "../host/host",
+    "from": 1.95,
+    "to": 3.1,
+    "text": "This is Putty!"
+  },
+  {
+    "file": "../host/host",
+    "from": 3.1,
+    "to": 7.1,
+    "text": "It's golf, and you get nine sports to choose from every day."
+  },
+  {
+    "file": "../host/host",
+    "from": 7.1,
+    "to": 9.45,
+    "text": "But you can only use each one once!"
+  },
+  {
+    "file": "../host/host",
+    "from": 9.45,
+    "to": 10.4,
+    "text": "Par four."
+  },
+  {
+    "file": "../host/host",
+    "from": 10.4,
+    "to": 11.6,
+    "text": "Disc first."
+  },
+  {
+    "file": "../host/host",
+    "from": 11.6,
+    "to": 13.58,
+    "text": "Two hundred and four meters!"
+  },
+  {
+    "file": "bow",
+    "from": 2.45,
+    "to": 3.5,
+    "text": "Now the bow...",
+    "gap": 0.1
+  },
+  {
+    "file": "../host/host",
+    "from": 14.5,
+    "to": 15.67,
+    "text": "It's on the green!",
+    "gap": 0.1
+  },
+  {
+    "file": "../host/host",
+    "from": 15.67,
+    "to": 17.5,
+    "text": "One shot left for a birdie."
+  },
+  {
+    "file": "../host/host",
+    "from": 17.5,
+    "to": 18.6,
+    "text": "Let's go with..."
+  },
+  {
+    "file": "../host/host",
+    "from": 18.6,
+    "to": 20.0,
+    "text": "a hockey puck!"
+  },
+  {
+    "file": "going",
+    "from": 1.95,
+    "to": 2.74,
+    "text": "It's going...",
+    "gap": 0.3
+  },
+  {
+    "file": "going",
+    "from": 2.74,
+    "to": 3.5,
+    "text": "it's going..."
+  },
+  {
+    "file": "going",
+    "from": 3.5,
+    "to": 4.3,
+    "text": "and in!"
+  },
+  {
+    "file": "birdie",
+    "from": 1.14,
+    "to": 2.14,
+    "text": "BIRDIE!",
+    "shout": true
+  },
+  {
+    "file": "../host/host",
+    "from": 24.65,
+    "to": 27.5,
+    "text": "Think you can beat three shots on a par four?",
+    "gap": 0.3
+  },
+  {
+    "file": "address",
+    "from": 2.85,
+    "to": 4.47,
+    "text": "It's a free-to-play game at",
+    "gap": 0.4
+  },
+  {
+    "file": "address",
+    "from": 4.47,
+    "to": 6.8,
+    "text": "games.study-atlas.com."
+  }
+]

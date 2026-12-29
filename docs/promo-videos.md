@@ -1,30 +1,29 @@
 # Promo videos
 
-The template for our short videos (TikTok, Instagram, YouTube Shorts): 1080 × 1920, about 35 seconds, with captions, the
-game's own sounds, a track we made ourselves and **the host**, our voice for every promo.
+Short videos for TikTok, Instagram and YouTube Shorts: 1080 × 1920, 25 to 45 seconds, with captions, the game's own
+sounds, a track we made ourselves and **the host**, our voice for every promo.
 
 ```bash
-apps/playground/scripts/promo.sh out                 # the sample round
-apps/playground/scripts/promo.sh out round.json      # another saved round
+apps/playground/scripts/promo.sh birdie out      # writes out/birdie/birdie.mp4
 ```
 
-It writes `out/putty.mp4`. Footage already in `out/film` is kept, so trying a new line takes about a minute. It needs
-`pnpm install`, ffmpeg, Playwright's Chromium, and `pip install numpy soundfile`.
+Each video is one **story** in `apps/playground/src/promo/stories/`, with its voice in
+`apps/playground/scripts/promo-voices/<story>/`:
 
-## The layout
+| Story | What happens |
+|---|---|
+| `birdie` | The original: a good round, what the game is, and the dare to beat it |
+| `head-to-head` | Red and Blue play the same hole; everything each plays is dyed their colour |
+| `three-holes` | A whole day, with the score kept along the top |
+| `what-would-you-pick` | A, B or C, a countdown, then how each one goes |
+| `wrong-tool` | Only the worst picks, and a lucky ending |
+| `weird-places` | Glacier, volcano, ocean floor, Moon, sky islands |
+| `comeback` | Water, sand, then holed from a hundred meters to save par |
+| `rough-day` | The same layout as `birdie`, played badly: anyone could beat it |
 
-| Part | On screen | Says |
-|---|---|---|
-| Hook, 2 s | A flash of each shot, with what it was played with | How good it was: "Three shots. That's all it took." |
-| The game, 7 s | Flying down the hole, then the nine sports dealt out | What it is, and the catch: each one only once |
-| The play, 14 s | Each shot, its distance counting up | What was picked and where it went |
-| The pick | The bag spins and stops on the last item | "Let's go with… a hockey puck!" |
-| The wait, 5 s | The last shot rolling, music held back | "It's going… it's going… and in!" |
-| The win, 2 s | BIRDIE!, confetti, everyone shouting | The shout |
-| The dare, 3 s | The hole's map, with every shot drawn | "Think you can beat three shots on a par four?" |
-| The end, 5 s | Can you beat 3?, and the address | Free to play, and where |
-
-The full script is `apps/playground/src/promo/VOICE.md`.
+It films one picture for every frame of the video (about 10 minutes for a new video on four cores). Pictures already in
+`out/<story>/film` are kept, so trying a new line or label takes a minute or two. It needs `pnpm install`, ffmpeg,
+Playwright's Chromium, and `pip install numpy soundfile`.
 
 ## The host
 
@@ -43,24 +42,35 @@ What we learned getting him to sound natural:
 - Spell words by sound when they can be said two ways. The archery bow is "boh"; a transcript won't show the mistake.
 - The address is "games dot study atlas dot com", without "dash". On screen it always has the hyphen.
 
-## A new script or round
+## A new video
 
-1. Write the lines into a JSON file and run `say.py MODEL OUT lines.json`; keep the best of each four.
-2. `hear.py` prints when each word and pause falls. Save the kept takes as FLAC in `scripts/promo-voices/putty/` and put
-   the times and caption words in `splits.json` there.
-3. Run `promo.sh`, watch it with the sound on, and update `VOICE.md`.
+1. **The round.** Put each shot in a new story file under `shots`: `date`, `variant`, `item`, `from` and `swing`, and a `team`
+   (`red` or `blue`) in a match. Then `tsx scripts/promo-shots.mts src/promo/stories/<name>.json` fills in how far each
+   went and when it landed, hit something or splashed.
+2. **The script.** Under `script`, a list of captions for each passage of a few sentences. A passage called `shout…` keeps
+   only its last caption (the rest gets the voice going); a caption starting with `*` is shouted at the end of its passage.
+   **Watch the shots first**: only say what happens. The game calls rocks and trees both a "trunk".
+3. **The voice.** `say.py MODEL TAKES story.json` says each passage a few times, then
+   `choose.py TAKES story.json promo-voices/<name>` keeps the best take of each and finds every caption in it. Listen to
+   them: a transcript can't hear a word said the wrong way.
+4. **The scenes.** Each one has a `shot`, an `angle` and `el` (from and to, in seconds of the shot, or `"on"` to carry on from
+   the scene before), how many captions it `says`, and what's laid over it. It lasts as long as its words, or `min`.
+   Angles: `chase`, `green`, `side`, `above`, `look` (standing over the shot) and `fly` (down the whole hole).
+   Mark one scene `quiet` (the music holds its breath) and one `drop` (everything lands).
+5. Run `promo.sh` and watch it with the sound on. `out/<name>/scenes.txt` lists when every scene is and how fast it plays:
+   between 0.7 and 2 times looks natural.
 
-`promo-build.py` sets the timing and is written for a par four finished in three shots, like the sample. A different number
-of shots needs its shot scenes (`s1-…`, `s2-…`, `s3-…`) and lines changed to match. Item names, the "yesterday's best"
-tag and the final "beat 3" are filled in from the round and `cut` in the same file.
+The words over a scene (`over`) are drawn in `src/promo/edit.ts`: `hook`, `title`, `bag`, `shot`, `pick`, `options`, `win`,
+`map` and `end`, plus a `stamp` on any of them, and a score along the top (`hud`). `tag` is the yellow label beside the
+shots: a player's name goes there.
 
 ## Another game
 
-These carry over as they are: the host, `say.py`, `split.py`, `hear.py`, the music, the mix, the captions and the order of the
-layout. Two things are Putty's own and need writing for each game: filming it (`src/promo/film.ts`, `promo-film.cjs`) and its
-scenes in `src/promo/edit.ts`.
+These carry over as they are: the host, `say.py`, `choose.py`, `hear.py`, the music, the mix, the captions and the timing.
+Two things are Putty's own and need writing for each game: filming it (`src/promo/film.ts`) and the overlays that show its
+pieces (`src/promo/edit.ts`).
 
 ## Before posting
 
-- The sample round was played by a bot and says SAMPLE. Never post it as a player's.
-- Name a player only if they've agreed to it.
+- Every round in these stories was played by a bot. "Yesterday's best" has to be a real one before it's posted as one.
+- Name a player only if they've agreed to it, and never on a bad round like `rough-day`.

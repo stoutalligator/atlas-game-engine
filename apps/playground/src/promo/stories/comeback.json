@@ -1,0 +1,274 @@
+{
+  "tag": "COMEBACK OF THE DAY",
+  "shots": {
+    "s1": {
+      "date": "2027-04-25",
+      "variant": 13,
+      "item": "vortex",
+      "from": {
+        "x": 0,
+        "y": 0
+      },
+      "swing": {
+        "aim": 1.076088404067511,
+        "power": 0.8667169851250947,
+        "curve": 0,
+        "loft": 0.9181850746273995,
+        "spiral": 1,
+        "bendsBack": true
+      },
+      "far": 165.8,
+      "sec": 4.37,
+      "par": 4,
+      "outcome": "water",
+      "events": {
+        "launch": 0,
+        "splash": 4.37
+      }
+    },
+    "s2": {
+      "date": "2027-04-25",
+      "variant": 13,
+      "item": "driver",
+      "from": {
+        "x": 0,
+        "y": 0
+      },
+      "swing": {
+        "aim": 1.1620336021936484,
+        "power": 0.8758190455730073,
+        "curve": 0,
+        "loft": 0.8552938982844354,
+        "spiral": 1,
+        "bendsBack": false
+      },
+      "far": 235.7,
+      "sec": 6.99,
+      "par": 4,
+      "outcome": "rest",
+      "events": {
+        "launch": 0,
+        "land": 5.49,
+        "sand": 6.52
+      }
+    },
+    "s3": {
+      "date": "2027-04-25",
+      "variant": 13,
+      "item": "softball",
+      "from": {
+        "x": 90.38264160017022,
+        "y": 217.68214364190712
+      },
+      "swing": {
+        "aim": 0.07407008869145405,
+        "power": 0.7394035024102777,
+        "curve": 0,
+        "loft": 0.3586536683142185,
+        "spiral": 1,
+        "bendsBack": true
+      },
+      "far": 98.9,
+      "sec": 10.6,
+      "par": 4,
+      "outcome": "holed",
+      "events": {
+        "launch": 0,
+        "land": 3.8,
+        "bounce": 4.92
+      }
+    }
+  },
+  "script": {
+    "a": [
+      "This round is over.",
+      "Or is it?",
+      "First shot...",
+      "in the water.",
+      "Great start. That's a penalty.",
+      "Second try...",
+      "sand.",
+      "Of course it is."
+    ],
+    "b": [
+      "Now we need this just to save par.",
+      "A hundred meters out,",
+      "and we're hitting... a softball.",
+      "It's bouncing... it's still going...",
+      "no... no..."
+    ],
+    "shout": ["No... no...", "YES! PAR!"],
+    "c": [
+      "That might be the best par I've ever seen.",
+      "Everybody gets the same holes.",
+      "See if you can do better, at",
+      "games.study-atlas.com."
+    ]
+  },
+  "scenes": [
+    {
+      "shot": "s1",
+      "angle": "chase",
+      "el": ["end-1.6", "end"],
+      "says": 1,
+      "over": {
+        "kind": "hook",
+        "text": "IT'S OVER"
+      }
+    },
+    {
+      "shot": "s3",
+      "angle": "green",
+      "el": [4, 5.6],
+      "says": 1,
+      "over": {
+        "kind": "hook",
+        "text": "OR IS IT?"
+      },
+      "min": 1
+    },
+    {
+      "shot": "s1",
+      "angle": "fly",
+      "el": [0.1, 1],
+      "over": {
+        "kind": "bag"
+      },
+      "min": 2.1
+    },
+    {
+      "shot": "s1",
+      "angle": "chase",
+      "el": [0, "splash-.9"],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 1"
+      },
+      "min": 1.8
+    },
+    {
+      "shot": "s1",
+      "angle": "chase",
+      "el": ["on", "splash+1"],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 1",
+        "stamp": "SPLASH!",
+        "stampAt": "E:splash"
+      },
+      "lead": 0.7,
+      "min": 1.8
+    },
+    {
+      "shot": "s1",
+      "angle": "chase",
+      "el": "end",
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "PLUS A PENALTY",
+        "plain": true
+      }
+    },
+    {
+      "shot": "s2",
+      "angle": "chase",
+      "el": [0, 4.4],
+      "says": 1,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 3"
+      },
+      "min": 2.2
+    },
+    {
+      "shot": "s2",
+      "angle": "chase",
+      "el": "on",
+      "says": 2,
+      "over": {
+        "kind": "shot",
+        "sub": "SHOT 3",
+        "stamp": "SAND!",
+        "stampAt": "@0"
+      },
+      "lead": 0.5,
+      "min": 1.8
+    },
+    {
+      "shot": "s3",
+      "angle": "chase",
+      "el": 0,
+      "says": 3,
+      "over": {
+        "kind": "pick",
+        "shots": ["s1", "s2", "s3"],
+        "spin": "@0+",
+        "reveal": "@2+-.65"
+      },
+      "tail": 0.12
+    },
+    {
+      "shot": "s3",
+      "angle": "chase",
+      "el": [0, 4.4],
+      "over": {
+        "kind": "shot",
+        "sub": "TO SAVE PAR"
+      },
+      "min": 2.3,
+      "quiet": true
+    },
+    {
+      "shot": "s3",
+      "angle": "green",
+      "el": [4.2, 10.6],
+      "says": 2,
+      "over": {
+        "kind": "shot",
+        "sub": "TO SAVE PAR"
+      },
+      "min": 4,
+      "late": 0.15
+    },
+    {
+      "shot": "s3",
+      "angle": "green",
+      "el": 10.65,
+      "says": 1,
+      "over": {
+        "kind": "win",
+        "text": "PAR!"
+      },
+      "min": 1.9,
+      "drop": true
+    },
+    {
+      "shot": "s3",
+      "angle": "green",
+      "el": 10.65,
+      "says": 1,
+      "over": {
+        "kind": "map",
+        "shots": ["s1", "s2", "s3"],
+        "text": "WET, SANDY, PAR"
+      },
+      "min": 2.8
+    },
+    {
+      "shot": "s1",
+      "angle": "fly",
+      "el": [0.1, 0.4],
+      "says": 3,
+      "over": {
+        "kind": "end",
+        "small": "CAN YOU",
+        "text": "BEAT 4?",
+        "shots": ["s2", "s3"]
+      },
+      "tail": 1
+    }
+  ]
+}

@@ -27,7 +27,11 @@ import {
   swing,
 } from "../../../../packages/engine/src/games/putty/items";
 import { planReel } from "../../../../packages/engine/src/games/putty/reel";
-import { type Camera, makeProjector } from "../../../../packages/engine/src/games/putty/render";
+import {
+  type Camera,
+  type V3,
+  makeProjector,
+} from "../../../../packages/engine/src/games/putty/render";
 import {
   type Course,
   createCourse,
@@ -55,6 +59,8 @@ export interface SavedShot {
   item: ItemId;
   from: Vec2;
   swing: Swing;
+  /** Dyed a colour, with its streak: whose it is. */
+  tint?: V3;
 }
 
 export type AnyShot = ShotSpec | SavedShot;
@@ -63,8 +69,8 @@ export type Angle = "chase" | "side" | "green" | "above";
 
 export const W = 540;
 export const H = 960;
-/** The follow camera moves on by this much at a time, seconds. */
-const STEP = 1 / 60;
+/** The follow camera moves on by this much at a time, seconds (a frame is drawn between two of them). */
+const STEP = 1 / 240;
 
 interface Take {
   spec: AnyShot;
@@ -141,7 +147,7 @@ export function takeOf(spec: AnyShot): Take {
       orient: sh.orient,
       n: f.n,
       stuck: res.pose.stuck && el >= res.duration,
-      tracer: tracerOf(hole, res, el, 1.6),
+      ...(saved && spec.tint && { tint: spec.tint }),
     };
     poses.push(pose);
     // The game's own follow camera.
@@ -206,8 +212,28 @@ async function courseFor(t: Take): Promise<Course> {
 export async function shoot(spec: AnyShot, el: number, angle: Angle, now: number): Promise<void> {
   const t = take(spec);
   const c = await courseFor(t);
-  const k = Math.max(0, Math.min(t.poses.length - 1, Math.round(el / STEP)));
-  const cam = (angle !== "chase" && t.angles[angle]?.(el)) || t.chase[k];
+  // Between two steps, so slow motion is as smooth as the rest.
+  const at = Math.max(0, Math.min(t.poses.length - 1.001, el / STEP));
+  const k = Math.floor(at);
+  const mix = (a: number, b: number) => a + (b - a) * (at - k);
+  const p0 = t.poses[k];
+  const p1 = t.poses[k + 1];
+  const pose: ItemPose = {
+    ...p0,
+    x: mix(p0.x, p1.x),
+    y: mix(p0.y, p1.y),
+    z: mix(p0.z, p1.z),
+    tracer: tracerOf(t.hole, t.res, el, 1.6),
+  };
+  const c0 = t.chase[k];
+  const c1 = t.chase[k + 1];
+  const cam = (angle !== "chase" && t.angles[angle]?.(el)) || {
+    x: mix(c0.x, c1.x),
+    y: mix(c0.y, c1.y),
+    z: mix(c0.z, c1.z),
+    yaw: c0.yaw + wrap(c1.yaw - c0.yaw) * (at - k),
+    pitch: mix(c0.pitch, c1.pitch),
+  };
   const P = makeProjector(cam, { w: W, h: H, focal: H * 0.95, cx: W / 2, cy: H * 0.46 });
   const knock = t.res.events.filter((e) => e.knock && e.t <= el).at(-1);
   if (knock?.knock) {
@@ -217,9 +243,9 @@ export async function shoot(spec: AnyShot, el: number, angle: Angle, now: number
     const [x, y] = knock.knock;
     c.setPin(x * sway, y * sway, Math.min(0.22, Math.hypot(x, y) * 1.4) * left);
   } else c.setPin(0, 0, 0);
-  c.draw(P, t.poses[k], now, null);
+  c.draw(P, pose, now, null);
   ctx.setTransform(2, 0, 0, 2, 0, 0);
-  drawAids(ctx, t.hole, P, { now, obj: t.poses[k], spot: t.from, aim: null, guide: null });
+  drawAids(ctx, t.hole, P, { now, obj: pose, spot: t.from, aim: null, guide: null });
 }
 
 /** A glide down the whole hole to its flag, `u` 0 … 1 of the way. */
@@ -230,14 +256,18 @@ export async function fly(spec: AnyShot, u: number, now: number): Promise<void> 
   const e = u * u * (3 - 2 * u);
   /** The hole's line with its corners rounded off, and the lie of the land along it. */
   const along = (s: number): [number, number, number] => {
+    // (A soft average over a long stretch: the line's own corners would show as twitches.)
     const sum = [0, 0, 0];
-    for (let k = -4; k <= 4; k++) {
-      const q = pointAlong(hole, Math.max(-60, Math.min(hole.length, s + k * 12))).p;
-      sum[0] += q.x;
-      sum[1] += q.y;
-      sum[2] += groundZ(hole, q.x, q.y);
+    let all = 0;
+    for (let k = -30; k <= 30; k++) {
+      const w = Math.exp(-((k / 13) ** 2));
+      const q = pointAlong(hole, Math.max(-60, Math.min(hole.length, s + k * 3))).p;
+      sum[0] += q.x * w;
+      sum[1] += q.y * w;
+      sum[2] += groundZ(hole, q.x, q.y) * w;
+      all += w;
     }
-    return sum.map((v) => v / 9) as [number, number, number];
+    return sum.map((v) => v / all) as [number, number, number];
   };
   const s = -40 + (hole.length - 5) * e;
   const [x, y, z] = along(s);
@@ -257,6 +287,32 @@ export async function fly(spec: AnyShot, u: number, now: number): Promise<void> 
   drawAids(ctx, hole, P, { now, obj: null, spot: hole.tee, aim: null, guide: null });
 }
 
+/** Standing over the next shot, looking at the flag: a slow rise and push in, `u` 0 … 1 of the way. */
+export async function look(spec: AnyShot, u: number, now: number): Promise<void> {
+  const t = take(spec);
+  const { hole, from } = t;
+  const c = await courseFor(t);
+  const yaw = Math.atan2(hole.pin.y - from.y, hole.pin.x - from.x);
+  const back = 9 - 4 * u;
+  const x = from.x - Math.cos(yaw) * back + Math.sin(yaw) * (1.6 - 1.6 * u);
+  const y = from.y - Math.sin(yaw) * back - Math.cos(yaw) * (1.6 - 1.6 * u);
+  const z = groundZ(hole, from.x, from.y) + 3.2 + 3.4 * u;
+  const far = Math.hypot(hole.pin.x - x, hole.pin.y - y);
+  const pinZ = groundZ(hole, hole.pin.x, hole.pin.y);
+  const cam: Camera = {
+    x,
+    y,
+    z,
+    yaw: Math.atan2(hole.pin.y - y, hole.pin.x - x),
+    pitch: Math.atan2(z - pinZ, far) + 0.05,
+  };
+  const P = makeProjector(cam, { w: W, h: H, focal: H * 0.95, cx: W / 2, cy: H * 0.46 });
+  c.setPin(0, 0, 0);
+  c.draw(P, null, now, null);
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  drawAids(ctx, hole, P, { now, obj: null, spot: from, aim: null, guide: null });
+}
+
 /** The frame just drawn, as one JPEG. */
 export function still(): string {
   const out = document.createElement("canvas");
@@ -273,6 +329,7 @@ Object.assign(window, {
   film: {
     shoot,
     fly,
+    look,
     still,
     info: (s: AnyShot) => {
       const { res, hole } = take(s);

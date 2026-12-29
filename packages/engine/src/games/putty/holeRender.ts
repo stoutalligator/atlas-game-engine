@@ -60,6 +60,8 @@ export interface ItemPose {
   held?: boolean;
   /** Recent path through the air, oldest first: drawn as a fading streak. */
   tracer?: V3[];
+  /** Dyed one colour (red, green, blue, 0 … 1), streak and all: whose it is, in a promo video. */
+  tint?: V3;
 }
 
 /** The last stretch of a shot's flight up to time t, for its tracer. */
@@ -179,7 +181,8 @@ export function drawAids(
   st: HoleScene,
 ): void {
   ctx.clearRect(0, 0, P.view.w, P.view.h);
-  if (st.obj?.tracer && st.obj.tracer.length > 1) drawTracer(ctx, P, st.obj.tracer);
+  if (st.obj?.tracer && st.obj.tracer.length > 1)
+    drawTracer(ctx, P, st.obj.tracer, streakOf(st.obj.tint));
   if (st.ghost) drawGhost(ctx, P, st.ghost, st.obj);
   if (st.guide) {
     const { from, angle, length, path } = st.guide;
@@ -312,6 +315,8 @@ function drawGhost(
   tag(c[0], c[1] - 36, name, "rgba(8,51,68,0.85)", "#cffafe");
   ctx.restore();
 }
+
+const streakOf = (tint?: V3) => tint?.map((v) => Math.round(255 * (0.35 + 0.65 * v))).join(",");
 
 /** A fading white streak behind the item through the air. */
 function drawTracer(ctx: CanvasRenderingContext2D, P: Projector, pts: V3[], rgb = "255,255,255") {
