@@ -1,94 +1,94 @@
 {
- "0-0": {
-  "take": 2,
-  "text": "Three shots."
- },
- "0-1": {
-  "take": 1,
-  "text": "That's all it took."
- },
- "1-0": {
-  "take": 2,
-  "text": "This is Putty!",
-  "up": 0.5
- },
- "1-1": {
-  "take": 2,
-  "text": "It's golf, and you get nine sports to choose from every day.",
-  "tempo": 1.12
- },
- "2-0": {
-  "take": 6,
-  "text": "But you can only use each one once!",
-  "tempo": 1.06
- },
- "3-0": {
-  "take": 5,
-  "text": "Par four."
- },
- "3-1": {
-  "take": 2,
-  "text": "Disc first."
- },
- "3-2": {
-  "take": 2,
-  "text": "Two hundred and four meters!",
-  "up": 0.7,
-  "tempo": 1.04
- },
- "4-0": {
-  "take": 3,
-  "text": "Now the bow..."
- },
- "4-1": {
-  "take": 3,
-  "text": "It's on the green!",
-  "up": 1
- },
- "5-0": {
-  "take": 6,
-  "text": "One shot left for a birdie.",
-  "tempo": 1.06
- },
- "5-1": {
-  "take": 4,
-  "text": "Let's go with..."
- },
- "5-2": {
-  "take": 6,
-  "text": "a hockey puck!",
-  "up": 1.5
- },
- "6-0": {
-  "take": 1,
-  "text": "It slides..."
- },
- "6-1": {
-  "take": 6,
-  "text": "it slides..."
- },
- "6-2": {
-  "take": 1,
-  "text": "and it's in!",
-  "up": 1.5
- },
- "7-0": {
-  "take": 114,
-  "text": "BIRDIE!",
-  "crowd": true
- },
- "8-0": {
-  "take": 2,
-  "text": "Think you can beat three shots on a par four?"
- },
- "9-0": {
-  "take": 6,
-  "text": "Today's holes are free.",
-  "tempo": 1.06
- },
- "9-1": {
-  "take": 6,
-  "text": "Just go to games.study-atlas.com.",
-  "tempo": 1.08
- }
+  "0-0": {
+    "take": 2,
+    "text": "Three shots."
+  },
+  "0-1": {
+    "take": 1,
+    "text": "That's all it took."
+  },
+  "1-0": {
+    "take": 2,
+    "text": "This is Putty!",
+    "up": 0.5
+  },
+  "1-1": {
+    "take": 2,
+    "text": "It's golf, and you get nine sports to choose from every day.",
+    "tempo": 1.12
+  },
+  "2-0": {
+    "take": 6,
+    "text": "But you can only use each one once!",
+    "tempo": 1.06
+  },
+  "3-0": {
+    "take": 5,
+    "text": "Par four."
+  },
+  "3-1": {
+    "take": 2,
+    "text": "Disc first."
+  },
+  "3-2": {
+    "take": 2,
+    "text": "Two hundred and four meters!",
+    "up": 0.7,
+    "tempo": 1.04
+  },
+  "4-0": {
+    "take": 3,
+    "text": "Now the bow..."
+  },
+  "4-1": {
+    "take": 3,
+    "text": "It's on the green!",
+    "up": 1
+  },
+  "5-0": {
+    "take": 6,
+    "text": "One shot left for a birdie.",
+    "tempo": 1.06
+  },
+  "5-1": {
+    "take": 4,
+    "text": "Let's go with..."
+  },
+  "5-2": {
+    "take": 6,
+    "text": "a hockey puck!",
+    "up": 1.5
+  },
+  "6-0": {
+    "take": 1,
+    "text": "It slides..."
+  },
+  "6-1": {
+    "take": 6,
+    "text": "it slides..."
+  },
+  "6-2": {
+    "take": 1,
+    "text": "and it's in!",
+    "up": 1.5
+  },
+  "7-0": {
+    "take": 114,
+    "text": "BIRDIE!",
+    "crowd": true
+  },
+  "8-0": {
+    "take": 2,
+    "text": "Think you can beat three shots on a par four?"
+  },
+  "9-0": {
+    "take": 6,
+    "text": "Today's holes are free.",
+    "tempo": 1.06
+  },
+  "9-1": {
+    "take": 6,
+    "text": "Just go to games.study-atlas.com.",
+    "tempo": 1.08
+  }
 }

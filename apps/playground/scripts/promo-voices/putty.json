@@ -1,10 +1,12 @@
-[["Three shots.","That's all it took."],
-["This is Putty!","It's golf, and you get nine sports to choose from every day."],
-["But you can only use each one once!"],
-["Par four.","Disc first.","Two hundred and four meters!"],
-["Now the bow...","It's on the green!"],
-["One shot left for a birdie.","Let's go with...","a hockey puck!"],
-["It slides...","it slides...","and it's in!"],
-["BIRDIE!"],
-["Think you can beat three shots on a par four?"],
-["Today's holes are free.","Just go to games.study-atlas.com."]]
+[
+  ["Three shots.", "That's all it took."],
+  ["This is Putty!", "It's golf, and you get nine sports to choose from every day."],
+  ["But you can only use each one once!"],
+  ["Par four.", "Disc first.", "Two hundred and four meters!"],
+  ["Now the bow...", "It's on the green!"],
+  ["One shot left for a birdie.", "Let's go with...", "a hockey puck!"],
+  ["It slides...", "it slides...", "and it's in!"],
+  ["BIRDIE!"],
+  ["Think you can beat three shots on a par four?"],
+  ["Today's holes are free.", "Just go to games.study-atlas.com."]
+]
