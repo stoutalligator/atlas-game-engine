@@ -6,10 +6,14 @@ are stretched or squeezed to it, playing the same footage, and the lines are joi
 import json
 import sys
 import wave
+from pathlib import Path
 
 import numpy as np
 
 src, dst, track, *files = sys.argv[1:]
+# When each sentence of a line starts, if the voice step wrote it down (beside the first recording).
+notes = Path(files[0]).parent / "parts.json"
+parts = json.loads(notes.read_text()) if notes.exists() else None
 cut = json.load(open(src))
 LEAD, TAIL = 0.12, 0.28
 # The last shot needs its time to roll in, whatever is said over it.
@@ -58,6 +62,29 @@ for v, a, at in zip(voice, lines, starts):
     v["at"], v["to"] = round(at, 3), round(at + len(a) / rate, 3)
     k = int(at * rate)
     out[k : k + len(a)] = a
+if parts:
+    for v, p in zip(voice, parts):
+        v["parts"] = [{**m, "at": round(v["at"] + m["at"], 3), "to": round(v["at"] + m["to"], 3)} for m in p]
+
+
+def said(word):
+    """When a word of the opening line is said, by the length of the words before it."""
+    for p in voice[0].get("parts", [voice[0]]):
+        words = p["text"].split(" ")
+        cost = [len(w) + 2 + (5 if w[-1] in ".?!" else 2 if w[-1] == "," else 0) for w in words]
+        for k, w in enumerate(words):
+            if w.strip(".,?!").lower() == word:
+                return p["at"] + (p["to"] - p["at"]) * sum(cost[:k]) / sum(cost)
+    raise SystemExit(f"the opening never says {word}")
+
+
+# The opening cuts to each club as it's named.
+hooks = [s for s in scenes if s["kind"] == "hook"]
+times = [round(said(w), 3) for w in cut["clubs"]]
+cut["named"] = times[0]
+for a, b, t in zip(hooks, hooks[1:], times[1:]):
+    a["to"] = b["at"] = round(t - 0.08, 3)
+hooks[1]["rate"] = round(min(1.4, 1.35 / (hooks[1]["to"] - hooks[1]["at"])), 4)
 json.dump(cut, open(dst, "w"), indent=2)
 with wave.open(track, "wb") as w:
     w.setnchannels(1)

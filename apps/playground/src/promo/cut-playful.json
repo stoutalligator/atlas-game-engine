@@ -1,0 +1,156 @@
+{
+  "length": 31.6,
+  "quiet": [17.2, 23.8],
+  "tag": "YESTERDAY'S BEST \u00b7 SAMPLE",
+  "names": {
+    "frisbee": "Disc",
+    "bow": "Bow",
+    "puck": "Hockey puck"
+  },
+  "voice": [
+    {
+      "at": 0.15,
+      "to": 3.75,
+      "text": "Okay, this is golf. But your clubs are a disc, a bow and arrow, and a hockey puck?"
+    },
+    {
+      "at": 4.1,
+      "to": 7.8,
+      "text": "Everyone gets the same hole, and everything in the bag works exactly once!"
+    },
+    {
+      "at": 8.2,
+      "to": 12.5,
+      "text": "Watch yesterday's best. Disc first. Go, go, go! Two hundred and four metres!"
+    },
+    {
+      "at": 13.1,
+      "to": 16.9,
+      "text": "Bow and arrow next. Wait for it. Seven metres away! Are you kidding me?"
+    },
+    {
+      "at": 17.5,
+      "to": 22.0,
+      "text": "Now the puck. It can't fly, so it has to slide. Come on, get in there!"
+    },
+    {
+      "at": 24.2,
+      "to": 27.1,
+      "text": "Birdie! Par was four, and that took three!"
+    },
+    {
+      "at": 27.7,
+      "to": 31.2,
+      "text": "Your turn! Today's holes are free. Can you beat three? Link in bio!"
+    }
+  ],
+  "scenes": [
+    {
+      "at": 0,
+      "to": 2.0,
+      "clip": "s1-chase",
+      "el": 0.15,
+      "rate": 1.6,
+      "kind": "hook",
+      "shot": 0
+    },
+    {
+      "at": 2.0,
+      "to": 2.85,
+      "clip": "s2-side",
+      "el": 0.5,
+      "rate": 1.4,
+      "kind": "hook",
+      "shot": 1
+    },
+    {
+      "at": 2.85,
+      "to": 3.95,
+      "clip": "s3-green",
+      "el": 3.2,
+      "rate": 0.9,
+      "kind": "hook",
+      "shot": 2
+    },
+    {
+      "at": 3.95,
+      "to": 8.0,
+      "clip": "fly",
+      "el": 0,
+      "rate": 0.245,
+      "kind": "bag"
+    },
+    {
+      "at": 8.0,
+      "to": 10.6,
+      "clip": "s1-chase",
+      "el": 0,
+      "rate": 1.7,
+      "kind": "shot",
+      "shot": 0
+    },
+    {
+      "at": 10.6,
+      "to": 12.9,
+      "clip": "s1-end",
+      "el": 10,
+      "rate": 1.45,
+      "kind": "shot",
+      "shot": 0
+    },
+    {
+      "at": 12.9,
+      "to": 15.1,
+      "clip": "s2-chase",
+      "el": 0,
+      "rate": 1.4,
+      "kind": "shot",
+      "shot": 1
+    },
+    {
+      "at": 15.1,
+      "to": 17.2,
+      "clip": "s2-green",
+      "el": 1.75,
+      "rate": 0.8,
+      "kind": "shot",
+      "shot": 1
+    },
+    {
+      "at": 17.2,
+      "to": 20.4,
+      "clip": "s3-chase",
+      "el": 0,
+      "rate": 0.72,
+      "kind": "shot",
+      "shot": 2
+    },
+    {
+      "at": 20.4,
+      "to": 24.0,
+      "clip": "s3-green",
+      "el": 2.15,
+      "rate": 0.75,
+      "kind": "shot",
+      "shot": 2
+    },
+    {
+      "at": 24.0,
+      "to": 27.4,
+      "clip": "s3-green",
+      "el": 5,
+      "rate": 0,
+      "kind": "map"
+    },
+    {
+      "at": 27.4,
+      "to": 31.6,
+      "clip": "fly",
+      "el": 0.1,
+      "rate": 0.06,
+      "kind": "end"
+    }
+  ],
+  "named": 1.52,
+  "clubs": ["disc", "bow", "hockey"]
+}

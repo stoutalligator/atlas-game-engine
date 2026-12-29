@@ -25,6 +25,11 @@ interface Scene {
   kind: string;
   shot?: number;
 }
+interface Line {
+  at: number;
+  to: number;
+  text: string;
+}
 interface Clip {
   name: string;
   from: number;
@@ -51,6 +56,8 @@ const INK = "#0b2b1d";
 /** The cut fitted to a voice (promo-fit.py), or the guide one. */
 const CUT: typeof GUIDE = await fetch("/film/cut.json").then((r) => (r.ok ? r.json() : GUIDE));
 const scenes = CUT.scenes as Scene[];
+/** What's said when: a sentence at a time where that's known. */
+const lines = (CUT.voice as (Line & { parts?: Line[] })[]).flatMap((v) => v.parts ?? [v]);
 const names = CUT.names as Record<string, string>;
 
 const stage = document.getElementById("film") as HTMLDivElement;
@@ -107,10 +114,10 @@ function outlined(text: string, x: number, y: number, px: number, fill: string) 
 
 /** A few words at a time, the one being said lit up. */
 function caption(t: number) {
-  const line = CUT.voice.find((v) => t >= v.at && t < v.to + 0.25);
+  const line = lines.find((v) => t >= v.at && t < v.to + 0.1);
   if (!line) return;
   const words = line.text.split(" ");
-  const cost = words.map((w) => w.length + 2 + (/[.?]$/.test(w) ? 5 : /,$/.test(w) ? 2 : 0));
+  const cost = words.map((w) => w.length + 2 + (/[.?!]$/.test(w) ? 5 : /,$/.test(w) ? 2 : 0));
   const total = cost.reduce((a, b) => a + b, 0);
   let sum = 0;
   const starts = cost.map((c) => {
@@ -126,8 +133,8 @@ function caption(t: number) {
     const long = g.map((k) => words[k]).join(" ").length;
     const next = words[i + 1];
     // (Never a word left by itself at the end of a phrase.)
-    const lone = !!next && /[.?,]$/.test(next) && long + next.length <= 27;
-    if (next && (/[.?,]$/.test(w) || (long + next.length > 17 && !lone))) groups.push([]);
+    const lone = !!next && /[.?!,]$/.test(next) && long + next.length <= 27;
+    if (next && (/[.?!,]$/.test(w) || (long + next.length > 17 && !lone))) groups.push([]);
   });
   const now = starts.reduce((a, s, i) => (t >= s ? i : a), 0);
   const g = groups.find((x) => x.includes(now)) as number[];
@@ -209,7 +216,7 @@ function pill(
 const nameOf = (i: number) => (names[round.log[i].item] ?? round.log[i].item).toUpperCase();
 
 /** When the opening line gets to the first club. */
-const namedAt = (s: Scene) => s.at + (s.to - s.at) * 0.76;
+const namedAt = (_: Scene) => CUT.named;
 
 /** The opening: each club slams in as it's named. */
 function hook(s: Scene, t: number) {
