@@ -17,13 +17,21 @@ said = {}
 for key, p in picks.items():
     # Pitch and pace can be moved a little: a phrase's lift.
     f = f"rubberband=pitch={2 ** (p.get('up', 0) / 12):.4f}:tempo={p.get('tempo', 1)}:formant=preserved:pitchq=quality,loudnorm=I=-17:TP=-2"
+    if p.get("whole"):
+        # (Part of one long take: left as it was said, all of it turned up alike below.)
+        f = "anull"
     raw = subprocess.run(
         ["ffmpeg", "-loglevel", "error", "-i", f"{vdir}/p{key}-{p['take']}.wav", "-af", f, "-ar", str(SR), "-ac", "1", "-f", "f32le", "-"],
         check=True, capture_output=True).stdout
     a = np.frombuffer(raw, "<f4")
     loud = np.flatnonzero(np.abs(a) > 0.008)
-    said[key] = a[max(0, loud[0] - 1200) : loud[-1] + 2600]
+    said[key] = a[max(0, loud[0] - 1200) : loud[-1] + 2600].copy()
 dur = {k: len(a) / SR for k, a in said.items()}
+whole = [k for k, p in picks.items() if p.get("whole")]
+if whole:
+    gain = 0.13 / np.sqrt(np.mean(np.concatenate([said[k] for k in whole]) ** 2))
+    for k in whole:
+        said[k] = said[k] * gain
 at = {}
 
 
@@ -32,17 +40,22 @@ def say(key, t):
     return t + dur[key]
 
 
+def gap(key, usual):
+    """The pause before a phrase: the speaker's own, if they said it all in one go."""
+    return picks[key].get("gap", usual)
+
+
 # When everything happens, from what's said.
 t = say("0-0", 0.1)
-t = say("0-1", t + 0.08)
+t = say("0-1", t + gap("0-1", 0.08))
 hook_end = t + 0.05
 t = say("1-0", hook_end + 0.08)
 title_end = t
-t = say("1-1", t + 0.12)
-t = say("2-0", t + 0.12)
+t = say("1-1", t + gap("1-1", 0.12))
+t = say("2-0", t + gap("2-0", 0.12))
 one = t + 0.12
 t = say("3-0", one + 0.08)
-t = say("3-1", t + 0.1)
+t = say("3-1", t + gap("3-1", 0.1))
 land = max(t + 0.15, one + 2.2)
 t = say("3-2", land + 0.1)
 two = max(t, land + 1.7) + 0.05
@@ -52,8 +65,8 @@ t = say("4-1", green + 1.0)
 hold = t + 0.1
 t = say("5-0", hold + 0.05)
 spin = t
-t = say("5-1", t + 0.05)
-reveal = t + 0.35
+t = say("5-1", t + gap("5-1", 0.05))
+reveal = t + max(0.35, gap("5-2", 0))
 t = say("5-2", reveal)
 roll = t + 0.1
 t = say("6-0", roll + 0.5)
@@ -66,7 +79,7 @@ recap = win + max(dur["7-0"] + 0.25, 1.75)
 t = say("8-0", recap + 0.1)
 last = max(t + 0.1, recap + 2.4)
 t = say("9-0", last + 0.12)
-t = say("9-1", t + 0.12)
+t = say("9-1", t + gap("9-1", 0.12))
 length = t + 1.0
 
 S = []
