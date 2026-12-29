@@ -1,0 +1,224 @@
+// Films Putty shots one frame at a time, for short videos. Every frame is worked out from its own
+// time, never from the clock, so a slow computer makes the same film as a fast one, only later.
+import {
+  FLAT,
+  MOST_SPIN,
+  PLAY,
+  showing,
+} from "../../../../packages/engine/src/games/putty/PuttyPlay";
+import { holeFor } from "../../../../packages/engine/src/games/putty/day";
+import {
+  type GolfHole,
+  type Vec2,
+  groundZ,
+  pointAlong,
+} from "../../../../packages/engine/src/games/putty/hole";
+import {
+  type ItemPose,
+  drawAids,
+  tracerOf,
+} from "../../../../packages/engine/src/games/putty/holeRender";
+import {
+  type ItemId,
+  type ShotResult,
+  frameAt,
+  simulate,
+  swing,
+} from "../../../../packages/engine/src/games/putty/items";
+import { planReel } from "../../../../packages/engine/src/games/putty/reel";
+import { type Camera, makeProjector } from "../../../../packages/engine/src/games/putty/render";
+import {
+  type Course,
+  createCourse,
+} from "../../../../packages/engine/src/games/putty/scene/renderer";
+import { rollOn, rotate, spinInAir } from "../../../../packages/engine/src/games/putty/spin3d";
+
+/** A shot to film: which hole, how far back from its pin, and how it's played. */
+export interface ShotSpec {
+  date: string;
+  variant: number;
+  /** Metres back along the hole's line; 0 plays from the tee. */
+  back: number;
+  item: ItemId;
+  power: number;
+  /** Radians off the pin. */
+  off: number;
+  loft?: number;
+  curve?: number;
+}
+
+export type Angle = "chase" | "side" | "green" | "above";
+
+export const W = 540;
+export const H = 960;
+/** The follow camera moves on by this much at a time, seconds. */
+const STEP = 1 / 60;
+
+interface Take {
+  spec: ShotSpec;
+  hole: GolfHole;
+  res: ShotResult;
+  from: Vec2;
+  /** Where the item is and the follow camera, every STEP of the shot. */
+  poses: ItemPose[];
+  chase: Camera[];
+  angles: Partial<Record<Angle, (el: number) => Camera>>;
+}
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** The shot, and everything that moves in it. */
+export function takeOf(spec: ShotSpec): Take {
+  const hole = holeFor(spec.date, spec.variant);
+  const from = spec.back
+    ? { ...pointAlong(hole, Math.max(5, hole.length - spec.back)).p }
+    : { ...hole.tee };
+  const aim = Math.atan2(hole.pin.y - from.y, hole.pin.x - from.x) + spec.off;
+  const res = simulate(
+    hole,
+    from,
+    spec.item,
+    swing(aim, spec.power, { loft: spec.loft ?? 0.6, curve: spec.curve ?? 0 }),
+  );
+  const sh = showing(res, spec.item);
+  const poses: ItemPose[] = [];
+  const chase: Camera[] = [];
+  const play = PLAY[spec.item];
+  const cam: Camera = { x: 0, y: 0, z: 0, yaw: aim, pitch: 0.15 };
+  const n = Math.ceil(res.duration / STEP) + 1;
+  for (let k = 0; k <= n; k++) {
+    const el = Math.min(res.duration, k * STEP);
+    const f = frameAt(res, el);
+    const f0 = frameAt(res, Math.max(0, el - 0.05));
+    const dist = Math.hypot(f.x - f0.x, f.y - f0.y);
+    if (sh.last) {
+      const air = f.z - groundZ(hole, f.x, f.y) > 0.15;
+      const moved = Math.hypot(f.x - sh.last.x, f.y - sh.last.y);
+      const dEl = Math.max(0, el - sh.last.el);
+      const w = f.w ? Math.hypot(...f.w) : 0;
+      if (FLAT.has(spec.item)) {
+        if (!air) sh.whirl = Math.min(sh.whirl * Math.exp(-1.6 * dEl), dist * 50);
+        sh.spin += dEl * sh.whirl * (f.w && f.w[2] < 0 ? -1 : 1);
+      } else sh.spin += air ? dEl * play.air : moved * play.roll;
+      if (play.rolls3d)
+        sh.orient = !air
+          ? rollOn(sh.orient, hole, sh.last.x, sh.last.y, f.x, f.y, play.roll)
+          : f.w && w > 0.01
+            ? rotate(sh.orient, [f.w[0] / w, f.w[1] / w, f.w[2] / w], Math.min(w, MOST_SPIN) * dEl)
+            : spinInAir(
+                sh.orient,
+                f.x - sh.last.x,
+                f.y - sh.last.y,
+                dEl * Math.min(MOST_SPIN, play.air),
+              );
+    }
+    sh.last = { el, x: f.x, y: f.y, v: dist * 20 };
+    const pose: ItemPose = {
+      item: spec.item,
+      x: f.x,
+      y: f.y,
+      z: f.z,
+      h: f.h,
+      pitch: Math.atan2(f.z - f0.z, Math.max(1e-3, dist)),
+      ...(res.wobble && { wobble: [0.12 + 0.4 * res.wobble, el * 16] as [number, number] }),
+      spin: sh.spin,
+      orient: sh.orient,
+      n: f.n,
+      stuck: res.pose.stuck && el >= res.duration,
+      tracer: tracerOf(hole, res, el, 1.6),
+    };
+    poses.push(pose);
+    // The game's own follow camera.
+    const back = 4.6;
+    const up = 1.9;
+    const gz = groundZ(hole, pose.x, pose.y);
+    const e = (r: number) => (k ? 1 - Math.exp(-r * STEP) : 1);
+    if (k) cam.yaw += wrap(pose.h - cam.yaw) * e(2.2);
+    const tx = pose.x - Math.cos(cam.yaw) * back;
+    const ty = pose.y - Math.sin(cam.yaw) * back;
+    const rim = hole.decks ? Math.min(...hole.decks.map((d) => d.z)) + up + 1 : gz;
+    const tz = Math.max(groundZ(hole, tx, ty) + up, gz + up, pose.z + up * 0.6, rim);
+    cam.x += (tx - cam.x) * e(10);
+    cam.y += (ty - cam.y) * e(10);
+    cam.z += (tz - cam.z) * e(8);
+    const want =
+      Math.atan2(cam.z - pose.z, Math.max(2, Math.hypot(pose.x - cam.x, pose.y - cam.y))) - 0.12;
+    cam.pitch += (Math.max(-0.15, Math.min(0.36, want)) - cam.pitch) * e(8);
+    chase.push({ ...cam });
+  }
+  const angles: Take["angles"] = {};
+  const names: Record<string, Angle> = {
+    "Ball cam": "side",
+    Greenside: "green",
+    "From above": "above",
+  };
+  for (const c of planReel(hole, res, true)) angles[names[c.name]] = c.cam;
+  return { spec, hole, res, from, poses, chase, angles };
+}
+
+const takes = new Map<string, Take>();
+export const take = (spec: ShotSpec): Take => {
+  const key = JSON.stringify(spec);
+  let t = takes.get(key);
+  if (!t) {
+    t = takeOf(spec);
+    takes.set(key, t);
+  }
+  return t;
+};
+
+const stage = document.getElementById("film") as HTMLDivElement;
+const flat = document.createElement("canvas");
+flat.width = W * 2;
+flat.height = H * 2;
+const ctx = flat.getContext("2d") as CanvasRenderingContext2D;
+
+let course: { key: string; c: Course } | null = null;
+async function courseFor(t: Take): Promise<Course> {
+  const key = `${t.spec.date}/${t.spec.variant}`;
+  if (course?.key !== key) {
+    course?.c.dispose();
+    const c = await createCourse(t.hole);
+    c.setTier(0);
+    course = { key, c };
+    stage.replaceChildren(c.canvas, flat);
+  }
+  return course.c;
+}
+
+/** Draws a shot `el` seconds in from an angle; `now` is the film's own time (water, flag, weather). */
+export async function shoot(spec: ShotSpec, el: number, angle: Angle, now: number): Promise<void> {
+  const t = take(spec);
+  const c = await courseFor(t);
+  const k = Math.max(0, Math.min(t.poses.length - 1, Math.round(el / STEP)));
+  const cam = (angle !== "chase" && t.angles[angle]?.(el)) || t.chase[k];
+  const P = makeProjector(cam, { w: W, h: H, focal: H * 0.95, cx: W / 2, cy: H * 0.46 });
+  const knock = t.res.events.filter((e) => e.knock && e.t <= el).at(-1);
+  if (knock?.knock) {
+    const u = el - knock.t;
+    const left = Math.exp(-2.6 * u);
+    const sway = left * Math.cos(u * 21);
+    const [x, y] = knock.knock;
+    c.setPin(x * sway, y * sway, Math.min(0.22, Math.hypot(x, y) * 1.4) * left);
+  } else c.setPin(0, 0, 0);
+  c.draw(P, t.poses[k], now, null);
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  drawAids(ctx, t.hole, P, { now, obj: t.poses[k], spot: t.from, aim: null, guide: null });
+}
+
+export { ctx, stage };
+Object.assign(window, {
+  film: {
+    shoot,
+    info: (s: ShotSpec) => {
+      const { res, hole } = take(s);
+      return {
+        outcome: res.outcome,
+        cup: !!res.cup,
+        duration: res.duration,
+        top: Math.max(...res.frames.map((f) => f.z - groundZ(hole, f.x, f.y))),
+        events: res.events,
+      };
+    },
+  },
+});

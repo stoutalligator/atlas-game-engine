@@ -293,7 +293,7 @@ export function scoreName(strokes: number, par: number, holed: boolean, shots = 
  * (radians a metre), and whether a ball's markings turn in 3D (forward over
  * the turf, backspin in the air).
  */
-const PLAY: Record<
+export const PLAY: Record<
   ItemId,
   { short: string; hint: string; sfx: Sfx; air: number; roll: number; rolls3d?: true }
 > = {
@@ -459,7 +459,7 @@ const PLAY: Record<
 const inHand = (item: ItemId) =>
   ["toss", "kick", "rally", "run", "bow"].includes(SPECS[item].control);
 
-const EVENT_SFX: Partial<Record<EventKind, Sfx>> = {
+export const EVENT_SFX: Partial<Record<EventKind, Sfx>> = {
   canopy: "leaves",
   trunk: "post",
   stick: "thunk",
@@ -474,17 +474,23 @@ const EVENT_SFX: Partial<Record<EventKind, Sfx>> = {
 };
 
 /** Things that fly flat and spin like a plate. */
-const FLAT: ReadonlySet<ItemId> = new Set(["frisbee", "aeroring", "flyer", "puck", "boomerang"]);
+export const FLAT: ReadonlySet<ItemId> = new Set([
+  "frisbee",
+  "aeroring",
+  "flyer",
+  "puck",
+  "boomerang",
+]);
 /**
  * The most turn shown, radians a second. Real spin (a golf ball turns 40 times
  * a second) is a blur, or worse, looks still or backwards from frame to frame.
  */
-const MOST_SPIN = 15;
+export const MOST_SPIN = 15;
 
 type Phase = "intro" | "aim" | "play" | "reel" | "done";
 
 /** A shot being shown: how it has turned, and which of its sounds have played. */
-interface Showing {
+export interface Showing {
   res: ShotResult;
   item: ItemId;
   rolled: number;
@@ -499,7 +505,7 @@ interface Showing {
 }
 
 /** From the first sound at or after `el` seconds in. */
-const showing = (res: ShotResult, item: ItemId, el = 0): Showing => {
+export const showing = (res: ShotResult, item: ItemId, el = 0): Showing => {
   const next = res.events.findIndex((e) => e.t >= el);
   return {
     res,
