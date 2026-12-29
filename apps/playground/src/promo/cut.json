@@ -1,156 +1,236 @@
 {
-  "length": 31.6,
-  "quiet": [17.2, 23.8],
+  "length": 35.938,
+  "quiet": [21.24, 25.84],
   "tag": "YESTERDAY'S BEST \u00b7 SAMPLE",
   "names": {
     "frisbee": "Disc",
     "bow": "Bow",
     "puck": "Hockey puck"
   },
+  "named": 0.05,
+  "clubs": [],
   "voice": [
     {
-      "at": 0.15,
-      "to": 3.75,
-      "text": "This is golf, but your clubs are a disc, a bow and arrow, and a hockey puck."
+      "at": 0.1,
+      "to": 1.046,
+      "text": "Three shots."
     },
     {
-      "at": 4.1,
-      "to": 7.8,
-      "text": "Everyone plays the same hole, and you can only use each thing once."
+      "at": 1.126,
+      "to": 2.175,
+      "text": "That's all it took."
     },
     {
-      "at": 8.2,
-      "to": 12.5,
-      "text": "Yesterday's best player starts with the disc. Two hundred and four metres."
+      "at": 2.305,
+      "to": 3.452,
+      "text": "This is Putty!"
     },
     {
-      "at": 13.1,
-      "to": 16.9,
-      "text": "Then the bow and arrow. It stops seven metres from the pin."
+      "at": 3.572,
+      "to": 6.549,
+      "text": "It's golf, and you get nine sports to choose from every day."
     },
     {
-      "at": 17.5,
-      "to": 22.0,
-      "text": "Why save the puck for last? Because it can't fly. It only slides."
+      "at": 6.669,
+      "to": 8.722,
+      "text": "But you can only use each one once!"
     },
     {
-      "at": 24.2,
-      "to": 27.1,
-      "text": "Birdie. Three strokes on a par four."
+      "at": 8.922,
+      "to": 9.871,
+      "text": "Par four."
     },
     {
-      "at": 27.7,
-      "to": 31.2,
-      "text": "Think you can beat it? Today's holes are free. Putty. Link in bio."
+      "at": 9.971,
+      "to": 11.055,
+      "text": "Disc first."
+    },
+    {
+      "at": 11.305,
+      "to": 13.224,
+      "text": "Two hundred and four meters!"
+    },
+    {
+      "at": 13.334,
+      "to": 14.162,
+      "text": "Now the bow..."
+    },
+    {
+      "at": 15.774,
+      "to": 16.692,
+      "text": "It's on the green!"
+    },
+    {
+      "at": 16.842,
+      "to": 18.612,
+      "text": "One shot left for a birdie."
+    },
+    {
+      "at": 18.662,
+      "to": 19.626,
+      "text": "Let's go with..."
+    },
+    {
+      "at": 19.976,
+      "to": 21.14,
+      "text": "a hockey puck!"
+    },
+    {
+      "at": 21.74,
+      "to": 22.736,
+      "text": "It slides..."
+    },
+    {
+      "at": 23.19,
+      "to": 24.363,
+      "text": "it slides..."
+    },
+    {
+      "at": 24.748,
+      "to": 25.62,
+      "text": "and it's in!"
+    },
+    {
+      "at": 27.69,
+      "to": 30.101,
+      "text": "Think you can beat three shots on a par four?"
+    },
+    {
+      "at": 30.321,
+      "to": 31.899,
+      "text": "Today's holes are free."
+    },
+    {
+      "at": 32.019,
+      "to": 34.938,
+      "text": "Just go to games.study-atlas.com."
     }
   ],
   "scenes": [
     {
       "at": 0,
-      "to": 2.0,
+      "to": 0.742,
       "clip": "s1-chase",
-      "el": 0.15,
-      "rate": 1.6,
+      "el": 0.12,
+      "rate": 1.861,
       "kind": "hook",
       "shot": 0
     },
     {
-      "at": 2.0,
-      "to": 2.85,
+      "at": 0.742,
+      "to": 1.483,
       "clip": "s2-side",
       "el": 0.5,
-      "rate": 1.4,
+      "rate": 1.2137,
       "kind": "hook",
       "shot": 1
     },
     {
-      "at": 2.85,
-      "to": 3.95,
+      "at": 1.483,
+      "to": 2.225,
       "clip": "s3-green",
       "el": 3.2,
-      "rate": 0.9,
+      "rate": 1.0789,
       "kind": "hook",
       "shot": 2
     },
     {
-      "at": 3.95,
-      "to": 8.0,
+      "at": 2.225,
+      "to": 8.842,
       "clip": "fly",
       "el": 0,
-      "rate": 0.245,
-      "kind": "bag"
+      "rate": 0.1511,
+      "kind": "bag",
+      "deal": 2.248,
+      "title": 1.528
     },
     {
-      "at": 8.0,
-      "to": 10.6,
+      "at": 8.842,
+      "to": 11.205,
       "clip": "s1-chase",
       "el": 0,
-      "rate": 1.7,
+      "rate": 1.8615,
       "kind": "shot",
       "shot": 0
     },
     {
-      "at": 10.6,
-      "to": 12.9,
+      "at": 11.205,
+      "to": 13.274,
       "clip": "s1-end",
       "el": 10,
-      "rate": 1.45,
+      "rate": 1.5471,
       "kind": "shot",
       "shot": 0
     },
     {
-      "at": 12.9,
-      "to": 15.1,
+      "at": 13.274,
+      "to": 14.774,
       "clip": "s2-chase",
       "el": 0,
-      "rate": 1.4,
+      "rate": 2.0,
       "kind": "shot",
       "shot": 1
     },
     {
-      "at": 15.1,
-      "to": 17.2,
+      "at": 14.774,
+      "to": 16.792,
       "clip": "s2-green",
-      "el": 1.75,
-      "rate": 0.8,
+      "el": 1.9,
+      "rate": 1.35,
       "kind": "shot",
       "shot": 1
     },
     {
-      "at": 17.2,
-      "to": 20.4,
+      "at": 16.792,
+      "to": 21.24,
       "clip": "s3-chase",
       "el": 0,
-      "rate": 0.72,
+      "rate": 0.0,
+      "kind": "pick",
+      "spin": 1.819,
+      "reveal": 3.184
+    },
+    {
+      "at": 21.24,
+      "to": 23.14,
+      "clip": "s3-chase",
+      "el": 0,
+      "rate": 1.1842,
       "kind": "shot",
       "shot": 2
     },
     {
-      "at": 20.4,
-      "to": 24.0,
+      "at": 23.14,
+      "to": 25.84,
       "clip": "s3-green",
       "el": 2.15,
-      "rate": 0.75,
+      "rate": 1.0556,
       "kind": "shot",
       "shot": 2
     },
     {
-      "at": 24.0,
-      "to": 27.4,
+      "at": 25.84,
+      "to": 27.59,
       "clip": "s3-green",
       "el": 5,
-      "rate": 0,
+      "rate": 0.0,
+      "kind": "win"
+    },
+    {
+      "at": 27.59,
+      "to": 30.201,
+      "clip": "s3-green",
+      "el": 5,
+      "rate": 0.0,
       "kind": "map"
     },
     {
-      "at": 27.4,
-      "to": 31.6,
+      "at": 30.201,
+      "to": 35.938,
       "clip": "fly",
       "el": 0.1,
-      "rate": 0.06,
+      "rate": 0.0436,
       "kind": "end"
     }
-  ],
-  "clubs": ["disc", "bow", "hockey"],
-  "named": 1.52
+  ]
 }
