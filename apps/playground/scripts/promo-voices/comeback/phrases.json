@@ -1,0 +1,121 @@
+[
+  {
+    "file": "a",
+    "from": 0.0,
+    "to": 1.797,
+    "text": "This round is over."
+  },
+  {
+    "file": "a",
+    "from": 1.797,
+    "to": 2.737,
+    "text": "Or is it?"
+  },
+  {
+    "file": "a",
+    "from": 2.737,
+    "to": 3.667,
+    "text": "First shot..."
+  },
+  {
+    "file": "a",
+    "from": 3.667,
+    "to": 4.492,
+    "text": "in the water."
+  },
+  {
+    "file": "a",
+    "from": 4.492,
+    "to": 6.257,
+    "text": "Great start. That's a penalty."
+  },
+  {
+    "file": "a",
+    "from": 6.257,
+    "to": 7.182,
+    "text": "Second try..."
+  },
+  {
+    "file": "a",
+    "from": 7.182,
+    "to": 7.952,
+    "text": "sand."
+  },
+  {
+    "file": "a",
+    "from": 7.952,
+    "to": 8.96,
+    "text": "Of course it is."
+  },
+  {
+    "file": "b",
+    "from": 0.0,
+    "to": 2.612,
+    "text": "Now we need this just to save par."
+  },
+  {
+    "file": "b",
+    "from": 2.612,
+    "to": 3.987,
+    "text": "A hundred meters out,"
+  },
+  {
+    "file": "b",
+    "from": 3.987,
+    "to": 5.982,
+    "text": "and we're hitting... a softball."
+  },
+  {
+    "file": "b",
+    "from": 5.982,
+    "to": 7.932,
+    "text": "It's bouncing... it's still going..."
+  },
+  {
+    "file": "b",
+    "from": 7.932,
+    "to": 9.04,
+    "text": "no... no..."
+  },
+  {
+    "file": "shout",
+    "from": 1.647,
+    "to": 2.32,
+    "text": "YES! PAR!",
+    "shout": true,
+    "crowd": [
+      {
+        "file": "shout-crowd0",
+        "share": 0.71
+      },
+      {
+        "file": "shout-crowd1",
+        "share": 0.71
+      }
+    ]
+  },
+  {
+    "file": "c",
+    "from": 0.0,
+    "to": 2.927,
+    "text": "That might be the best par I've ever seen."
+  },
+  {
+    "file": "c",
+    "from": 2.927,
+    "to": 4.902,
+    "text": "Everybody gets the same holes."
+  },
+  {
+    "file": "c",
+    "from": 4.902,
+    "to": 6.372,
+    "text": "See if you can do better, at"
+  },
+  {
+    "file": "c",
+    "from": 6.372,
+    "to": 8.48,
+    "text": "games.study-atlas.com."
+  }
+]

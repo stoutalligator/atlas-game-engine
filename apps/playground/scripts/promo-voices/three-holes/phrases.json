@@ -1,0 +1,151 @@
+[
+  {
+    "file": "a",
+    "from": 0.0,
+    "to": 2.337,
+    "text": "Three holes. Par twelve."
+  },
+  {
+    "file": "a",
+    "from": 2.337,
+    "to": 3.787,
+    "text": "Let's see if we can beat it."
+  },
+  {
+    "file": "a",
+    "from": 3.787,
+    "to": 5.582,
+    "text": "Hole one, par four."
+  },
+  {
+    "file": "a",
+    "from": 5.582,
+    "to": 5.874,
+    "text": "Baseball..."
+  },
+  {
+    "file": "a",
+    "from": 5.874,
+    "to": 6.567,
+    "text": "disc..."
+  },
+  {
+    "file": "a",
+    "from": 6.567,
+    "to": 7.377,
+    "text": "bow..."
+  },
+  {
+    "file": "a",
+    "from": 7.377,
+    "to": 8.462,
+    "text": "and a little tap in."
+  },
+  {
+    "file": "a",
+    "from": 8.462,
+    "to": 10.24,
+    "text": "Four! Right on par."
+  },
+  {
+    "file": "b",
+    "from": 0.0,
+    "to": 1.777,
+    "text": "Hole two, par three."
+  },
+  {
+    "file": "b",
+    "from": 1.777,
+    "to": 2.652,
+    "text": "Football..."
+  },
+  {
+    "file": "b",
+    "from": 2.652,
+    "to": 3.397,
+    "text": "and the disc."
+  },
+  {
+    "file": "b",
+    "from": 3.397,
+    "to": 5.072,
+    "text": "That's two! One under."
+  },
+  {
+    "file": "b",
+    "from": 5.072,
+    "to": 7.387,
+    "text": "So it all comes down to the par five."
+  },
+  {
+    "file": "b",
+    "from": 7.387,
+    "to": 8.417,
+    "text": "Driver. Huge!"
+  },
+  {
+    "file": "b",
+    "from": 8.417,
+    "to": 9.447,
+    "text": "Then the football."
+  },
+  {
+    "file": "b",
+    "from": 9.447,
+    "to": 10.24,
+    "text": "Even better!"
+  },
+  {
+    "file": "c",
+    "from": 0.0,
+    "to": 1.572,
+    "text": "This is for eagle."
+  },
+  {
+    "file": "c",
+    "from": 1.572,
+    "to": 3.252,
+    "text": "It's going... it's going..."
+  },
+  {
+    "file": "c",
+    "from": 3.252,
+    "to": 3.84,
+    "text": "EAGLE!",
+    "shout": true,
+    "crowd": [
+      {
+        "file": "c-crowd0",
+        "share": 0.847
+      },
+      {
+        "file": "c-crowd1",
+        "share": 0.847
+      }
+    ]
+  },
+  {
+    "file": "d",
+    "from": 0.0,
+    "to": 2.887,
+    "text": "That's nine. Three under par."
+  },
+  {
+    "file": "d",
+    "from": 2.887,
+    "to": 4.112,
+    "text": "Think you can beat it?"
+  },
+  {
+    "file": "d",
+    "from": 4.112,
+    "to": 5.102,
+    "text": "It's free to play at"
+  },
+  {
+    "file": "d",
+    "from": 5.102,
+    "to": 7.04,
+    "text": "games.study-atlas.com."
+  }
+]

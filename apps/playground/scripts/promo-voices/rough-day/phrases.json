@@ -1,0 +1,139 @@
+[
+  {
+    "file": "a",
+    "from": 0.0,
+    "to": 0.772,
+    "text": "Six shots."
+  },
+  {
+    "file": "a",
+    "from": 0.772,
+    "to": 2.302,
+    "text": "On a par three."
+  },
+  {
+    "file": "a",
+    "from": 2.302,
+    "to": 3.332,
+    "text": "This is Putty."
+  },
+  {
+    "file": "a",
+    "from": 3.332,
+    "to": 5.572,
+    "text": "It's golf, but with nine different sports."
+  },
+  {
+    "file": "a",
+    "from": 5.572,
+    "to": 7.777,
+    "text": "And this round... did not go well."
+  },
+  {
+    "file": "a",
+    "from": 7.777,
+    "to": 8.617,
+    "text": "Disc first."
+  },
+  {
+    "file": "a",
+    "from": 8.617,
+    "to": 9.76,
+    "text": "Straight into a rock."
+  },
+  {
+    "file": "b",
+    "from": 0.0,
+    "to": 1.567,
+    "text": "Soccer ball."
+  },
+  {
+    "file": "b",
+    "from": 1.567,
+    "to": 2.612,
+    "text": "Off the rocks..."
+  },
+  {
+    "file": "b",
+    "from": 2.612,
+    "to": 3.907,
+    "text": "off more rocks..."
+  },
+  {
+    "file": "b",
+    "from": 3.907,
+    "to": 5.172,
+    "text": "and it's in the water!"
+  },
+  {
+    "file": "b",
+    "from": 5.172,
+    "to": 6.232,
+    "text": "Okay, the bow."
+  },
+  {
+    "file": "b",
+    "from": 6.232,
+    "to": 7.577,
+    "text": "On the green! We're back!"
+  },
+  {
+    "file": "b",
+    "from": 7.577,
+    "to": 8.727,
+    "text": "Just a little putt now."
+  },
+  {
+    "file": "b",
+    "from": 8.727,
+    "to": 10.392,
+    "text": "It's going... it's going..."
+  },
+  {
+    "file": "b",
+    "from": 10.392,
+    "to": 11.36,
+    "text": "it's still going..."
+  },
+  {
+    "file": "shout",
+    "from": 1.702,
+    "to": 2.56,
+    "text": "OH NO!",
+    "shout": true,
+    "crowd": [
+      {
+        "file": "shout-crowd0",
+        "share": 0.665
+      },
+      {
+        "file": "shout-crowd1",
+        "share": 0.665
+      }
+    ]
+  },
+  {
+    "file": "c",
+    "from": 0.0,
+    "to": 2.402,
+    "text": "Six shots, on a par three."
+  },
+  {
+    "file": "c",
+    "from": 2.402,
+    "to": 3.882,
+    "text": "You could beat that, right?"
+  },
+  {
+    "file": "c",
+    "from": 3.882,
+    "to": 4.952,
+    "text": "It's free to play at"
+  },
+  {
+    "file": "c",
+    "from": 4.952,
+    "to": 6.8,
+    "text": "games.study-atlas.com."
+  }
+]

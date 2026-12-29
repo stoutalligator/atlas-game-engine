@@ -1,0 +1,103 @@
+[
+  {
+    "file": "a",
+    "from": 0.0,
+    "to": 1.672,
+    "text": "This is golf."
+  },
+  {
+    "file": "a",
+    "from": 1.672,
+    "to": 3.152,
+    "text": "This is also golf."
+  },
+  {
+    "file": "a",
+    "from": 3.152,
+    "to": 4.862,
+    "text": "Hockey puck on a glacier."
+  },
+  {
+    "file": "a",
+    "from": 4.862,
+    "to": 6.382,
+    "text": "Javelin into a volcano."
+  },
+  {
+    "file": "a",
+    "from": 6.382,
+    "to": 6.707,
+    "text": "Football..."
+  },
+  {
+    "file": "a",
+    "from": 6.707,
+    "to": 8.537,
+    "text": "at the bottom of the ocean."
+  },
+  {
+    "file": "a",
+    "from": 8.537,
+    "to": 10.337,
+    "text": "And yes, you can play on the Moon."
+  },
+  {
+    "file": "a",
+    "from": 10.337,
+    "to": 11.84,
+    "text": "That's five hundred meters!"
+  },
+  {
+    "file": "b",
+    "from": 0.0,
+    "to": 1.927,
+    "text": "There are new holes every day,"
+  },
+  {
+    "file": "b",
+    "from": 1.927,
+    "to": 3.972,
+    "text": "and you never know where you'll end up."
+  },
+  {
+    "file": "b",
+    "from": 3.972,
+    "to": 6.147,
+    "text": "Last shot, up in the sky islands."
+  },
+  {
+    "file": "b",
+    "from": 6.147,
+    "to": 8.24,
+    "text": "Don't fall off... don't fall off..."
+  },
+  {
+    "file": "shout",
+    "from": 1.647,
+    "to": 2.4,
+    "text": "IT'S IN!",
+    "shout": true,
+    "crowd": [
+      {
+        "file": "shout-crowd0",
+        "share": 0.686
+      },
+      {
+        "file": "shout-crowd1",
+        "share": 0.686
+      }
+    ]
+  },
+  {
+    "file": "c",
+    "from": 0.0,
+    "to": 2.387,
+    "text": "See where today's holes are, at"
+  },
+  {
+    "file": "c",
+    "from": 2.387,
+    "to": 4.4,
+    "text": "games.study-atlas.com."
+  }
+]

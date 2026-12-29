@@ -239,7 +239,7 @@
     {
       "shot": "moon",
       "angle": "chase",
-      "el": [0, 8.4],
+      "el": [0, 5.4],
       "says": 1,
       "over": {
         "kind": "shot",
@@ -250,7 +250,7 @@
     {
       "shot": "moon",
       "angle": "chase",
-      "el": "on",
+      "el": [10.8, 14.6],
       "says": 1,
       "over": {
         "kind": "shot",
@@ -273,7 +273,7 @@
     {
       "shot": "sky",
       "angle": "fly",
-      "el": [0.45, 1],
+      "el": [0.16, 0.5],
       "says": 1,
       "over": {
         "kind": "title",

@@ -1,0 +1,133 @@
+[
+  {
+    "file": "a",
+    "from": 0.0,
+    "to": 1.332,
+    "text": "Can you finish a golf hole"
+  },
+  {
+    "file": "a",
+    "from": 1.332,
+    "to": 2.837,
+    "text": "with only the worst picks?"
+  },
+  {
+    "file": "a",
+    "from": 2.837,
+    "to": 4.007,
+    "text": "Let's find out."
+  },
+  {
+    "file": "a",
+    "from": 4.007,
+    "to": 6.272,
+    "text": "Off the tee... a cornhole bag."
+  },
+  {
+    "file": "a",
+    "from": 6.272,
+    "to": 7.327,
+    "text": "Twelve meters."
+  },
+  {
+    "file": "a",
+    "from": 7.327,
+    "to": 7.992,
+    "text": "Incredible."
+  },
+  {
+    "file": "a",
+    "from": 7.992,
+    "to": 9.622,
+    "text": "Next up, croquet."
+  },
+  {
+    "file": "a",
+    "from": 9.622,
+    "to": 10.707,
+    "text": "Four meters."
+  },
+  {
+    "file": "a",
+    "from": 10.707,
+    "to": 11.92,
+    "text": "Why did I do this?"
+  },
+  {
+    "file": "b",
+    "from": 0.0,
+    "to": 1.807,
+    "text": "Paper airplane."
+  },
+  {
+    "file": "b",
+    "from": 1.807,
+    "to": 3.182,
+    "text": "Ooh, that's actually nice..."
+  },
+  {
+    "file": "b",
+    "from": 3.182,
+    "to": 3.697,
+    "text": "nope."
+  },
+  {
+    "file": "b",
+    "from": 3.697,
+    "to": 4.857,
+    "text": "Straight into a rock."
+  },
+  {
+    "file": "b",
+    "from": 4.857,
+    "to": 7.727,
+    "text": "Okay. Soccer ball, sixty meters out."
+  },
+  {
+    "file": "b",
+    "from": 7.727,
+    "to": 9.137,
+    "text": "It's going... it's going..."
+  },
+  {
+    "file": "b",
+    "from": 9.137,
+    "to": 10.0,
+    "text": "there's no way..."
+  },
+  {
+    "file": "shout",
+    "from": 1.302,
+    "to": 2.32,
+    "text": "NO WAY!",
+    "shout": true,
+    "crowd": [
+      {
+        "file": "shout-crowd0",
+        "share": 0.561
+      },
+      {
+        "file": "shout-crowd1",
+        "share": 0.561
+      }
+    ]
+  },
+  {
+    "file": "c",
+    "from": 0.0,
+    "to": 2.672,
+    "text": "Four shots. Please do better than me."
+  },
+  {
+    "file": "c",
+    "from": 2.672,
+    "to": 3.652,
+    "text": "It's free to play at"
+  },
+  {
+    "file": "c",
+    "from": 3.652,
+    "to": 5.68,
+    "text": "games.study-atlas.com."
+  }
+]

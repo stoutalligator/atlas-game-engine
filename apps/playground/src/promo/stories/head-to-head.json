@@ -241,19 +241,19 @@
     {
       "shot": "b2",
       "angle": "green",
-      "el": [3.2, 5.8],
+      "el": [3.4, "end+.7"],
       "says": 1,
       "over": {
         "kind": "shot",
         "sub": "SHOT 2",
         "stamp": "IN FOR 2!",
-        "stampAt": "@0"
+        "stampAt": "E:land"
       },
       "hud": {
         "duel": [1, 2]
       },
-      "min": 2.7,
-      "lead": 1.7
+      "min": 2.8,
+      "late": 0.05
     },
     {
       "shot": "r2",
@@ -306,7 +306,7 @@
       "over": {
         "kind": "map",
         "shots": ["r1", "b1", "b2", "r2"],
-        "text": "WHO DID IT BETTER?"
+        "text": "BLUE IN 2, RED IN 3"
       },
       "min": 2.9
     },

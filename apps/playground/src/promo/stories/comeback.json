@@ -175,27 +175,27 @@
     {
       "shot": "s2",
       "angle": "chase",
-      "el": [0, 4.4],
+      "el": [0, 3.4],
       "says": 1,
       "over": {
         "kind": "shot",
         "sub": "SHOT 3"
       },
-      "min": 2.2
+      "min": 1.9
     },
     {
       "shot": "s2",
       "angle": "chase",
-      "el": "on",
+      "el": ["sand-.75", "end+.3"],
       "says": 2,
       "over": {
         "kind": "shot",
         "sub": "SHOT 3",
         "stamp": "SAND!",
-        "stampAt": "@0"
+        "stampAt": "E:sand"
       },
-      "lead": 0.5,
-      "min": 1.8
+      "lead": 0.65,
+      "min": 2
     },
     {
       "shot": "s3",

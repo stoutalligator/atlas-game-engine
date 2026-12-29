@@ -1,16 +1,19 @@
-// Films what a cut needs, one JPEG for every frame of the video: node scripts/promo-film.cjs <cut.json> <film dir> [part/parts]
+// Films what a cut needs, one JPEG for every frame of the video: node scripts/promo-film.cjs <cut.json> <film dir> [part/parts] [seconds,…]
+// With a list of seconds it only films those moments, to check with promo-edit.cjs before filming it all.
 // Needs the playground running (PROMO_URL, default http://localhost:5230). Pictures already there are kept.
 const { chromium } = require("playwright");
 const { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync } = require("node:fs");
-const { framesOf } = require("./promo-frames.cjs");
+const { FPS, framesOf } = require("./promo-frames.cjs");
 
-const [file, out, part = "0/1"] = process.argv.slice(2);
+const [file, out, part = "0/1", only] = process.argv.slice(2);
 const [me, of] = part.split("/").map(Number);
 const cut = JSON.parse(readFileSync(file, "utf8"));
 
 /** Each picture once, a hole at a time (setting one up is slow). */
 const jobs = new Map();
-for (const f of framesOf(cut)) jobs.set(f.path, f);
+const frames = framesOf(cut);
+const wanted = only ? only.split(",").map((s) => frames[Math.round(s * FPS)]) : frames;
+for (const f of wanted) jobs.set(f.path, f);
 const hole = (f) => `${cut.shots[f.shot].date}~${cut.shots[f.shot].variant}`;
 const list = [...jobs.values()].sort((a, b) => hole(a).localeCompare(hole(b)));
 

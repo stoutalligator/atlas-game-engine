@@ -267,8 +267,8 @@
     },
     {
       "shot": "s3",
-      "angle": "green",
-      "el": [1.4, 3.3],
+      "angle": "chase",
+      "el": ["on", "end+.8"],
       "says": 1,
       "over": {
         "kind": "shot",
