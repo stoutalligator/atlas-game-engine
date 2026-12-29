@@ -291,7 +291,7 @@
     {
       "shot": "s4",
       "angle": "green",
-      "el": [0, 6.4],
+      "el": [0.7, 6.4],
       "says": 2,
       "over": {
         "kind": "shot",

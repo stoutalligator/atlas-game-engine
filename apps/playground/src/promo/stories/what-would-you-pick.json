@@ -147,7 +147,8 @@
         "options": ["javelin", "boomerang", "plane"],
         "names": ["JAVELIN", "BOOMERANG", "PAPER PLANE"],
         "count": true
-      }
+      },
+      "tail": 0.4
     },
     {
       "shot": "a",
@@ -195,16 +196,18 @@
     {
       "shot": "c",
       "angle": "chase",
-      "el": ["on", "end"],
+      "el": ["on", "end+.4"],
       "says": 1,
       "over": {
         "kind": "options",
         "options": ["javelin", "boomerang", "plane"],
         "names": ["JAVELIN", "BOOMERANG", "PAPER PLANE"],
         "on": 2,
-        "fate": [false, null, false]
+        "fate": [false, null, false],
+        "stamp": "NOPE!",
+        "stampAt": "E:land"
       },
-      "min": 1.5
+      "min": 1.8
     },
     {
       "shot": "b",

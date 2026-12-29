@@ -79,18 +79,18 @@
   },
   {
     "file": "shout",
-    "from": 1.647,
+    "from": 1.36,
     "to": 2.32,
     "text": "YES! PAR!",
     "shout": true,
     "crowd": [
       {
         "file": "shout-crowd0",
-        "share": 0.71
+        "share": 0.516
       },
       {
         "file": "shout-crowd1",
-        "share": 0.71
+        "share": 0.55
       }
     ]
   },

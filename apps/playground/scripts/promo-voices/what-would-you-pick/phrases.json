@@ -44,12 +44,12 @@
   {
     "file": "a",
     "from": 9.977,
-    "to": 10.429,
+    "to": 10.36,
     "text": "two..."
   },
   {
     "file": "a",
-    "from": 10.429,
+    "from": 10.36,
     "to": 10.8,
     "text": "one."
   },
@@ -109,18 +109,18 @@
   },
   {
     "file": "shout",
-    "from": 1.187,
+    "from": 1.45,
     "to": 2.48,
     "text": "ON THE GREEN!",
     "shout": true,
     "crowd": [
       {
         "file": "shout-crowd0",
-        "share": 0.479
+        "share": 0.597
       },
       {
         "file": "shout-crowd1",
-        "share": 0.479
+        "share": 0.5625
       }
     ]
   },

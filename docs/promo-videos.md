@@ -51,8 +51,9 @@ What we learned getting him to sound natural:
    only its last caption (the rest gets the voice going); a caption starting with `*` is shouted at the end of its passage.
    **Watch the shots first**: only say what happens. The game calls rocks and trees both a "trunk".
 3. **The voice.** `say.py MODEL TAKES story.json` says each passage a few times, then
-   `choose.py TAKES story.json promo-voices/<name>` keeps the best take of each and finds every caption in it. Listen to
-   them: a transcript can't hear a word said the wrong way.
+   `choose.py TAKES story.json promo-voices/<name>` keeps the best take of each and finds every caption in it. Where it
+   prints CHECK, a word may be clipped: find the pause with `hear.py` and correct the time in `phrases.json`. Listen to
+   them all: a transcript can't hear a word said the wrong way.
 4. **The scenes.** Each one has a `shot`, an `angle` and `el` (from and to, in seconds of the shot, or `"on"` to carry on from
    the scene before), how many captions it `says`, and what's laid over it. It lasts as long as its words, or `min`.
    Angles: `chase`, `green`, `side`, `above`, `look` (standing over the shot) and `fly` (down the whole hole).

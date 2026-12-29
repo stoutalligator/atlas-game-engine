@@ -96,6 +96,10 @@ for part, captions in script.items():
         q = e[int(lo * 200) : max(int(lo * 200) + 1, int(hi * 200))]
         smooth = np.convolve(q, np.ones(5) / 5, "same") if len(q) > 5 else q
         cuts.append(round(float(lo + np.argmin(smooth) / 200 + 0.012), 3))
+    # A cut anywhere but in a pause clips a word: look at it with hear.py and correct phrases.json.
+    for c, text in zip(cuts[1:], captions[1:]):
+        if e[int(c * 200)] > 0.12 * np.sqrt((x**2).mean()):
+            print(f"  CHECK {part} {c}: no pause before {text!r}")
     cuts.append(round(len(w) / r, 3))
     rows = [{"file": part, "from": cuts[i], "to": cuts[i + 1], "text": c.lstrip("*")} for i, c in enumerate(captions)]
     if part.startswith("shout") or captions[-1].startswith("*"):

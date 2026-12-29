@@ -464,7 +464,8 @@ function options(s: Scene, t: number) {
       ctx.fillStyle = INK;
       ctx.fillText("ABC"[i], -48, -46);
       outlined(names[i] ?? "", 0, 88, 21, "#fff");
-      const f = fate[i];
+      // (Its fate shows once it's met it.)
+      const f = now && t < s.at + (s.over.stampAt ?? 0) ? null : fate[i];
       if (f === undefined || f === null) return;
       ctx.globalAlpha = 1;
       ctx.lineCap = "round";
