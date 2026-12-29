@@ -24,6 +24,14 @@ interface Scene {
   rate: number;
   kind: string;
   shot?: number;
+  /** The bag: when it's dealt, and how long the game's name shows first (seconds in). */
+  deal?: number;
+  title?: number;
+  /** When "once" is said: the first item is crossed out (arcade look). */
+  used?: number;
+  /** Choosing what's next: when the bag starts to spin, and when it stops. */
+  spin?: number;
+  reveal?: number;
 }
 interface Line {
   at: number;
@@ -55,6 +63,9 @@ const YELLOW = "#ffe14d";
 const INK = "#0b2b1d";
 /** The cut fitted to a voice (promo-fit.py), or the guide one. */
 const CUT: typeof GUIDE = await fetch("/film/cut.json").then((r) => (r.ok ? r.json() : GUIDE));
+const { look, beat = 0 } = CUT as { look?: string; beat?: number };
+/** The second look: pixel effects, captions in a box, a drawn chart, everything nodding to the beat. */
+const ARCADE = look === "arcade";
 const scenes = CUT.scenes as Scene[];
 /** What's said when: a sentence at a time where that's known. */
 const lines = (CUT.voice as (Line & { parts?: Line[] })[]).flatMap((v) => v.parts ?? [v]);
@@ -79,6 +90,48 @@ const [clips, round] = (await Promise.all(
 )) as [Clip[], Round];
 const hole = holeFor(round.date, round.variant);
 const results = round.log.map((s) => simulate(hole, s.from, s.item, s.swing));
+
+/** Pixel effects (sheets exported from pixelfx, MIT): each frame drawn big, with hard edges. */
+interface Sheet {
+  img: ImageBitmap;
+  fps: number;
+  loop: boolean;
+  frames: number;
+  size: [number, number];
+  pivot: [number, number];
+  columns: number;
+}
+const sheets = new Map<string, Sheet>();
+if (ARCADE)
+  for (const name of ["confetti", "firework-burst", "cartoon-pow", "collect-burst"]) {
+    const { meta } = await fetch(`/film/fx/${name}.json`).then((r) => r.json());
+    const { frameSize: size, ...rest } = meta.pixelfx;
+    const img = await createImageBitmap(await fetch(`/film/fx/${name}.png`).then((r) => r.blob()));
+    sheets.set(name, { ...rest, size, img });
+  }
+function effect(name: string, u: number, x: number, y: number, scale: number) {
+  const f = sheets.get(name);
+  if (!f || u < 0) return;
+  let k = Math.floor(u * f.fps);
+  if (f.loop) k %= f.frames;
+  if (k >= f.frames) return;
+  const [w, h] = f.size;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    f.img,
+    (k % f.columns) * w,
+    Math.floor(k / f.columns) * h,
+    w,
+    h,
+    x - f.pivot[0] * scale,
+    y - f.pivot[1] * scale,
+    w * scale,
+    h * scale,
+  );
+  ctx.imageSmoothingEnabled = true;
+}
+/** 1 on the beat, falling away after it. */
+const nod = (t: number) => (beat ? Math.exp(-(t % beat) * 9) : 0);
 
 const pictures = new Map<string, Promise<ImageBitmap>>();
 function picture(name: string, el: number): Promise<ImageBitmap> {
@@ -134,13 +187,14 @@ function caption(t: number) {
     const next = words[i + 1];
     // (Never a word left by itself at the end of a phrase.)
     const lone = !!next && /[.?!,]$/.test(next) && long + next.length <= 27;
-    if (next && (/[.?!,]$/.test(w) || (long + next.length > 17 && !lone))) groups.push([]);
+    if (next && (/[.?!,]$/.test(w) || (long + next.length > (ARCADE ? 12 : 17) && !lone)))
+      groups.push([]);
   });
   const now = starts.reduce((a, s, i) => (t >= s ? i : a), 0);
   const g = groups.find((x) => x.includes(now)) as number[];
-  const px = 45;
+  const px = ARCADE ? 54 : 45;
   font(px);
-  const shown = g.map((i) => words[i].replace(/[.,]$/, "").toUpperCase());
+  const shown = g.map((i) => words[i].replace(/[.,]+$/, "").toUpperCase());
   const gap = 12;
   // Wrapped if it's too wide for the clear middle of the screen.
   const rows: number[][] = [[]];
@@ -154,7 +208,9 @@ function caption(t: number) {
     rows[rows.length - 1].push(k);
     wide += (wide ? gap : 0) + ww;
   });
-  const grow = 0.86 + 0.14 * pop(t - starts[g[0]]);
+  // (A web address can be wider than the screen.)
+  const widest = Math.max(...shown.map((w) => ctx.measureText(w).width));
+  const grow = Math.min(1, 470 / widest) * (0.86 + 0.14 * pop(t - starts[g[0]]));
   ctx.save();
   ctx.translate(W / 2, CAPTION_Y);
   ctx.scale(grow, grow);
@@ -164,7 +220,17 @@ function caption(t: number) {
     const ws = row.map((k) => ctx.measureText(shown[k]).width);
     let x = -(ws.reduce((a, b) => a + b, 0) + gap * (row.length - 1)) / 2;
     row.forEach((k, j) => {
-      outlined(shown[k], x, r * 54, px, g[k] === now ? YELLOW : "#fff");
+      const y = r * (px + 9);
+      if (ARCADE && g[k] === now) {
+        // The word being said sits in a box.
+        ctx.fillStyle = "#ff3d7f";
+        ctx.beginPath();
+        ctx.roundRect(x - 9, y - px * 0.6, ws[j] + 18, px * 1.14, 8);
+        ctx.fill();
+        font(px);
+        ctx.fillStyle = "#fff";
+        ctx.fillText(shown[k], x, y);
+      } else outlined(shown[k], x, y, px, ARCADE || g[k] !== now ? "#fff" : YELLOW);
       x += ws[j] + gap;
     });
   });
@@ -225,6 +291,7 @@ function hook(s: Scene, t: number) {
   const from = i === 0 ? namedAt(s) : s.at;
   const k = pop(t - from);
   if (!k) return;
+  effect("collect-burst", t - from, W / 2, 426, 5);
   ctx.save();
   ctx.translate(W / 2, 226);
   ctx.scale(k, k);
@@ -242,14 +309,52 @@ function hook(s: Scene, t: number) {
 /** The whole bag, dealt out over the flight down the hole; the ones used later stay lit. */
 function bag(s: Scene, t: number) {
   const all = [...bagOf(hole)];
+  const u = t - s.at;
+  if (s.title && u < s.title + 0.2) {
+    const k = pop(u - 0.05) * clamp((s.title + 0.2 - u) * 5);
+    ctx.save();
+    ctx.translate(W / 2, 300);
+    ctx.scale(k, k);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    outlined("PUTTY", 0, 0, 128, YELLOW);
+    ctx.restore();
+    return;
+  }
   pill(`PAR ${round.par}  ·  ${Math.round(hole.length)} M`, W / 2, TOP + 12, 23, "#fff", INK);
   all.forEach((item, i) => {
-    const k = pop(t - s.at - 0.25 - i * 0.09);
+    const k = pop(u - (s.deal ?? 0.25) - i * 0.09);
     if (!k) return;
     ctx.save();
-    ctx.translate(W / 2 + ((i % 5) - (i < 5 ? 2 : 1.5)) * 84, TOP + 96 + Math.floor(i / 5) * 86);
-    ctx.scale(k, k);
-    badge(item, 0, 0, 74);
+    const x = W / 2 + ((i % 5) - (i < 5 ? 2 : 1.5)) * 84;
+    const y = TOP + 96 + Math.floor(i / 5) * 86;
+    // (Dealt like cards from below, in the arcade look.)
+    const v = u - (s.deal ?? 0.25) - i * 0.09;
+    const fly = ARCADE ? (1 - clamp(v / 0.24)) ** 2 : 0;
+    ctx.translate(x + (W / 2 - x) * fly, y + 640 * fly);
+    ctx.rotate(fly * 5);
+    const kk = (ARCADE ? 1 : k) * (1 + 0.05 * nod(t));
+    ctx.scale(kk, kk);
+    const crossed = ARCADE && i === 0 && s.used !== undefined && u > s.used;
+    badge(item, 0, 0, 74, crossed);
+    if (crossed) {
+      const c = 1 + 1.5 * Math.exp(-(u - (s.used ?? 0)) * 18);
+      ctx.scale(c, c);
+      ctx.lineCap = "round";
+      for (const [col, lw] of [
+        ["#fff", 19],
+        ["#ff2d4a", 12],
+      ] as const) {
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(-24, -24);
+        ctx.lineTo(24, 24);
+        ctx.moveTo(24, -24);
+        ctx.lineTo(-24, 24);
+        ctx.stroke();
+      }
+    }
     ctx.restore();
   });
 }
@@ -272,6 +377,7 @@ function shot(s: Scene, t: number) {
   outlined(nameOf(i), 134, TOP + 58, 32, "#fff");
   outlined(`STROKE ${i + 1}`, 134, TOP + 94, 20, YELLOW);
   ctx.restore();
+  effect("cartoon-pow", t - first.at - 0.02, 400, 430, 2.4);
   // How far it has gone, counting up as it flies.
   const res = results[i];
   const el = Math.min(res.duration, s.el + (t - s.at) * s.rate);
@@ -282,6 +388,115 @@ function shot(s: Scene, t: number) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   outlined(`${Math.round(gone)} m`, W / 2, 300, 66, "#fff");
+}
+
+/** One stroke left: what's still in the bag goes round, and stops on the last item. */
+function pick(s: Scene, t: number) {
+  const u = t - s.at;
+  const { spin = 0, reveal = 1 } = s;
+  const last = round.log.length - 1;
+  const gone = round.log.slice(0, last).map((l) => l.item);
+  const left = [...bagOf(hole)].filter((i) => !gone.includes(i));
+  pill(CUT.tag, 32, TOP, 18, YELLOW, INK, true);
+  if (u < spin) {
+    // Two strokes gone, one to go.
+    round.log.forEach((l, i) => {
+      const k = pop(u - 0.1 - i * 0.14);
+      if (!k) return;
+      ctx.save();
+      ctx.translate(W / 2 + (i - last / 2) * 128, 270);
+      ctx.scale(k, k);
+      if (i < last) badge(l.item, 0, 0, 104, true);
+      else {
+        ctx.fillStyle = YELLOW;
+        ctx.beginPath();
+        ctx.arc(0, 0, 58 + 4 * Math.sin(u * 9), 0, 7);
+        ctx.fill();
+        font(70);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = INK;
+        ctx.fillText("?", 0, 4);
+      }
+      ctx.restore();
+    });
+    return;
+  }
+  const on = u >= reveal;
+  // Slowing down as it nears the end.
+  const q = clamp((u - spin) / Math.max(0.1, reveal - spin));
+  const steps = Math.max(4, Math.round((reveal - spin) * 11));
+  const n = left.indexOf(round.log[last].item) - steps + Math.floor((1 - (1 - q) ** 1.7) * steps);
+  const item = on ? round.log[last].item : left[((n % left.length) + left.length) % left.length];
+  const k = on ? 0.75 + 0.45 * pop(u - reveal) : 0.85;
+  if (on) {
+    const b = clamp((u - reveal) / 0.45);
+    ctx.strokeStyle = `rgba(255,225,77,${1 - b})`;
+    ctx.lineWidth = 16 * (1 - b);
+    ctx.beginPath();
+    ctx.arc(W / 2, 262, 100 + b * 210, 0, 7);
+    ctx.stroke();
+  }
+  if (on) {
+    effect("collect-burst", u - reveal, W / 2, 500, 6);
+  }
+  ctx.save();
+  ctx.translate(W / 2, 262);
+  ctx.scale(k, k);
+  badge(item, 0, 0, 200);
+  ctx.restore();
+  if (on) {
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    outlined(nameOf(last), W / 2, 424, 50, YELLOW);
+  }
+}
+
+const scoreName = () => {
+  const under = round.strokes - round.par;
+  return under <= -3 ? "ALBATROSS" : (["EAGLE", "BIRDIE", "PAR"][under + 2] ?? `+${under}`);
+};
+
+/** The score, slammed in as big as the screen takes. */
+function win(s: Scene, t: number) {
+  const u = t - s.at;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + u * 0.35;
+    ctx.fillStyle = `rgba(255,225,77,${0.24 * clamp(u * 6) * clamp((s.to - t) * 5)})`;
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 400);
+    ctx.lineTo(W / 2 + Math.cos(a) * 1100, 400 + Math.sin(a) * 1100);
+    ctx.lineTo(W / 2 + Math.cos(a + 0.2) * 1100, 400 + Math.sin(a + 0.2) * 1100);
+    ctx.fill();
+  }
+  const b = clamp(u / 0.5);
+  ctx.strokeStyle = `rgba(255,255,255,${1 - b})`;
+  ctx.lineWidth = 26 * (1 - b);
+  ctx.beginPath();
+  ctx.arc(W / 2, 400, 60 + b * 460, 0, 7);
+  ctx.stroke();
+  // Fireworks behind the word, one a beat.
+  [
+    [150, 250],
+    [410, 200],
+    [270, 330],
+  ].forEach(([x, y], i) => effect("firework-burst", u + 0.42 - i * (beat || 0.5), x, y, 3));
+  const text = `${scoreName()}!`;
+  font(100);
+  const fit = (W - 44) / (ctx.measureText(text).width / 100 + 0.22);
+  // In from too big, then beating while it's held.
+  const k = 1 + 1.6 * Math.exp(-u * 16) + 0.05 * Math.sin(u * 13) * Math.exp(-u * 1.5);
+  ctx.save();
+  ctx.translate(W / 2, 400);
+  ctx.rotate(-0.07);
+  ctx.scale(k, k);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  outlined(text, 0, 7, fit, "#ff5a1f");
+  outlined(text, 0, 0, fit, YELLOW);
+  ctx.restore();
+  ctx.fillStyle = `rgba(255,255,255,${0.85 * Math.exp(-u * 11)})`;
+  ctx.fillRect(0, 0, W, H);
 }
 
 const PATHS = ["#ffe14d", "#ff8a3d", "#ff5fa8", "#a78bfa", "#38bdf8"];
@@ -342,15 +557,16 @@ function map(s: Scene, t: number) {
     ctx.restore();
   });
   ctx.restore();
-  const under = round.strokes - round.par;
-  const score = under <= -3 ? "ALBATROSS" : (["EAGLE", "BIRDIE", "PAR"][under + 2] ?? `+${under}`);
+  const score = scenes.some((x) => x.kind === "win")
+    ? `${round.strokes} SHOTS · PAR ${round.par}`
+    : `${scoreName()}!`;
   ctx.save();
   const j = pop(u - 0.05);
   ctx.translate(W / 2, TOP + 4);
   ctx.scale(j, j);
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  outlined(`${score}!`, 0, 0, 62, YELLOW);
+  outlined(score, 0, 0, score.length > 10 ? 44 : 62, YELLOW);
   ctx.restore();
 }
 
@@ -374,6 +590,24 @@ function confetti(u: number) {
   }
 }
 
+/** The drawn chart, with what each shot was played with under it. */
+function chart(s: Scene, t: number) {
+  const total = round.log.reduce((a, l) => a + l.far, 0);
+  let gone = 0;
+  round.log.forEach((l, i) => {
+    const mid = i === round.log.length - 1 ? total : gone + l.far / 2;
+    gone += l.far;
+    const k = pop(t - s.at - (i + 1) * beat);
+    if (!k) return;
+    ctx.save();
+    // (Where the chart's ground is: see promo-recap.py.)
+    ctx.translate(Math.min(W - 52, 48 + (444 * mid) / total), 502);
+    ctx.scale(k, k);
+    badge(l.item, 0, 0, 82);
+    ctx.restore();
+  });
+}
+
 function end(s: Scene, t: number) {
   const u = t - s.at;
   ctx.fillStyle = "rgba(6,38,25,0.72)";
@@ -382,7 +616,7 @@ function end(s: Scene, t: number) {
   ctx.textBaseline = "middle";
   ctx.save();
   ctx.translate(W / 2, 236);
-  const k = pop(u);
+  const k = pop(u) * (1 + 0.04 * nod(t));
   ctx.scale(k, k);
   outlined("CAN YOU", 0, 0, 62, "#fff");
   outlined(`BEAT ${round.strokes}?`, 0, 74, 84, YELLOW);
@@ -401,7 +635,11 @@ function end(s: Scene, t: number) {
     ctx.save();
     ctx.translate(W / 2, 532);
     ctx.scale(j, j);
-    pill("games.study-atlas.com", 0, 0, 27, YELLOW, INK);
+    // Bigger while it's being read out.
+    const site = lines.find((l) => l.text.includes("study-atlas"));
+    const big = site ? pop(t - site.at - 0.25) : 0;
+    ctx.translate(0, 14 * big);
+    pill("games.study-atlas.com", 0, 0, 27 + 7 * big, YELLOW, INK);
     ctx.restore();
   }
 }
@@ -413,16 +651,32 @@ async function show(t: number, words = true): Promise<void> {
   ctx.setTransform(2, 0, 0, 2, 0, 0);
   ctx.globalAlpha = 1;
   // A small punch in at each cut, easing off.
-  const z = s.kind === "map" || s.kind === "end" ? 1 : 1 + 0.05 * Math.exp(-(t - s.at) * 7);
+  const u = t - s.at;
+  const still = s.kind === "map" || s.kind === "end";
+  const push = s.kind === "win" ? 0.12 + 0.05 * u : s.kind === "pick" ? 0.03 * u : 0;
+  const z = still || s.kind === "chart" ? 1 : 1 + push + 0.05 * Math.exp(-u * 7);
+  // The birdie shakes the picture.
+  const jolt = s.kind === "win" ? 16 * Math.exp(-u * 6) : 0;
   ctx.filter = s.kind === "map" || s.kind === "end" ? "blur(14px)" : "none";
-  ctx.drawImage(img, (W - W * z) / 2, (H - H * z) / 2, W * z, H * z);
+  ctx.drawImage(
+    img,
+    (W - W * z) / 2 + jolt * Math.sin(u * 71),
+    (H - H * z) / 2 + jolt * Math.cos(u * 57),
+    W * z,
+    H * z,
+  );
   ctx.filter = "none";
   if (s.kind === "hook") hook(s, t);
   else if (s.kind === "bag") bag(s, t);
   else if (s.kind === "shot") shot(s, t);
+  else if (s.kind === "pick") pick(s, t);
+  else if (s.kind === "win") win(s, t);
+  else if (s.kind === "chart") chart(s, t);
   else if (s.kind === "map") map(s, t);
   else end(s, t);
-  confetti(t - CUT.quiet[1]);
+  if (!ARCADE) confetti(t - CUT.quiet[1]);
+  else if (s.kind === "win")
+    for (const x of [140, 400]) effect("confetti", t - CUT.quiet[1], x, 900, 4.4);
   if (words) caption(t);
 }
 
@@ -458,6 +712,15 @@ async function sounds(): Promise<string> {
   const hooks = scenes.filter((s) => s.kind === "hook");
   hooks.forEach((s, i) => cue(i ? s.at : namedAt(s), "thunk", 0.7));
   cue(CUT.quiet[1], "ace", 1);
+  cue(CUT.quiet[1] + 0.05, "cheer", 1);
+  for (const s of scenes) {
+    if (s.kind !== "pick") continue;
+    const { spin = 0, reveal = 1 } = s;
+    const steps = Math.max(4, Math.round((reveal - spin) * 11));
+    for (let k = 1; k < steps; k++)
+      cue(s.at + spin + (reveal - spin) * (1 - (1 - k / steps) ** (1 / 1.7)), "tap", 0.45);
+    cue(s.at + reveal, "thunk", 1);
+  }
   for (const s of scenes)
     if (s.kind === "map") results.forEach((_, k) => cue(s.at + 0.35 + k * 0.55, "tap", 0.6));
   for (const [at, list] of cues) {
@@ -483,6 +746,14 @@ Object.assign(window, {
     sounds,
     length: CUT.length,
     quiet: CUT.quiet,
+    /** Each shot's path from the side, for drawing it elsewhere: metres along, metres up. */
+    flights: results.map((r, i) =>
+      Array.from({ length: 61 }, (_, j) => {
+        const f = frameAt(r, (r.duration * j) / 60);
+        const { from } = round.log[i];
+        return [Math.hypot(f.x - from.x, f.y - from.y), f.z];
+      }),
+    ),
     still: () => cv.toDataURL("image/jpeg", 0.95),
   },
 });

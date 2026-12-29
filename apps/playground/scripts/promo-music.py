@@ -21,8 +21,8 @@ hz = lambda m: 440 * 2 ** ((m - 69) / 12)
 
 
 def put(at, sig, gain=1.0, pan=0.0):
-    i = int(at * SR)
-    if i >= n:
+    i = int(round(at * SR))
+    if i >= n or i < 0:
         return
     sig = sig[: len(mix) - i]
     mix[i : i + len(sig), 0] += sig * gain * (1 - max(0, pan))
@@ -86,11 +86,13 @@ TUNE = [
     [(0, 76), (0.75, 76), (1.5, 79), (2.5, 78), (3, 76), (3.5, 74)],
     [(0, 76), (1, 79), (1.5, 81), (2.5, 83), (3, 84), (3.5, 86)],
 ]
-bars = int(secs / (4 * BEAT)) + 1
+# The birdie falls on the first beat of the tune.
+SHIFT = (-q1) % (16 * BEAT) if q1 < 1e8 else 0
+bars = int((secs + SHIFT) / (4 * BEAT)) + 1
 for b in range(bars):
-    t0 = b * 4 * BEAT
+    t0 = b * 4 * BEAT - SHIFT
     root, ch = CHORDS[b % 4]
-    still = lambda at: q0 <= at < q1
+    still = lambda at: q0 <= at < q1 - 1e-4
     if not still(t0 + 2 * BEAT):
         put(t0, pad(ch, 4 * BEAT), 0.035)
     for s in range(8):
@@ -101,7 +103,7 @@ for b in range(bars):
             continue
         if s % 2 == 0:
             put(at, kick(), 0.75)
-            i = int(at * SR)
+            i = max(0, int(at * SR))
             dip = 1 - 0.5 * np.exp(-t_(0.3) * 12)
             pump[i : i + len(dip)] = np.minimum(pump[i : i + len(dip)], dip[: len(pump) - i])
         if s % 4 == 2:
@@ -116,6 +118,24 @@ for b in range(bars):
         if not still(at):
             put(at, pluck(m), 0.27, 0.1)
             put(at + BEAT * 0.75, pluck(m, 0.3), 0.06, -0.6)
+if q1 < 1e8:
+    # A rise into it, a breath of nothing, then a crash and a crowd.
+    d = min(2.4, q1 - q0)
+    t = t_(d)
+    x = rng.standard_normal(len(t))
+    x = (x - smooth(x, 9)) * (t / d) ** 2.5 * 0.16 + np.sin(2 * np.pi * np.cumsum(180 * 2 ** (2.2 * t / d)) / SR) * (t / d) ** 2 * 0.09
+    x[-int(0.07 * SR) :] = 0
+    put(q1 - d, x)
+    t = t_(2.6)
+    x = rng.standard_normal(len(t))
+    put(q1, (x - smooth(x, 4)) * np.exp(-t * 3.2), 0.3)
+    put(q1, np.sin(2 * np.pi * (42 * t + 5 * (1 - np.exp(-t * 18)))) * np.exp(-t * 4), 0.8)
+    for k in range(26):
+        # (Voices in a crowd: noise through a mouth, each wavering its own way.)
+        x = rng.standard_normal(len(t))
+        f = rng.uniform(500, 1500)
+        c = np.cos(2 * np.pi * f * t + 3 * np.sin(2 * np.pi * rng.uniform(3, 7) * t + k))
+        put(q1 + rng.uniform(0, 0.12), smooth(x, 90) * c * np.minimum(1, t * 9) * np.exp(-t * 1.5), 0.32, rng.uniform(-0.8, 0.8))
 mix *= pump[:, None] ** 0.6
 mix = np.tanh(mix[:n] * 1.15)
 fade = np.minimum(1, np.arange(n)[::-1] / (0.9 * SR))
