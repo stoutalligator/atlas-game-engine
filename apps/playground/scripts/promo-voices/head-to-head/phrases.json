@@ -1,0 +1,127 @@
+[
+ {
+  "file": "a",
+  "from": 0.0,
+  "to": 2.147,
+  "text": "Same hole. Same nine sports."
+ },
+ {
+  "file": "a",
+  "from": 2.147,
+  "to": 3.192,
+  "text": "Only one winner."
+ },
+ {
+  "file": "a",
+  "from": 3.192,
+  "to": 4.547,
+  "text": "Red goes with the disc."
+ },
+ {
+  "file": "a",
+  "from": 4.547,
+  "to": 5.687,
+  "text": "Right by the green!"
+ },
+ {
+  "file": "a",
+  "from": 5.687,
+  "to": 7.287,
+  "text": "Blue goes... javelin?"
+ },
+ {
+  "file": "a",
+  "from": 7.287,
+  "to": 8.202,
+  "text": "Okay, bold."
+ },
+ {
+  "file": "a",
+  "from": 8.202,
+  "to": 9.447,
+  "text": "And it hits the rocks."
+ },
+ {
+  "file": "a",
+  "from": 9.447,
+  "to": 10.24,
+  "text": "Oh no."
+ },
+ {
+  "file": "b",
+  "from": 0.0,
+  "to": 1.387,
+  "text": "But look at this."
+ },
+ {
+  "file": "b",
+  "from": 1.387,
+  "to": 2.957,
+  "text": "Blue grabs the boomerang..."
+ },
+ {
+  "file": "b",
+  "from": 2.957,
+  "to": 4.347,
+  "text": "it bends right around..."
+ },
+ {
+  "file": "b",
+  "from": 4.347,
+  "to": 5.227,
+  "text": "and it's IN!"
+ },
+ {
+  "file": "b",
+  "from": 5.227,
+  "to": 6.867,
+  "text": "Red needs this to tie."
+ },
+ {
+  "file": "b",
+  "from": 6.867,
+  "to": 8.527,
+  "text": "It's going... it's going..."
+ },
+ {
+  "file": "b",
+  "from": 8.527,
+  "to": 9.68,
+  "text": "it stops short!"
+ },
+ {
+  "file": "shout",
+  "from": 1.347,
+  "to": 2.24,
+  "text": "BLUE WINS!",
+  "shout": true,
+  "crowd": [
+   {
+    "file": "shout-crowd0",
+    "share": 0.601
+   },
+   {
+    "file": "shout-crowd1",
+    "share": 0.601
+   }
+  ]
+ },
+ {
+  "file": "c",
+  "from": 0.0,
+  "to": 1.777,
+  "text": "Which one would you have picked?"
+ },
+ {
+  "file": "c",
+  "from": 1.777,
+  "to": 2.727,
+  "text": "It's free to play at"
+ },
+ {
+  "file": "c",
+  "from": 2.727,
+  "to": 4.8,
+  "text": "games.study-atlas.com."
+ }
+]

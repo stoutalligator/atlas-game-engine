@@ -25,7 +25,7 @@ os.makedirs(out, exist_ok=True)
 
 SAME = {"0": "zero", "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight",
         "9": "nine", "12": "twelve", "60": "sixty", "70": "seventy", "100": "hundred", "500": "five hundred",
-        "boh": "bow", "bo": "bow", "beau": "bow", "meter": "meters", "airplane": "plane", "paper": "", "a": "", "alright": "right"}
+        "boh": "bow", "bo": "bow", "beau": "bow", "meter": "meters", "airplane": "plane", "paper": "", "a": "", "studyatlas": "study atlas", "alright": "right"}
 
 
 def words(text):
@@ -74,6 +74,8 @@ for part, captions in script.items():
         print(f"  {os.path.basename(f)} {len(x) / 16000:.1f}s match {d.ratio():.2f} moves {pitch(x):.1f} -> {score:.3f}  {' '.join(heard)}")
         if best is None or score > best[0]:
             best = (score, f, w, r, x, d, spans, heard)
+    if not best:
+        sys.exit(f"{name}: {part} hasn't been recorded")
     _, f, w, r, x, d, spans, heard = best
     print(part, "keeps", os.path.basename(f))
     sf.write(f"{out}/{part}.flac", w, r)
@@ -95,13 +97,15 @@ for part, captions in script.items():
         smooth = np.convolve(q, np.ones(5) / 5, "same") if len(q) > 5 else q
         cuts.append(round(float(lo + np.argmin(smooth) / 200 + 0.012), 3))
     cuts.append(round(len(w) / r, 3))
-    rows = [{"file": part, "from": cuts[i], "to": cuts[i + 1], "text": c} for i, c in enumerate(captions)]
-    if part.startswith("shout"):
-        # Only the shout itself is used: what comes before is there to get the voice going.
-        rows = [{**rows[-1], "shout": True, "crowd": []}]
+    rows = [{"file": part, "from": cuts[i], "to": cuts[i + 1], "text": c.lstrip("*")} for i, c in enumerate(captions)]
+    if part.startswith("shout") or captions[-1].startswith("*"):
+        rows[-1].update(shout=True, crowd=[])
+        if part.startswith("shout"):
+            # Only the shout itself is used: what comes before is there to get the voice going.
+            rows = rows[-1:]
         for k, g in enumerate(x for x in sorted(glob.glob(f"{takes}/{name}-{part}-*.wav")) if x != f):
             y, r2 = sf.read(g, dtype="float32")
             sf.write(f"{out}/{part}-crowd{k}.flac", y, r2)
-            rows[0]["crowd"].append({"file": f"{part}-crowd{k}", "share": round(cuts[-2] / cuts[-1], 3)})
+            rows[-1]["crowd"].append({"file": f"{part}-crowd{k}", "share": round(cuts[-2] / cuts[-1], 3)})
     phrases += rows
 json.dump(phrases, open(f"{out}/phrases.json", "w"), indent=1)

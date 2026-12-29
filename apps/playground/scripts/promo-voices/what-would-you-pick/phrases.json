@@ -1,0 +1,145 @@
+[
+ {
+  "file": "a",
+  "from": 0.0,
+  "to": 1.792,
+  "text": "Seventy meters to the flag."
+ },
+ {
+  "file": "a",
+  "from": 1.792,
+  "to": 3.742,
+  "text": "One shot. What are you picking?"
+ },
+ {
+  "file": "a",
+  "from": 3.742,
+  "to": 5.297,
+  "text": "A, the javelin."
+ },
+ {
+  "file": "a",
+  "from": 5.297,
+  "to": 6.752,
+  "text": "B, the boomerang."
+ },
+ {
+  "file": "a",
+  "from": 6.752,
+  "to": 8.507,
+  "text": "C, the paper airplane."
+ },
+ {
+  "file": "a",
+  "from": 8.507,
+  "to": 9.367,
+  "text": "Lock it in."
+ },
+ {
+  "file": "a",
+  "from": 9.367,
+  "to": 9.977,
+  "text": "Three..."
+ },
+ {
+  "file": "a",
+  "from": 9.977,
+  "to": 10.429,
+  "text": "two..."
+ },
+ {
+  "file": "a",
+  "from": 10.429,
+  "to": 10.8,
+  "text": "one."
+ },
+ {
+  "file": "b",
+  "from": 0.0,
+  "to": 1.072,
+  "text": "Javelin."
+ },
+ {
+  "file": "b",
+  "from": 1.072,
+  "to": 2.117,
+  "text": "Over the top..."
+ },
+ {
+  "file": "b",
+  "from": 2.117,
+  "to": 3.427,
+  "text": "and way out of bounds."
+ },
+ {
+  "file": "b",
+  "from": 3.427,
+  "to": 4.592,
+  "text": "Paper airplane."
+ },
+ {
+  "file": "b",
+  "from": 4.592,
+  "to": 5.407,
+  "text": "It's floating..."
+ },
+ {
+  "file": "b",
+  "from": 5.407,
+  "to": 6.742,
+  "text": "and it just gives up."
+ },
+ {
+  "file": "b",
+  "from": 6.742,
+  "to": 7.897,
+  "text": "But the boomerang."
+ },
+ {
+  "file": "b",
+  "from": 7.897,
+  "to": 8.637,
+  "text": "It bends..."
+ },
+ {
+  "file": "b",
+  "from": 8.637,
+  "to": 9.6,
+  "text": "it keeps bending..."
+ },
+ {
+  "file": "shout",
+  "from": 1.187,
+  "to": 2.48,
+  "text": "ON THE GREEN!",
+  "shout": true,
+  "crowd": [
+   {
+    "file": "shout-crowd0",
+    "share": 0.479
+   },
+   {
+    "file": "shout-crowd1",
+    "share": 0.479
+   }
+  ]
+ },
+ {
+  "file": "c",
+  "from": 0.0,
+  "to": 1.562,
+  "text": "Did you get it right?"
+ },
+ {
+  "file": "c",
+  "from": 1.562,
+  "to": 3.157,
+  "text": "Try today's holes free at"
+ },
+ {
+  "file": "c",
+  "from": 3.157,
+  "to": 4.96,
+  "text": "games.study-atlas.com."
+ }
+]
