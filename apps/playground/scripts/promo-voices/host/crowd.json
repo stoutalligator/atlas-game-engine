@@ -1,0 +1,10 @@
+[
+  { "file": "crowd0.flac", "up": 2, "tempo": 0.9 },
+  { "file": "crowd1.flac", "up": 3, "tempo": 0.95 },
+  { "file": "crowd2.flac", "up": 1, "tempo": 0.85 },
+  { "file": "crowd3.flac", "up": 4, "tempo": 1 },
+  { "file": "crowd4.flac", "up": 2, "tempo": 0.92 },
+  { "file": "crowd5.flac", "up": 1, "tempo": 0.88 },
+  { "file": "crowd6.flac", "up": 3, "tempo": 0.95 },
+  { "file": "crowd7.flac", "up": 2, "tempo": 0.9 }
+]

@@ -12,6 +12,8 @@ const [me, of] = part.split("/").map(Number);
   mkdirSync(out, { recursive: true });
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 540, height: 960 } });
+  // (Vite's live reload is cut off: a file saved elsewhere would restart the page halfway.)
+  await page.routeWebSocket(/.*/, () => {});
   page.on("pageerror", (e) => console.error("page:", e.message));
   await page.route("**/film/**", (r) => {
     const name = new URL(r.request().url()).pathname.replace("/film/", "");

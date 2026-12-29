@@ -5,6 +5,7 @@ The voice dir has one 16-bit mono WAV a phrase (p<line>-<phrase>-<take>.wav); pi
 each, and its words. Writes cut.json (for promo-edit.cjs) and voice.wav.
 """
 import json
+import os
 import subprocess
 import sys
 
@@ -15,11 +16,8 @@ SR = 44100
 picks = json.load(open(picks))
 said = {}
 for key, p in picks.items():
-    # Pitch and pace can be moved a little: a phrase's lift.
-    f = f"rubberband=pitch={2 ** (p.get('up', 0) / 12):.4f}:tempo={p.get('tempo', 1)}:formant=preserved:pitchq=quality,loudnorm=I=-17:TP=-2"
-    if p.get("whole"):
-        # (Part of one long take: left as it was said, all of it turned up alike below.)
-        f = "anull"
+    # (Part of one long take: left as it was said, all of it turned up alike below. The shout is on its own.)
+    f = "anull" if p.get("whole") else "loudnorm=I=-17:TP=-2"
     raw = subprocess.run(
         ["ffmpeg", "-loglevel", "error", "-i", f"{vdir}/p{key}-{p['take']}.wav", "-af", f, "-ar", str(SR), "-ac", "1", "-f", "f32le", "-"],
         check=True, capture_output=True).stdout
@@ -120,8 +118,9 @@ i = int(at["7-0"] * SR)
 main = said["7-0"] * 1.5
 v[i : i + len(main)] += main
 rng = np.random.default_rng(4)
-for k, a in enumerate(json.load(open(f"{vdir}/crowd.json")) if picks["7-0"].get("crowd") else []):
-    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", f"{vdir}/{a['file']}", "-af",
+host = f"{os.path.dirname(os.path.abspath(__file__))}/promo-voices/host"
+for k, a in enumerate(json.load(open(f"{host}/crowd.json")) if picks["7-0"].get("crowd") else []):
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", f"{host}/{a['file']}", "-af",
         f"rubberband=pitch={2 ** (a['up'] / 12):.4f}:tempo={a['tempo']},highpass=f=220,lowpass=f=5200,loudnorm=I=-20:TP=-3",
         "-ar", str(SR), "-ac", "1", "-f", "f32le", "-"], check=True, capture_output=True).stdout
     c = np.frombuffer(raw, "<f4")

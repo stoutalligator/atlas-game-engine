@@ -11,4 +11,4 @@
 9. Think you can beat three shots on a par four?
 10. It's a free to play game at games.study-atlas.com.
 
-Written for the voice, "bow" is spelled "boh" (or it says the other one) and the address is spelled out.
+How he says it: "bow" is "boh", and the address is "games dot study atlas dot com".

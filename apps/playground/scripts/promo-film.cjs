@@ -40,6 +40,8 @@ shots.forEach((s, i) => {
     viewport: { width: 540, height: 960 },
     deviceScaleFactor: 2,
   });
+  // (Vite's live reload is cut off: a file saved elsewhere would restart the page halfway.)
+  await page.routeWebSocket(/.*/, () => {});
   page.on("pageerror", (e) => console.error("page:", e.message));
   await page.goto(`${process.env.PROMO_URL ?? "http://localhost:5230"}/promo.html`);
   await page.waitForFunction(() => window.film);

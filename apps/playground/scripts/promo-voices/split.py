@@ -26,7 +26,7 @@ def level(w, r):
 sounds, picks, before, main = {}, {}, 0, None
 for k, (name, s, e, text, *own) in splits.items():
     if name not in sounds:
-        w, r = sf.read(f"{takes}/{name}.wav")
+        w, r = sf.read(f"{takes}/{name}.flac")
         main = main or level(w, r)
         sounds[name] = (w * main / level(w, r), r)
     w, r = sounds[name]

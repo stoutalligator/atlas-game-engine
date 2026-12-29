@@ -1,5 +1,5 @@
 {
-  "length": 35.475,
+  "length": 35.159,
   "quiet": [21.194, 25.794],
   "tag": "YESTERDAY'S BEST \u00b7 SAMPLE",
   "names": {
@@ -97,12 +97,12 @@
     },
     {
       "at": 30.433,
-      "to": 31.791,
+      "to": 31.796,
       "text": "It's a free-to-play game at"
     },
     {
-      "at": 31.889,
-      "to": 34.475,
+      "at": 31.947,
+      "to": 34.159,
       "text": "games.study-atlas.com."
     }
   ],
@@ -226,10 +226,10 @@
     },
     {
       "at": 30.133,
-      "to": 35.475,
+      "to": 35.159,
       "clip": "fly",
       "el": 0.1,
-      "rate": 0.0468,
+      "rate": 0.0497,
       "kind": "end"
     }
   ]

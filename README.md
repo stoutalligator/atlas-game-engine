@@ -113,6 +113,7 @@ develop database URL.
 | Move schema or content from develop to staging to production | [docs/promotion.md](docs/promotion.md) |
 | Change anything about login | [docs/shared-auth.md](docs/shared-auth.md) |
 | Write Assumption Drift packs | [packages/engine/content/README.md](packages/engine/content/README.md) |
+| Make a promo video (the template and its voice) | [docs/promo-videos.md](docs/promo-videos.md) |
 | Work on Seafarer | [docs/seafarer.md](docs/seafarer.md) |
 | Read the history and reasoning of the split | [docs/decoupling.md](docs/decoupling.md), [phase-1](docs/phase-1-tasks.md), [phase-2](docs/phase-2-tasks.md), [migrating to v4](docs/migrating-to-v4.md) |
 
