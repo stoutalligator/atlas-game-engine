@@ -82,28 +82,28 @@
     "r2": {
       "date": "2030-01-09",
       "variant": 14,
-      "item": "wedge",
+      "item": "lacrosse",
       "from": {
         "x": -6.74487471241365,
         "y": 168.1699580157478
       },
       "swing": {
-        "aim": -1.1560185360293578,
-        "power": 0.11746830821502954,
+        "aim": -1.1764958697221914,
+        "power": 0.052811999251134695,
         "curve": 0,
-        "loft": 0.23602497354149818,
+        "loft": 0.6189669992774726,
         "spiral": 1,
         "bendsBack": false
       },
-      "far": 6,
-      "sec": 2.16,
+      "far": 9.5,
+      "sec": 4.14,
       "team": "red",
       "par": 3,
       "outcome": "rest",
       "events": {
         "launch": 0,
-        "land": 1.02,
-        "bounce": 1.19
+        "land": 0.84,
+        "bounce": 1.32
       }
     }
   },
@@ -122,12 +122,10 @@
       "But look at this.",
       "Blue grabs the boomerang...",
       "it bends right around...",
-      "and it's IN!",
-      "Red needs this to tie.",
-      "It's going... it's going...",
-      "it stops short!"
+      "and it's IN!"
     ],
-    "shout": ["It stops short!", "BLUE WINS!"],
+    "r": ["Red needs this to tie.", "It's going... it's going...", "it rolls right past!"],
+    "shout": ["It rolls right past!", "BLUE WINS!"],
     "c": ["Which one would you have picked?", "It's free to play at", "games.study-atlas.com."]
   },
   "scenes": [
@@ -273,7 +271,7 @@
     {
       "shot": "r2",
       "angle": "chase",
-      "el": [0, 2.2],
+      "el": [0, "end"],
       "says": 2,
       "over": {
         "kind": "shot",
@@ -283,12 +281,12 @@
       "hud": {
         "duel": [2, 2]
       },
-      "min": 2.9
+      "min": 3.3
     },
     {
       "shot": "r2",
       "angle": "chase",
-      "el": 2.2,
+      "el": "end",
       "says": 1,
       "over": {
         "kind": "win",

@@ -170,10 +170,10 @@
     "b": [
       "There are new holes every day,",
       "and you never know where you'll end up.",
-      "Last shot, up in the sky islands.",
-      "Don't fall off... don't fall off..."
+      "Last shot, up in the sky islands."
     ],
-    "shout": ["Don't fall off...", "IT'S IN!"],
+    "n": ["Nobody look down...", "Keep rolling... keep rolling..."],
+    "shout": ["Keep rolling...", "IT'S IN!"],
     "c": ["See where today's holes are, at", "games.study-atlas.com."]
   },
   "scenes": [
@@ -285,11 +285,12 @@
       "shot": "sky",
       "angle": "chase",
       "el": [0, 3.2],
+      "says": 1,
       "over": {
         "kind": "shot",
         "sub": "SKY ISLANDS"
       },
-      "min": 1.7,
+      "min": 1.9,
       "quiet": true
     },
     {

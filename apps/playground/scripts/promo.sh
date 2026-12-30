@@ -26,12 +26,12 @@ if ! curl -s -o /dev/null -m 5 "$PROMO_URL/promo-edit.html"; then
 fi
 
 echo "$name 1/5 timing"
-read -r length quiet drop < <(python3 scripts/promo-build.py "$story" "scripts/promo-voices/$name" "$out" 2> "$out/scenes.txt") ||
+read -r length quiet drop flop < <(python3 scripts/promo-build.py "$story" "scripts/promo-voices/$name" "$out" 2> "$out/scenes.txt") ||
   { cat "$out/scenes.txt" >&2; exit 1; }
 echo "$name 2/5 footage"
 parts film node scripts/promo-film.cjs "$out/cut.json" "$out/film"
 echo "$name 3/5 music"
-python3 scripts/promo-music.py "$out/music.wav" "$length" "$quiet" "$drop"
+python3 scripts/promo-music.py "$out/music.wav" "$length" "$quiet" "$drop" $flop
 echo "$name 4/5 frames"
 rm -rf "$out/frames"
 parts edit node scripts/promo-edit.cjs "$out/cut.json" "$out/film" "$out/frames"

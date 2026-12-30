@@ -36,21 +36,20 @@
         "y": 122.56220813462896
       },
       "swing": {
-        "aim": 1.5338168931794536,
-        "power": 0.55,
-        "curve": 0,
-        "loft": 0.5,
+        "aim": 1.8316052471101179,
+        "power": 0.5427449026145041,
+        "curve": -0.8919811900705099,
+        "loft": 0.41755358818918464,
         "spiral": 1,
-        "bendsBack": false
+        "bendsBack": true
       },
-      "far": 97.8,
-      "sec": 6.4,
+      "far": 99.2,
+      "sec": 5.31,
       "par": 4,
       "outcome": "rest",
       "events": {
         "launch": 0,
-        "canopy": 5.19,
-        "land": 6.4
+        "land": 4.88
       }
     },
     "h1c": {
@@ -58,24 +57,24 @@
       "variant": 24,
       "item": "bow",
       "from": {
-        "x": -4.883229773872376,
-        "y": 220.30368323821105
+        "x": -43.37467759418184,
+        "y": 214.84660216440508
       },
       "swing": {
-        "aim": 2.47565647349611,
-        "power": 0.9,
+        "aim": 2.222733610854202,
+        "power": 0.7425043603638187,
         "curve": 0,
-        "loft": 0.5,
+        "loft": 0.9085158633068204,
         "spiral": 1,
         "bendsBack": false
       },
-      "far": 134.9,
-      "sec": 2.77,
+      "far": 111,
+      "sec": 2.5,
       "par": 4,
       "outcome": "rest",
       "events": {
         "launch": 0,
-        "land": 2.77
+        "land": 2.5
       }
     },
     "h1d": {
@@ -83,26 +82,25 @@
       "variant": 24,
       "item": "volleyball",
       "from": {
-        "x": -111.60229374013001,
-        "y": 302.88865797200947
+        "x": -111.25579925879859,
+        "y": 302.64456284015984
       },
       "swing": {
-        "aim": 0.18992663860330233,
-        "power": 0.0027486497135770062,
+        "aim": 0.5995166118619424,
+        "power": 0.00047082663513720036,
         "curve": 0,
-        "loft": 0.5,
+        "loft": 0.7496737852692604,
         "spiral": 1,
         "bendsBack": false
       },
-      "far": 1.3,
-      "sec": 1.27,
+      "far": 0.4,
+      "sec": 1.07,
       "par": 4,
       "outcome": "holed",
       "events": {
         "launch": 0,
-        "land": 0.79,
-        "pin": 0.85,
-        "bounce": 1.03
+        "land": 0.75,
+        "bounce": 1
       }
     },
     "h2a": {
@@ -165,21 +163,21 @@
         "y": 0
       },
       "swing": {
-        "aim": 1.3020932278961275,
-        "power": 1,
+        "aim": 1.4646988754246715,
+        "power": 0.8856977445073426,
         "curve": 0,
-        "loft": 0.5,
+        "loft": 0.49155871588736777,
         "spiral": 1,
-        "bendsBack": false
+        "bendsBack": true
       },
-      "far": 239.2,
-      "sec": 7.15,
+      "far": 224.3,
+      "sec": 8.94,
       "par": 5,
       "outcome": "rest",
       "events": {
         "launch": 0,
-        "land": 5.7,
-        "bounce": 6.43
+        "land": 5.29,
+        "bounce": 6.28
       }
     },
     "h3b": {
@@ -187,25 +185,25 @@
       "variant": 0,
       "item": "vortex",
       "from": {
-        "x": 58.951144257304605,
-        "y": 231.8125094457919
+        "x": 16.349611602531787,
+        "y": 223.66077315358947
       },
       "swing": {
-        "aim": 1.3112456987162018,
-        "power": 1,
+        "aim": 1.265182164534422,
+        "power": 0.9667024518363178,
         "curve": 0,
-        "loft": 0.5,
+        "loft": 0.333425765670836,
         "spiral": 1,
-        "bendsBack": false
+        "bendsBack": true
       },
-      "far": 161.6,
-      "sec": 6.99,
+      "far": 196.4,
+      "sec": 9.35,
       "par": 5,
       "outcome": "rest",
       "events": {
         "launch": 0,
-        "land": 4.19,
-        "bounce": 6.07
+        "land": 4.22,
+        "bounce": 6.93
       }
     },
     "h3c": {
@@ -213,36 +211,34 @@
       "variant": 0,
       "item": "lacrosse",
       "from": {
-        "x": 100.46163367638185,
-        "y": 387.98761579921563
+        "x": 75.83840496813535,
+        "y": 410.8585800627851
       },
       "swing": {
-        "aim": 1.3863392154045038,
-        "power": 0.9,
+        "aim": 1.068780848386432,
+        "power": 0.683700412325561,
         "curve": 0,
-        "loft": 0.5,
+        "loft": 0.7965067872777581,
         "spiral": 1,
-        "bendsBack": false
+        "bendsBack": true
       },
-      "far": 108,
-      "sec": 8.9,
+      "far": 94.6,
+      "sec": 8.46,
       "par": 5,
       "outcome": "holed",
       "events": {
         "launch": 0,
-        "land": 3.22,
-        "bounce": 4.57
+        "land": 3.03,
+        "bounce": 4.39
       }
     }
   },
   "script": {
-    "a": [
-      "Three holes. Par twelve.",
-      "Let's see if we can beat it.",
-      "Hole one, par four.",
-      "Baseball...",
-      "disc...",
-      "bow...",
+    "a": ["Three holes. Par twelve.", "Let's see if we can beat it.", "Hole one, par four."],
+    "h": [
+      "First up, a baseball...",
+      "then the disc...",
+      "then the bow...",
       "and a little tap in.",
       "Four! Right on par."
     ],
@@ -339,7 +335,7 @@
     {
       "shot": "h1d",
       "angle": "chase",
-      "el": [0, 1.3],
+      "el": [0, "end"],
       "says": 1,
       "over": {
         "kind": "shot",
@@ -354,7 +350,7 @@
     {
       "shot": "h1d",
       "angle": "chase",
-      "el": 1.3,
+      "el": "end",
       "says": 1,
       "over": {
         "kind": "shot",
@@ -523,7 +519,7 @@
     {
       "shot": "h3c",
       "angle": "green",
-      "el": [3.6, 8.9],
+      "el": [3.6, "end"],
       "says": 1,
       "over": {
         "kind": "shot",
@@ -538,7 +534,7 @@
     {
       "shot": "h3c",
       "angle": "green",
-      "el": 8.95,
+      "el": "end",
       "says": 1,
       "over": {
         "kind": "win",
@@ -550,7 +546,7 @@
     {
       "shot": "h3c",
       "angle": "green",
-      "el": 8.95,
+      "el": "end",
       "says": 1,
       "over": {
         "kind": "none",

@@ -1,79 +1,79 @@
 {
   "shots": {
     "a": {
-      "date": "2030-06-02",
-      "variant": 24,
+      "date": "2028-02-12",
+      "variant": 12,
       "item": "javelin",
       "from": {
-        "x": -142.6092524209154,
-        "y": 168.54680639428636
+        "x": -7.876322804850348,
+        "y": 111.01667283786128
       },
       "swing": {
-        "aim": -2.8526100871211844,
-        "power": 1.0457603806396947,
+        "aim": 1.5758661662103044,
+        "power": 1.0488939686678351,
         "curve": 0,
-        "loft": 0.7195286799222231,
+        "loft": 0.20442900266498326,
         "spiral": 1,
         "bendsBack": true
       },
-      "far": 114.8,
-      "sec": 4.61,
-      "par": 4,
+      "far": 110.6,
+      "sec": 4.55,
+      "par": 3,
       "outcome": "oob",
       "events": {
         "launch": 0,
-        "land": 4.61,
-        "oob": 4.61
+        "land": 4.55,
+        "oob": 4.55
       }
     },
     "b": {
-      "date": "2030-06-02",
-      "variant": 24,
+      "date": "2028-02-12",
+      "variant": 12,
       "item": "boomerang",
       "from": {
-        "x": -142.6092524209154,
-        "y": 168.54680639428636
+        "x": -7.876322804850348,
+        "y": 111.01667283786128
       },
       "swing": {
-        "aim": -2.779413803914841,
-        "power": 0.8012240412179381,
-        "curve": 0.6646782294847071,
-        "loft": 0.4017987627536058,
+        "aim": 1.527429193441327,
+        "power": 0.9426425779238343,
+        "curve": -0.5715844454243779,
+        "loft": 0.5580842508003115,
         "spiral": 1,
         "bendsBack": true
       },
-      "far": 72.5,
-      "sec": 4.77,
-      "par": 4,
+      "far": 71.1,
+      "sec": 6.92,
+      "par": 3,
       "outcome": "rest",
       "events": {
         "launch": 0,
-        "land": 4.49
+        "land": 6.9
       }
     },
     "c": {
-      "date": "2030-06-02",
-      "variant": 24,
+      "date": "2028-02-12",
+      "variant": 12,
       "item": "plane",
       "from": {
-        "x": -142.6092524209154,
-        "y": 168.54680639428636
+        "x": -7.876322804850348,
+        "y": 111.01667283786128
       },
       "swing": {
-        "aim": -3.0806472624338226,
-        "power": 0.7489246239187195,
+        "aim": 1.5858080238723562,
+        "power": 1.0374692205921747,
         "curve": 0,
-        "loft": 0.49786319620907304,
+        "loft": 0.19295418485999108,
         "spiral": 1,
         "bendsBack": true
       },
-      "far": 52.4,
-      "sec": 4.99,
-      "par": 4,
+      "far": 51.5,
+      "sec": 6.75,
+      "par": 3,
       "outcome": "rest",
       "events": {
         "launch": 0,
-        "land": 4.83
+        "land": 6.49
       }
     }
   },
@@ -89,17 +89,9 @@
       "two...",
       "one."
     ],
-    "b": [
-      "Javelin.",
-      "Over the top...",
-      "and way out of bounds.",
-      "Paper airplane.",
-      "It's floating...",
-      "and it just gives up.",
-      "But the boomerang.",
-      "It bends...",
-      "it keeps bending..."
-    ],
+    "b": ["Javelin.", "Over the top...", "and way out of bounds."],
+    "p": ["Paper airplane.", "It's floating...", "and the headwind stops it short!"],
+    "g": ["But the boomerang.", "It bends...", "it keeps bending..."],
     "shout": ["It keeps bending...", "ON THE GREEN!"],
     "c": ["Did you get it right?", "Try today's holes free at", "games.study-atlas.com."]
   },
@@ -204,7 +196,7 @@
         "names": ["JAVELIN", "BOOMERANG", "PAPER PLANE"],
         "on": 2,
         "fate": [false, null, false],
-        "stamp": "NOPE!",
+        "stamp": "HEADWIND!",
         "stampAt": "E:land"
       },
       "min": 1.8
@@ -227,7 +219,7 @@
     {
       "shot": "b",
       "angle": "chase",
-      "el": "on",
+      "el": ["on", 3.6],
       "says": 1,
       "over": {
         "kind": "options",
@@ -241,7 +233,7 @@
     {
       "shot": "b",
       "angle": "green",
-      "el": [3, 4.75],
+      "el": [4, "end"],
       "says": 1,
       "over": {
         "kind": "options",
@@ -255,7 +247,7 @@
     {
       "shot": "b",
       "angle": "green",
-      "el": 4.8,
+      "el": "end",
       "says": 1,
       "over": {
         "kind": "win",
@@ -267,7 +259,7 @@
     {
       "shot": "b",
       "angle": "green",
-      "el": 4.8,
+      "el": "end",
       "says": 1,
       "over": {
         "kind": "map",

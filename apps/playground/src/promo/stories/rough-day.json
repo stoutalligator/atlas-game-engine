@@ -1,5 +1,7 @@
 {
   "tag": "YESTERDAY'S ROUND",
+  "calm": true,
+  "tired": ["a", "b", "d", "h", "e"],
   "shots": {
     "s1": {
       "date": "2027-10-31",
@@ -132,66 +134,44 @@
   },
   "script": {
     "a": [
-      "Six shots.",
-      "On a par three.",
-      "This is Putty.",
-      "It's golf, but with nine different sports.",
-      "And this round... did not go well.",
-      "Disc first.",
-      "Straight into a rock."
+      "This was my worst hole ever.",
+      "It's a par three.",
+      "It should take three shots.",
+      "Disc. Nice and easy...",
+      "Rock.",
+      "Cool."
     ],
     "b": [
       "Soccer ball.",
-      "Off the rocks...",
-      "off more rocks...",
-      "and it's in the water!",
-      "Okay, the bow.",
-      "On the green! We're back!",
-      "Just a little putt now.",
-      "It's going... it's going...",
-      "it's still going..."
+      "Off a rock.",
+      "Off another rock...",
+      "and water. Of course.",
+      "Okay. Bow.",
+      "On the green. Finally."
     ],
-    "shout": ["It's still going...", "OH NO!"],
-    "c": [
-      "Six shots, on a par three.",
-      "You could beat that, right?",
-      "It's free to play at",
-      "games.study-atlas.com."
-    ]
+    "d": ["Tiny putt. Just tap it in.", "Slow down... slow down...", "please slow down."],
+    "h": ["I'm going home."],
+    "e": ["Six shots.", "Please, go beat me.", "It would make me feel better."],
+    "c": ["You can play it free, right now, at", "games.study-atlas.com."]
   },
   "scenes": [
     {
-      "shot": 0,
-      "angle": 0,
-      "el": 0,
-      "says": 2,
-      "over": {
-        "kind": "hook"
-      },
-      "cuts": [
-        ["s1", "chase", "trunk-.5", "trunk+.4"],
-        ["s2", "chase", "splash-.6", "splash+.2"],
-        ["s4", "green", 2, 3.3]
-      ]
+      "shot": "s2",
+      "angle": "chase",
+      "el": ["splash-1.2", "splash+1.2"],
+      "says": 1,
+      "tail": 0.35,
+      "min": 2.2
     },
     {
       "shot": "s1",
       "angle": "fly",
       "el": [0, 1],
-      "says": 1,
-      "over": {
-        "kind": "title"
-      }
-    },
-    {
-      "shot": "s1",
-      "angle": "fly",
-      "el": "on",
       "says": 2,
       "over": {
         "kind": "bag"
       },
-      "tail": 0.12
+      "min": 3.2
     },
     {
       "shot": "s1",
@@ -202,21 +182,22 @@
         "kind": "shot",
         "sub": "SHOT 1"
       },
-      "min": 1.5
+      "min": 1.6
     },
     {
       "shot": "s1",
       "angle": "chase",
       "el": ["on", "trunk+1.6"],
-      "says": 1,
+      "says": 2,
       "over": {
         "kind": "shot",
         "sub": "SHOT 1",
-        "stamp": "ROCK!",
+        "stamp": "rock.",
         "stampAt": "E:trunk"
       },
-      "lead": 0.35,
-      "min": 1.7
+      "lead": 0.5,
+      "min": 2,
+      "tail": 0.3
     },
     {
       "shot": "s2",
@@ -248,11 +229,12 @@
       "over": {
         "kind": "shot",
         "sub": "SHOT 2",
-        "stamp": "SPLASH!",
+        "stamp": "water.",
         "stampAt": "E:splash"
       },
-      "lead": 0.45,
-      "min": 1.9
+      "lead": 0.6,
+      "min": 2.1,
+      "tail": 0.2
     },
     {
       "shot": "s3",
@@ -307,22 +289,23 @@
       "el": 6.4,
       "says": 1,
       "over": {
-        "kind": "win",
-        "text": "OH NO!",
-        "sad": true
+        "kind": "flop",
+        "text": "6 shots. par 3.",
+        "gray": true
       },
-      "min": 1.8,
-      "drop": true
+      "lead": 2,
+      "min": 5
     },
     {
       "shot": "s4",
       "angle": "green",
       "el": 6.4,
-      "says": 1,
+      "says": 3,
       "over": {
         "kind": "map",
         "shots": ["s1", "s2", "s3", "s4", "s5"],
-        "text": "6 SHOTS, PAR 3"
+        "text": "6 SHOTS, PAR 3",
+        "gray": true
       },
       "min": 2.7
     },
@@ -330,14 +313,15 @@
       "shot": "s1",
       "angle": "fly",
       "el": [0.1, 0.35],
-      "says": 3,
+      "says": 2,
       "over": {
         "kind": "end",
         "small": "YOU CAN",
         "text": "BEAT 6!",
         "shots": ["s1", "s2", "s3", "s4", "s5"]
       },
-      "tail": 1
+      "tail": 1,
+      "drop": true
     }
   ]
 }

@@ -1,7 +1,8 @@
 """The promo track: an original, upbeat loop with no lyrics, synthesised here (nothing to license).
 
-python3 promo-music.py out.wav SECONDS [quiet_from quiet_to]
+python3 promo-music.py out.wav SECONDS [quiet_from quiet_to [flop]]
 Between the quiet times the drums and tune drop out for suspense; everything lands again after.
+With a flop between them, the music dies there: wind, a cricket and a sorry trombone until the quiet ends.
 """
 import sys
 import wave
@@ -13,6 +14,7 @@ BPM = 122
 BEAT = 60 / BPM
 out, secs = sys.argv[1], float(sys.argv[2])
 q0, q1 = (float(sys.argv[3]), float(sys.argv[4])) if len(sys.argv) > 4 else (1e9, 1e9)
+flop = float(sys.argv[5]) if len(sys.argv) > 5 else None
 n = int(secs * SR)
 mix = np.zeros((n + SR * 3, 2))
 pump = np.ones(n + SR * 3)
@@ -99,7 +101,8 @@ for b in range(bars):
         at = t0 + s * BEAT / 2
         if still(at):
             # Suspense: only a ticking.
-            put(at, hat(0.02), 0.1, 0.2)
+            if flop is None or at < flop:
+                put(at, hat(0.02), 0.1, 0.2)
             continue
         if s % 2 == 0:
             put(at, kick(), 0.75)
@@ -120,7 +123,7 @@ for b in range(bars):
             put(at + BEAT * 0.75, pluck(m, 0.3), 0.06, -0.6)
 if q1 < 1e8:
     # A rise into it, a breath of nothing, then a crash and a crowd.
-    d = min(2.4, q1 - q0)
+    d = min(2.4 if flop is None else 1.1, q1 - q0)
     t = t_(d)
     x = rng.standard_normal(len(t))
     x = (x - smooth(x, 9)) * (t / d) ** 2.5 * 0.16 + np.sin(2 * np.pi * np.cumsum(180 * 2 ** (2.2 * t / d)) / SR) * (t / d) ** 2 * 0.09
@@ -130,12 +133,36 @@ if q1 < 1e8:
     x = rng.standard_normal(len(t))
     put(q1, (x - smooth(x, 4)) * np.exp(-t * 3.2), 0.3)
     put(q1, np.sin(2 * np.pi * (42 * t + 5 * (1 - np.exp(-t * 18)))) * np.exp(-t * 4), 0.8)
-    for k in range(26):
+    for k in range(26 if flop is None else 0):
         # (Voices in a crowd: noise through a mouth, each wavering its own way.)
         x = rng.standard_normal(len(t))
         f = rng.uniform(500, 1500)
         c = np.cos(2 * np.pi * f * t + 3 * np.sin(2 * np.pi * rng.uniform(3, 7) * t + k))
         put(q1 + rng.uniform(0, 0.12), smooth(x, 90) * c * np.minimum(1, t * 9) * np.exp(-t * 1.5), 0.32, rng.uniform(-0.8, 0.8))
+if flop is not None:
+    # Someone pulls the plug.
+    t = t_(0.7)
+    f = 330 * (1 - t / 0.75) ** 1.6
+    x = sum(np.sin(2 * np.pi * np.cumsum(f * k) / SR) / k for k in (1, 1.5, 2, 3))
+    put(flop, x * (1 - t / 0.7) ** 0.5, 0.16)
+    d = q1 - flop
+    t = t_(d)
+    x = smooth(smooth(rng.standard_normal(len(t)), 60), 40)
+    put(flop, x / np.abs(x).max() * (0.6 + 0.4 * np.sin(2 * np.pi * 0.31 * t)) * np.minimum(1, t * 0.8) * np.minimum(1, (d - t) * 3), 0.16)
+    # One cricket.
+    for k in range(int((d - 1) / 1.15)):
+        for j in range(3):
+            t = t_(0.045)
+            put(flop + 0.95 + k * 1.15 + j * 0.065, np.sin(2 * np.pi * 4300 * t) * np.sin(np.pi * t / 0.045), 0.07, 0.5)
+    # Wah, wah, wah, waaah.
+    for k, m in enumerate((58, 57, 56, 55)):
+        long = 1.1 if k == 3 else 0.3
+        t = t_(long)
+        f = hz(m) * (1 + (0.018 * np.sin(2 * np.pi * 5.5 * t) if k == 3 else 0)) * (1 - 0.03 * (t / long) ** 3)
+        p = 2 * np.pi * np.cumsum(f) / SR
+        wah = 0.35 + 0.65 * np.sin(np.pi * np.minimum(1, t / long)) ** 0.7
+        x = sum(np.sin(p * h) / h**1.1 * (1 if h < 3 else wah ** (h / 2)) for h in range(1, 10))
+        put(flop + 3.1 + k * 0.36, x * np.minimum(1, t * 40) * np.minimum(1, (long - t) * 14), 0.1)
 mix *= pump[:, None] ** 0.6
 mix = np.tanh(mix[:n] * 1.15)
 fade = np.minimum(1, np.arange(n)[::-1] / (0.9 * SR))

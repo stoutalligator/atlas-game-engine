@@ -18,15 +18,24 @@ seed, takes = more[:1], int(more[1]) if len(more) > 1 else 4
 torch.set_num_threads(os.cpu_count() or 4)
 torch.manual_seed(int(seed[0]) if seed else 1)
 m = Qwen3TTSModel.from_pretrained(model, device_map="cpu", dtype=torch.bfloat16)
-w, r = sf.read(f"{os.path.dirname(os.path.abspath(__file__))}/host/host.flac", dtype="float32")
+here = f"{os.path.dirname(os.path.abspath(__file__))}/host"
+w, r = sf.read(f"{here}/host.flac", dtype="float32")
 # The liveliest stretch of the host's take, and what's said in it: new lines take their energy from here.
 host = m.create_voice_clone_prompt(
     ref_audio=(w[int(14.65 * r) : int(27.25 * r)], r),
     ref_text="It's on the green! One shot left for a birdie. Let's go with... a hockey puck! It slides... it slides... "
     "and it's in! BIRDIE!!! Think you can beat three shots on a par four?",
 )[0]
+# The same host having a bad day, for the passages a story lists as "tired".
+w, r = sf.read(f"{here}/tired.flac", dtype="float32")
+tired = m.create_voice_clone_prompt(
+    ref_audio=(w, r),
+    ref_text="Ugh. Yeah... So, this was my worst hole ever. I don't even want to talk about it. I hit a rock. "
+    "Then I hit another rock. I'm just... I'm so tired.",
+)[0]
 os.makedirs(out, exist_ok=True)
 story = json.load(open(lines))
+low = {f"{os.path.basename(lines).removesuffix('.json')}-{k}" for k in story.get("tired", [])}
 if "script" in story:
     base = os.path.basename(lines).removesuffix(".json")
     story = {f"{base}-{k}": " ".join(v) for k, v in story["script"].items() if len(more) < 3 or k in more[2].split(",")}
@@ -38,7 +47,7 @@ for name, text in story.items():
     if "-shout" in name:
         text = re.sub(r"!$", "!!!", text)
     said, r = m.generate_voice_clone(
-        text=[text] * takes, language=["English"] * takes, voice_clone_prompt=[host] * takes,
+        text=[text] * takes, language=["English"] * takes, voice_clone_prompt=[tired if name in low else host] * takes,
         max_new_tokens=60 + 2 * len(text), temperature=0.95)
     for i, y in enumerate(said):
         sf.write(f"{out}/{name}-{i}.wav", y, r)

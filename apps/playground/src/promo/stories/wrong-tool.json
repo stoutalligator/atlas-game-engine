@@ -120,11 +120,10 @@
       "Ooh, that's actually nice...",
       "nope.",
       "Straight into a rock.",
-      "Okay. Soccer ball, sixty meters out.",
-      "It's going... it's going...",
-      "there's no way..."
+      "Okay. Soccer ball, sixty meters out."
     ],
-    "shout": ["There's no way...", "HOW?!"],
+    "g": ["It's rolling... it's still rolling...", "oh my goodness..."],
+    "shout": ["Oh my goodness...", "GOOOOOAL!"],
     "c": ["Four shots. Please do better than me.", "It's free to play at", "games.study-atlas.com."]
   },
   "scenes": [
@@ -264,10 +263,10 @@
       "el": 12.55,
       "says": 1,
       "over": {
-        "kind": "win",
-        "text": "HOW?!"
+        "kind": "goal",
+        "item": "soccer"
       },
-      "min": 1.8,
+      "min": 2.1,
       "drop": true
     },
     {

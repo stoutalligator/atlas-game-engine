@@ -19,6 +19,7 @@ from faster_whisper import WhisperModel
 takes, story, out = sys.argv[1:4]
 model = sys.argv[4] if len(sys.argv) > 4 else "small.en"
 name = os.path.basename(story).removesuffix(".json")
+tired = json.load(open(story)).get("tired", [])
 script = json.load(open(story))["script"]
 m = WhisperModel(model, device="cpu", compute_type="int8")
 os.makedirs(out, exist_ok=True)
@@ -37,8 +38,8 @@ def words(text):
     return r
 
 
-def pitch(x):
-    """How much the voice moves up and down, in semitones."""
+def pitch(x, middle=False):
+    """How much the voice moves up and down, in semitones (or how high it is in the middle)."""
     f = []
     for i in range(0, len(x) - 640, 320):
         a = x[i : i + 640] - x[i : i + 640].mean()
@@ -48,7 +49,7 @@ def pitch(x):
         k = 16000 // 380 + int(np.argmax(c[16000 // 380 : 16000 // 75]))
         if c[k] > 0.45 * c[0]:
             f.append(12 * np.log2(16000 / k))
-    return float(np.std(f)) if len(f) > 5 else 0.0
+    return float(np.median(f) if middle else np.std(f)) if len(f) > 5 else 0.0
 
 
 phrases = []
@@ -70,7 +71,9 @@ for part, captions in script.items():
                     spans.append((z.start, z.end))
         d = difflib.SequenceMatcher(None, want, heard, autojunk=False)
         # (A long silence, or rushing, counts against it.)
-        score = d.ratio() + 0.02 * min(6, pitch(x)) - 0.01 * abs(len(x) / 16000 / max(1, len(want)) - 0.42) * 10
+        # A lively voice is best, or a low one for a passage that's tired of it all.
+        mood = 0.02 * (90 - pitch(x, True)) if part in tired else 0.02 * min(6, pitch(x))
+        score = d.ratio() + mood - 0.01 * abs(len(x) / 16000 / max(1, len(want)) - 0.42) * 10
         print(f"  {os.path.basename(f)} {len(x) / 16000:.1f}s match {d.ratio():.2f} moves {pitch(x):.1f} -> {score:.3f}  {' '.join(heard)}")
         if best is None or score > best[0]:
             best = (score, f, w, r, x, d, spans, heard)

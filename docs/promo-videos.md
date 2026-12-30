@@ -16,10 +16,10 @@ Each video is one **story** in `apps/playground/src/promo/stories/`, with its vo
 | `head-to-head` | Red and Blue play the same hole; everything each plays is dyed their colour |
 | `three-holes` | A whole day, with the score kept along the top |
 | `what-would-you-pick` | A, B or C, a countdown, then how each one goes |
-| `wrong-tool` | Only the worst picks, and a lucky ending |
+| `wrong-tool` | Only the worst picks, until the soccer ball rolls in: GOOOAL! |
 | `weird-places` | Glacier, volcano, ocean floor, Moon, sky islands |
-| `comeback` | Water, sand, then holed from a hundred meters to save par |
-| `rough-day` | The same layout as `birdie`, played badly: anyone could beat it |
+| `comeback` | Water, sand, and the host signs off just before it goes in |
+| `rough-day` | His worst hole ever, told by a host who's had enough: anyone could beat it |
 
 It films one picture for every frame of the video (about 10 minutes for a new video on four cores). Pictures already in
 `out/<story>/film` are kept, so trying a new line or label takes a minute or two. It needs `pnpm install`, ffmpeg,
@@ -32,6 +32,7 @@ Made with Qwen3-TTS (Apache-2.0, free to use commercially); he isn't a real pers
 
 - `scripts/promo-voices/host/host.flac` is him reading a whole script. **Don't lose it: it is the voice.** Beside it is the
   crowd that joins his shout.
+- `host/tired.flac` is him on a bad day: low, slow and fed up. Passages a story lists under `tired` are said that way.
 - `say.py` says anything new as him. It needs `pip install qwen-tts` and the 4.3 GB model
   `Qwen/Qwen3-TTS-12Hz-1.7B-Base` from Hugging Face, and no graphics card.
 
@@ -39,6 +40,9 @@ What we learned getting him to sound natural:
 
 - Give him a few sentences at a time, never single phrases: that's what makes it flow. Cut at his own pauses.
 - Say the shout on its own, with a lead-in ("And in! BIRDIE!!!"), and keep the longest, highest one.
+- He copies the mood of the recording he's given, not the words: writing sad lines isn't enough, hence `tired.flac`.
+- However a story goes, he's back to his lively self for the web address.
+- Don't start a scene on a hard "b" or "p" ("Baseball…"): it sounds cut off. Lead into it ("First up, a baseball…").
 - Spell words by sound when they can be said two ways. The archery bow is "boh"; a transcript won't show the mistake.
 - The address is "games dot study atlas dot com", without "dash". On screen it always has the hyphen.
 
@@ -49,7 +53,7 @@ What we learned getting him to sound natural:
    went and when it landed, hit something or splashed.
 2. **The script.** Under `script`, a list of captions for each passage of a few sentences. A passage called `shout…` keeps
    only its last caption (the rest gets the voice going); a caption starting with `*` is shouted at the end of its passage.
-   **Watch the shots first**: only say what happens. The game calls rocks and trees both a "trunk".
+   **Watch the shots first**: only say what happens (blame the wind only if the shot gets there without it). Keep a good round off the rough. The game calls rocks and trees both a "trunk".
 3. **The voice.** `say.py MODEL TAKES story.json` says each passage a few times, then
    `choose.py TAKES story.json promo-voices/<name>` keeps the best take of each and finds every caption in it. Where it
    prints CHECK, a word may be clipped: find the pause with `hear.py` and correct the time in `phrases.json`. Listen to
@@ -62,7 +66,8 @@ What we learned getting him to sound natural:
    between 0.7 and 2 times looks natural.
 
 The words over a scene (`over`) are drawn in `src/promo/edit.ts`: `hook`, `title`, `bag`, `shot`, `pick`, `options`, `win`,
-`map` and `end`, plus a `stamp` on any of them, and a score along the top (`hud`). `tag` is the yellow label beside the
+`goal` (a `win` with the ball for every O), `signoff` (thanks for watching, too soon), `flop` (a miss: the music dies and the
+colour drains, until the `drop`), `map` and `end`, plus a `stamp` on any of them, and a score along the top (`hud`). `tag` is the yellow label beside the
 shots: a player's name goes there.
 
 ## Another game

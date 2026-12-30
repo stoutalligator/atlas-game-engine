@@ -79,7 +79,7 @@ def when(shot, x):
     return max(0, (s["sec"] if name == "end" else s["events"][name]) + (float(more) if more else 0) * (-1 if sign == "-" else 1))
 
 
-scenes, voice, t, n, quiet, drop = [], [], 0.0, 0, None, None
+scenes, voice, t, n, quiet, drop, flop = [], [], 0.0, 0, None, None, None
 for s in story["scenes"]:
     says = phrases[n : n + s.get("says", 0)]
     n += len(says)
@@ -99,6 +99,8 @@ for s in story["scenes"]:
         quiet = start
     if s.get("drop"):
         drop = start
+    if s.get("over", {}).get("kind") == "flop":
+        flop = start
     # A scene is one piece of footage, or a few that share it.
     cuts = s.get("cuts") or [[s["shot"], s.get("angle", "chase"), *(s["el"] if isinstance(s["el"], list) else [s["el"]] * 2 if s["el"] != "on" else [None, None])]]
     each = (t - start) / len(cuts)
@@ -187,8 +189,8 @@ shots = {k: {**s, "name": s.get("name", NAMES[s["item"]])} for k, s in story["sh
 for s in shots.values():
     if "team" in s:
         s["tint"] = {"red": [1.0, 0.1, 0.07], "blue": [0.12, 0.42, 1.0]}[s["team"]]
-cut = {"length": round(length, 3), "quiet": [round(quiet, 3), round(drop, 3)], "tag": story.get("tag", ""), "shots": shots, "voice": voice, "scenes": scenes}
+cut = {"length": round(length, 3), "quiet": [round(quiet, 3), round(drop, 3)], "tag": story.get("tag", ""), "calm": story.get("calm", False), "shots": shots, "voice": voice, "scenes": scenes}
 json.dump(cut, open(f"{out}/cut.json", "w"), indent=1)
 for s in scenes:
     print(f"{s['at']:6.2f} {s['to'] - s['at']:5.2f}s  {s['shot']}-{s['angle']} from {s['el']} x{s['rate']:.2f}  {s['over']['kind']}", file=sys.stderr)
-print(length, quiet, drop)
+print(length, quiet, drop, *([] if flop is None else [flop]))

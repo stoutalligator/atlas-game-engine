@@ -31,7 +31,20 @@ interface Shot {
 }
 /** What's laid over a scene. */
 interface Over {
-  kind: "none" | "hook" | "title" | "bag" | "shot" | "pick" | "options" | "win" | "map" | "end";
+  kind:
+    | "none"
+    | "hook"
+    | "title"
+    | "bag"
+    | "shot"
+    | "pick"
+    | "options"
+    | "win"
+    | "goal"
+    | "signoff"
+    | "flop"
+    | "map"
+    | "end";
   /** Shot: the line under the name. */
   sub?: string;
   /** Shot, hook: no metres counted up. */
@@ -53,8 +66,10 @@ interface Over {
   on?: number;
   fate?: (boolean | null)[];
   count?: boolean;
-  /** Win: a bad one. */
-  sad?: boolean;
+  /** Goal: what went in (it's every O, and it flies about after). */
+  item?: ItemId;
+  /** The colour's gone out of it (a flop drains it first). */
+  gray?: boolean;
   color?: Team;
 }
 interface Scene {
@@ -74,6 +89,8 @@ interface Scene {
 interface Cut {
   length: number;
   tag: string;
+  /** Told by someone who's had enough: small, quiet words until the end card. */
+  calm?: boolean;
   /** When the drums stop, and when everything lands. */
   quiet: [number, number];
   shots: Record<string, Shot>;
@@ -140,6 +157,9 @@ function outlined(text: string, x: number, y: number, px: number, fill: string) 
   ctx.fillText(text, x, y);
 }
 
+const sceneAt = (t: number): Scene =>
+  scenes.find((x) => t >= x.at && t < x.to) ?? scenes[scenes.length - 1];
+
 /** A few words at a time, the one being said lit up. */
 function caption(t: number) {
   const line = lines.find((v) => t >= v.at && t < v.to + 0.1);
@@ -169,9 +189,13 @@ function caption(t: number) {
   });
   const now = starts.reduce((a, s, i) => (t >= s ? i : a), 0);
   const g = groups.find((x) => x.includes(now)) as number[];
-  const px = 45;
+  const px = CUT.calm ? 41 : 45;
   font(px);
-  const shown = g.map((i) => words[i].replace(/[.,]+$/, "").toUpperCase());
+  const calm = CUT.calm && sceneAt(t).over.kind !== "end";
+  const shown = g.map((i) => {
+    const w = words[i].replace(/[.,]+$/, "");
+    return calm ? w : w.toUpperCase();
+  });
   const gap = 12;
   // Wrapped if it's too wide for the clear middle of the screen.
   const rows: number[][] = [[]];
@@ -197,7 +221,7 @@ function caption(t: number) {
     const ws = row.map((k) => ctx.measureText(shown[k]).width);
     let x = -(ws.reduce((a, b) => a + b, 0) + gap * (row.length - 1)) / 2;
     row.forEach((k, j) => {
-      outlined(shown[k], x, r * 54, px, g[k] === now ? YELLOW : "#fff");
+      outlined(shown[k], x, r * 54, px, g[k] === now && !calm ? YELLOW : "#fff");
       x += ws[j] + gap;
     });
   });
@@ -335,6 +359,13 @@ function stamp(s: Scene, t: number) {
   const { stamp: text, stampAt = 0 } = s.over;
   if (!text || t < s.at + stampAt) return;
   const u = t - s.at - stampAt;
+  if (CUT.calm) {
+    ctx.save();
+    ctx.globalAlpha = clamp(u * 3);
+    at(W / 2, 470, 1, () => outlined(text, 0, 0, 50, "#fff"));
+    ctx.restore();
+    return;
+  }
   at(W / 2, 470, 1 + 1.1 * Math.exp(-u * 18), () => {
     ctx.rotate(-0.06);
     ctx.globalAlpha = clamp(u * 12);
@@ -502,11 +533,9 @@ function options(s: Scene, t: number) {
   }
 }
 
-/** The big moment, slammed in as big as the screen takes. */
-function win(s: Scene, t: number) {
+/** Light turning behind the big moment, and a ring out of it. */
+function rays(s: Scene, t: number, back: string) {
   const u = t - s.at;
-  const { text = "", sad, color } = s.over;
-  const back = sad ? "30,50,90" : color === "blue" ? "47,123,255" : "255,225,77";
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * Math.PI * 2 + u * 0.35;
     ctx.fillStyle = `rgba(${back},${0.26 * clamp(u * 6) * clamp((s.to - t) * 5)})`;
@@ -522,6 +551,77 @@ function win(s: Scene, t: number) {
   ctx.beginPath();
   ctx.arc(W / 2, 400, 60 + b * 460, 0, 7);
   ctx.stroke();
+}
+
+/** What went in, called like a goal: three times over, with it for every O. */
+function goal(s: Scene, t: number) {
+  const u = t - s.at;
+  const { item = "soccer" } = s.over;
+  rays(s, t, "255,255,255");
+  [0, 0.28, 0.56].forEach((late, row) => {
+    const v = u - late;
+    if (v <= 0) return;
+    // The word stretches as it's shouted.
+    const os = 1 + Math.min(3, Math.floor(v / 0.09));
+    const letters = ["G", ...Array(os).fill("O"), "A", "L", "!"];
+    const px = 104;
+    const from = (row % 2 ? 1 : -1) * 420 * Math.exp(-v * 13);
+    at(W / 2 + from, 262 + row * 128, 1 + 0.04 * Math.sin(u * 13 + row), () => {
+      ctx.rotate(-0.07);
+      font(px);
+      const wide = letters.map((l) => (l === "O" ? px * 0.8 : ctx.measureText(l).width));
+      const total = wide.reduce((a, b) => a + b, 0);
+      const fit = Math.min(1, (W - 36) / (total + px * 0.2));
+      ctx.scale(fit, fit);
+      ctx.textAlign = "center";
+      let x = -total / 2;
+      letters.forEach((l, i) => {
+        const mid = x + wide[i] / 2;
+        if (l === "O") {
+          ctx.save();
+          ctx.translate(mid, -px * 0.02);
+          ctx.rotate(u * 5 + i);
+          ctx.fillStyle = "rgba(0,0,0,0.92)";
+          ctx.beginPath();
+          ctx.arc(0, 0, px * 0.47, 0, 7);
+          ctx.fill();
+          const size = px * 0.92;
+          ctx.translate(-size / 2, -size / 2);
+          drawItemIcon(ctx, item, size);
+          ctx.restore();
+        } else outlined(l, mid, 0, px, row === 1 ? "#fff" : YELLOW);
+        x += wide[i];
+      });
+    });
+  });
+  ctx.fillStyle = `rgba(255,255,255,${0.85 * Math.exp(-u * 11)})`;
+  ctx.fillRect(0, 0, W, H);
+}
+
+/** The host signs off too soon, while it's still rolling behind. */
+function signoff(s: Scene, t: number) {
+  const u = t - s.at;
+  ctx.fillStyle = `rgba(6,38,25,${0.5 * clamp(u * 3)})`;
+  ctx.fillRect(0, 0, W, H);
+  at(W / 2, 226, pop(u - 0.1), () => {
+    fitted("THANKS FOR", 0, 62, "#fff", 470);
+    fitted("WATCHING", 74, 84, YELLOW, 470);
+  });
+}
+
+/** It didn't go in. Nothing happens for a while, then the score, small. */
+function flop(s: Scene, t: number) {
+  ctx.save();
+  ctx.globalAlpha = clamp((t - s.at - 1.1) * 1.2);
+  at(W / 2, 330, 1, () => outlined(s.over.text ?? "", 0, 0, 44, "#fff"));
+  ctx.restore();
+}
+
+/** The big moment, slammed in as big as the screen takes. */
+function win(s: Scene, t: number) {
+  const u = t - s.at;
+  const { text = "", color } = s.over;
+  rays(s, t, color === "blue" ? "47,123,255" : "255,225,77");
   // Two words go one above the other. In from too big, then beating while it's held.
   const rows = text.split("|");
   const k = 1 + 1.6 * Math.exp(-u * 16) + 0.05 * Math.sin(u * 13) * Math.exp(-u * 1.5);
@@ -531,8 +631,8 @@ function win(s: Scene, t: number) {
       font(100);
       const fit = Math.min(190, (W - 44) / (ctx.measureText(row).width / 100 + 0.22));
       const y = (i - (rows.length - 1) / 2) * 138;
-      outlined(row, 0, y + 7, fit, sad ? "#ff3b30" : "#ff5a1f");
-      outlined(row, 0, y, fit, sad ? "#fff" : color ? "#fff" : YELLOW);
+      outlined(row, 0, y + 7, fit, "#ff5a1f");
+      outlined(row, 0, y, fit, color ? "#fff" : YELLOW);
     });
   });
   ctx.fillStyle = `rgba(255,255,255,${0.85 * Math.exp(-u * 11)})`;
@@ -608,6 +708,7 @@ function map(s: Scene, t: number) {
 const PINK = ["#ffe14d", "#ff5fa8", "#38bdf8", "#4ade80", "#fff"];
 /** Confetti from when the last shot drops. */
 function confetti(u: number) {
+  const item = scenes.find((s) => s.over.kind === "goal")?.over.item;
   if (u < 0 || u > 2.6) return;
   for (let i = 0; i < 70; i++) {
     const r = (n: number) => ((Math.sin(i * 127.1 + n * 311.7) * 43758.5) % 1) + 0;
@@ -619,8 +720,13 @@ function confetti(u: number) {
     ctx.translate(x, y);
     ctx.rotate(r(3) * 6 + u * 9 * r(4));
     ctx.globalAlpha = clamp((2.6 - u) * 1.5);
-    ctx.fillStyle = PINK[i % PINK.length];
-    ctx.fillRect(-6, -3.5, 12, 7);
+    if (item && i % 4 === 0) {
+      ctx.translate(-20, -20);
+      drawItemIcon(ctx, item, 40);
+    } else {
+      ctx.fillStyle = PINK[i % PINK.length];
+      ctx.fillRect(-6, -3.5, 12, 7);
+    }
     ctx.restore();
   }
 }
@@ -661,13 +767,16 @@ const DRAW: Record<Over["kind"], (s: Scene, t: number) => void> = {
   pick,
   options,
   win,
+  goal,
+  signoff,
+  flop,
   map,
   end,
 };
 
 /** Draws the video at `t` seconds over its filmed picture. */
 async function show(t: number, url: string): Promise<void> {
-  const s = scenes.find((x) => t >= x.at && t < x.to) ?? scenes[scenes.length - 1];
+  const s = sceneAt(t);
   const blob = await fetch(url).then((r) => {
     if (!r.ok) throw new Error(`not filmed: ${url}`);
     return r.blob();
@@ -684,12 +793,20 @@ async function show(t: number, url: string): Promise<void> {
     prev?.shot === s.shot &&
     prev.angle === s.angle &&
     Math.abs(prev.el + (prev.to - prev.at) * prev.rate - s.el) < 0.02;
-  const push = kind === "win" ? 0.12 + 0.05 * u : kind === "pick" ? 0.03 * u : 0;
+  const big = kind === "win" || kind === "goal";
+  const push = big ? 0.12 + 0.05 * u : kind === "pick" || kind === "flop" ? 0.03 * u : 0;
   // (A blurred picture is drawn past the edges, which would fade out.)
-  const z = still ? 1.08 : 1 + push + (runsOn && kind !== "win" ? 0 : 0.05 * Math.exp(-u * 7));
+  const z = still
+    ? 1.08
+    : 1 + push + ((runsOn && !big) || kind === "flop" ? 0 : 0.05 * Math.exp(-u * 7));
   // The big moment shakes the picture.
-  const jolt = kind === "win" ? 16 * Math.exp(-u * 6) : 0;
-  ctx.filter = still ? "blur(14px)" : "none";
+  const jolt = big ? 16 * Math.exp(-u * 6) : 0;
+  const gray = s.over.gray ? (kind === "flop" ? clamp((u - 0.3) / 1.4) : 1) : 0;
+  const looks = [
+    still ? "blur(14px)" : "",
+    gray ? `grayscale(${gray}) brightness(${1 - 0.18 * gray})` : "",
+  ];
+  ctx.filter = looks.join(" ").trim() || "none";
   ctx.drawImage(
     img,
     (W - W * z) / 2 + jolt * Math.sin(u * 71),
@@ -700,9 +817,9 @@ async function show(t: number, url: string): Promise<void> {
   img.close();
   ctx.filter = "none";
   DRAW[kind](s, t);
-  if (kind !== "win" && kind !== "end" && kind !== "map") hud(s, t);
+  if (!big && kind !== "end" && kind !== "map") hud(s, t);
   stamp(s, t);
-  if (!scenes.some((x) => x.over.sad)) confetti(t - CUT.quiet[1]);
+  if (!scenes.some((x) => x.over.kind === "flop")) confetti(t - CUT.quiet[1]);
   caption(t);
 }
 
@@ -725,8 +842,10 @@ async function sounds(): Promise<string> {
   };
   for (const s of scenes) {
     const { over } = s;
-    cue(s.at, over.kind === "hook" ? "thunk" : "whoosh", over.kind === "hook" ? 0.7 : 0.1);
-    if (over.stamp) cue(s.at + (over.stampAt ?? 0), "thunk", 1);
+    if (over.kind !== "flop")
+      cue(s.at, over.kind === "hook" ? "thunk" : "whoosh", over.kind === "hook" ? 0.7 : 0.1);
+    if (over.stamp) cue(s.at + (over.stampAt ?? 0), CUT.calm ? "tap" : "thunk", CUT.calm ? 0.4 : 1);
+    if (over.kind === "signoff") cue(s.to, "thunk", 1);
     if (over.kind === "options") {
       if (over.count) for (const a of s.says.slice(-3)) cue(a, "tap", 1);
       if (s === scenes.find((x) => x.over.kind === "options"))
@@ -750,10 +869,10 @@ async function sounds(): Promise<string> {
         cue(s.at + (e.t - s.el) / s.rate, fx, clamp(e.speed / 12, 0.15));
     }
   }
-  if (!scenes.some((s) => s.over.sad)) {
+  if (!scenes.some((s) => s.over.kind === "flop")) {
     cue(CUT.quiet[1], "ace", 1);
     cue(CUT.quiet[1] + 0.05, "cheer", 1);
-  } else cue(CUT.quiet[1], "thunk", 1);
+  }
   for (const [at, list] of cues) {
     const now = () => {
       for (const [s, k] of list) audio.play(s, k);

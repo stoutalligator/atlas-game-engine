@@ -90,16 +90,12 @@
       "sand.",
       "Of course it is."
     ],
-    "b": [
-      "Now we need this just to save par.",
-      "A hundred meters out,",
-      "and we're hitting... a softball.",
-      "It's bouncing... it's still going...",
-      "no... no..."
-    ],
-    "shout": ["No... no...", "YES! PAR!"],
+    "b": ["We need this just to save par.", "A hundred meters out,", "and I picked... a softball."],
+    "e": ["Yeah, that's not even close.", "Alright, thanks for watching.", "Better luck tomor—"],
+    "w": ["Wait.", "Wait, wait, wait!", "*IT WENT IN?!"],
     "c": [
-      "That might be the best par I've ever seen.",
+      "I take it all back.",
+      "That's a par!",
       "Everybody gets the same holes.",
       "See if you can do better, at",
       "games.study-atlas.com."
@@ -214,24 +210,37 @@
       "shot": "s3",
       "angle": "chase",
       "el": [0, 4.4],
+      "says": 1,
       "over": {
         "kind": "shot",
         "sub": "TO SAVE PAR"
       },
-      "min": 2.3,
+      "lead": 0.5,
+      "min": 2.4,
       "quiet": true
     },
     {
       "shot": "s3",
       "angle": "green",
-      "el": [4.2, 10.6],
+      "el": [4.4, 8.4],
+      "says": 2,
+      "over": {
+        "kind": "signoff"
+      },
+      "lead": 0.15,
+      "tail": 0
+    },
+    {
+      "shot": "s3",
+      "angle": "green",
+      "el": ["on", 10.6],
       "says": 2,
       "over": {
         "kind": "shot",
         "sub": "TO SAVE PAR"
       },
-      "min": 4,
-      "late": 0.15
+      "min": 1.5,
+      "late": 0.1
     },
     {
       "shot": "s3",
@@ -240,16 +249,16 @@
       "says": 1,
       "over": {
         "kind": "win",
-        "text": "PAR!"
+        "text": "IT WENT|IN?!"
       },
-      "min": 1.9,
+      "min": 2,
       "drop": true
     },
     {
       "shot": "s3",
       "angle": "green",
       "el": 10.65,
-      "says": 1,
+      "says": 2,
       "over": {
         "kind": "map",
         "shots": ["s1", "s2", "s3"],
