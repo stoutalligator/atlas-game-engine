@@ -4,6 +4,7 @@ import {
   FLAT,
   MOST_SPIN,
   PLAY,
+  playZ,
   showing,
 } from "../../../../packages/engine/src/games/putty/PuttyPlay";
 import { holeFor } from "../../../../packages/engine/src/games/putty/day";
@@ -108,6 +109,9 @@ export function takeOf(spec: AnyShot): Take {
   const play = PLAY[spec.item];
   const cam: Camera = { x: 0, y: 0, z: 0, yaw: aim, pitch: 0.15 };
   const n = Math.ceil(res.duration / STEP) + 1;
+  const down = res.events.find((e) => e.kind === "land")?.t ?? res.duration;
+  /** The height the camera follows: the item's in flight, then only the drift of it, not every bounce. */
+  let eye = 0;
   for (let k = 0; k <= n; k++) {
     const el = Math.min(res.duration, k * STEP);
     const f = frameAt(res, el);
@@ -147,6 +151,11 @@ export function takeOf(spec: AnyShot): Take {
       orient: sh.orient,
       n: f.n,
       stuck: res.pose.stuck && el >= res.duration,
+      // Larger in flight, easing to its own size once it's down (and no pulsing as it bounces).
+      grow:
+        el < down
+          ? Math.min(1, Math.max(0, (f.z - groundZ(hole, f.x, f.y) - 0.05) / 0.6))
+          : Math.exp(-4 * (el - down)),
       ...(saved && spec.tint && { tint: spec.tint }),
     };
     poses.push(pose);
@@ -155,16 +164,18 @@ export function takeOf(spec: AnyShot): Take {
     const up = 1.9;
     const gz = groundZ(hole, pose.x, pose.y);
     const e = (r: number) => (k ? 1 - Math.exp(-r * STEP) : 1);
+    eye += (pose.z - eye) * (el < down ? 1 : e(2.5));
+    eye = Math.max(pose.z - 0.6, Math.min(pose.z + 0.6, eye));
     if (k) cam.yaw += wrap(pose.h - cam.yaw) * e(2.2);
     const tx = pose.x - Math.cos(cam.yaw) * back;
     const ty = pose.y - Math.sin(cam.yaw) * back;
     const rim = hole.decks ? Math.min(...hole.decks.map((d) => d.z)) + up + 1 : gz;
-    const tz = Math.max(groundZ(hole, tx, ty) + up, gz + up, pose.z + up * 0.6, rim);
+    const tz = Math.max(groundZ(hole, tx, ty) + up, gz + up, eye + up * 0.6, rim);
     cam.x += (tx - cam.x) * e(10);
     cam.y += (ty - cam.y) * e(10);
     cam.z += (tz - cam.z) * e(8);
     const want =
-      Math.atan2(cam.z - pose.z, Math.max(2, Math.hypot(pose.x - cam.x, pose.y - cam.y))) - 0.12;
+      Math.atan2(cam.z - eye, Math.max(2, Math.hypot(pose.x - cam.x, pose.y - cam.y))) - 0.12;
     cam.pitch += (Math.max(-0.15, Math.min(0.36, want)) - cam.pitch) * e(8);
     chase.push({ ...cam });
   }
@@ -264,7 +275,8 @@ export async function fly(spec: AnyShot, u: number, now: number): Promise<void> 
       const q = pointAlong(hole, Math.max(-60, Math.min(hole.length, s + k * 3))).p;
       sum[0] += q.x * w;
       sum[1] += q.y * w;
-      sum[2] += groundZ(hole, q.x, q.y) * w;
+      // (Over the drop between islands or roofs, the height of the nearest one.)
+      sum[2] += playZ(hole, q.x, q.y) * w;
       all += w;
     }
     return sum.map((v) => v / all) as [number, number, number];

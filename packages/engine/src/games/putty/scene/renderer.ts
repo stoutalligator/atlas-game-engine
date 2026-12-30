@@ -1322,8 +1322,9 @@ export async function createCourse(h: GolfHole, opts: CourseOptions = {}) {
     } else {
       // Never too small to follow, and a little larger in the air.
       const close = heldRadius(o.item);
-      const minR = Math.max(3.3 + 1.2 * air, close * (0.3 + 0.25 * air));
-      const r = Math.max(minR, px * size * (1 + 0.6 * air), o.held ? close : 0);
+      const grow = o.grow ?? air;
+      const minR = Math.max(3.3 + 1.2 * grow, close * (0.3 + 0.25 * grow));
+      const r = Math.max(minR, px * size * (1 + 0.6 * grow), o.held ? close : 0);
       scale = r / px;
       const low = LOW[o.item] ?? 0.96;
       // Down in the cup it shrinks to life size, to sit beside the stick.

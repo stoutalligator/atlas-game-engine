@@ -97,18 +97,18 @@
   },
   {
     "file": "shout",
-    "from": 1.302,
-    "to": 2.32,
-    "text": "NO WAY!",
+    "from": 3.0,
+    "to": 3.68,
+    "text": "HOW?!",
     "shout": true,
     "crowd": [
       {
         "file": "shout-crowd0",
-        "share": 0.561
+        "share": 0.789
       },
       {
         "file": "shout-crowd1",
-        "share": 0.561
+        "share": 0.833
       }
     ]
   },

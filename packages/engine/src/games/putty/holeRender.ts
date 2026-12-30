@@ -60,6 +60,8 @@ export interface ItemPose {
   held?: boolean;
   /** Recent path through the air, oldest first: drawn as a fading streak. */
   tracer?: V3[];
+  /** How much larger than life it's drawn, 0 … 1 (left out: by how high it is, so it pulses as it bounces). */
+  grow?: number;
   /** Dyed one colour (red, green, blue, 0 … 1), streak and all: whose it is, in a promo video. */
   tint?: V3;
 }

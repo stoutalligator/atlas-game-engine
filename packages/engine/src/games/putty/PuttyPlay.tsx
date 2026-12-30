@@ -595,7 +595,7 @@ export interface PuttyPlayProps {
  * on islands and roofs the nearest deck's top where the point is over the
  * drop (so the camera glides along the decks, not down to the floor).
  */
-function playZ(h: GolfHole, x: number, y: number): number {
+export function playZ(h: GolfHole, x: number, y: number): number {
   const z = groundZ(h, x, y);
   if (!h.decks || z > (h.floor ?? -40) + 10) return z;
   let best = z;

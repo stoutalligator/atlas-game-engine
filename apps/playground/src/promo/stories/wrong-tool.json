@@ -124,7 +124,7 @@
       "It's going... it's going...",
       "there's no way..."
     ],
-    "shout": ["There's no way...", "NO WAY!"],
+    "shout": ["There's no way...", "HOW?!"],
     "c": ["Four shots. Please do better than me.", "It's free to play at", "games.study-atlas.com."]
   },
   "scenes": [
@@ -265,7 +265,7 @@
       "says": 1,
       "over": {
         "kind": "win",
-        "text": "NO WAY!"
+        "text": "HOW?!"
       },
       "min": 1.8,
       "drop": true
