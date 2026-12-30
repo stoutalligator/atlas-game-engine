@@ -165,7 +165,7 @@ export function takeOf(spec: AnyShot): Take {
     const gz = groundZ(hole, pose.x, pose.y);
     const e = (r: number) => (k ? 1 - Math.exp(-r * STEP) : 1);
     eye += (pose.z - eye) * (el < down ? 1 : e(2.5));
-    eye = Math.max(pose.z - 0.6, Math.min(pose.z + 0.6, eye));
+    eye = Math.max(pose.z - 0.12, Math.min(pose.z + 0.12, eye));
     if (k) cam.yaw += wrap(pose.h - cam.yaw) * e(2.2);
     const tx = pose.x - Math.cos(cam.yaw) * back;
     const ty = pose.y - Math.sin(cam.yaw) * back;
