@@ -109,18 +109,30 @@
   },
   {
     "file": "shout",
-    "from": 1.45,
-    "to": 2.48,
-    "text": "ON THE GREEN!",
+    "from": 1.417,
+    "to": 2.96,
+    "text": "BOOM! IT'S IN!",
     "shout": true,
     "crowd": [
       {
         "file": "shout-crowd0",
-        "share": 0.597
+        "share": 0.479
       },
       {
         "file": "shout-crowd1",
-        "share": 0.5625
+        "share": 0.479
+      },
+      {
+        "file": "shout-crowd2",
+        "share": 0.479
+      },
+      {
+        "file": "shout-crowd3",
+        "share": 0.479
+      },
+      {
+        "file": "shout-crowd4",
+        "share": 0.479
       }
     ]
   },

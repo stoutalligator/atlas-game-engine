@@ -35,20 +35,20 @@
         "y": 111.01667283786128
       },
       "swing": {
-        "aim": 1.527429193441327,
-        "power": 0.9426425779238343,
-        "curve": -0.5715844454243779,
-        "loft": 0.5580842508003115,
+        "aim": 1.5170321559419762,
+        "power": 1.034144546460981,
+        "curve": -0.8077941079717132,
+        "loft": 0.5953411239649479,
         "spiral": 1,
         "bendsBack": true
       },
-      "far": 71.1,
-      "sec": 6.92,
+      "far": 70,
+      "sec": 7.16,
       "par": 3,
-      "outcome": "rest",
+      "outcome": "holed",
       "events": {
         "launch": 0,
-        "land": 6.9
+        "land": 7.15
       }
     },
     "c": {
@@ -60,20 +60,20 @@
         "y": 111.01667283786128
       },
       "swing": {
-        "aim": 1.5858080238723562,
-        "power": 1.0374692205921747,
+        "aim": 1.621146052777022,
+        "power": 1.0498965397593565,
         "curve": 0,
-        "loft": 0.19295418485999108,
+        "loft": 0.27401674054563047,
         "spiral": 1,
         "bendsBack": true
       },
-      "far": 51.5,
-      "sec": 6.75,
+      "far": 54.3,
+      "sec": 6.94,
       "par": 3,
       "outcome": "rest",
       "events": {
         "launch": 0,
-        "land": 6.49
+        "land": 6.65
       }
     }
   },
@@ -92,7 +92,7 @@
     "b": ["Javelin.", "Over the top...", "and way out of bounds."],
     "p": ["Paper airplane.", "It's floating...", "and the headwind stops it short!"],
     "g": ["But the boomerang.", "It bends...", "it keeps bending..."],
-    "shout": ["It keeps bending...", "ON THE GREEN!"],
+    "shout": ["It keeps bending...", "BOOM! IT'S IN!"],
     "c": ["Did you get it right?", "Try today's holes free at", "games.study-atlas.com."]
   },
   "scenes": [
@@ -233,7 +233,7 @@
     {
       "shot": "b",
       "angle": "green",
-      "el": [4, "end"],
+      "el": [4, 5.3],
       "says": 1,
       "over": {
         "kind": "options",
@@ -242,7 +242,17 @@
         "on": 1,
         "fate": [false, null, false]
       },
-      "min": 1.8
+      "min": 1.1
+    },
+    {
+      "shot": "b",
+      "angle": "green",
+      "el": ["on", "end+.4"],
+      "over": {
+        "kind": "none"
+      },
+      "min": 2.2,
+      "quiet": true
     },
     {
       "shot": "b",
@@ -251,7 +261,7 @@
       "says": 1,
       "over": {
         "kind": "win",
-        "text": "ON THE|GREEN!"
+        "text": "BOOM!|IT'S IN!"
       },
       "min": 1.8,
       "drop": true
