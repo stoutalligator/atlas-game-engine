@@ -162,7 +162,8 @@ const sceneAt = (t: number): Scene =>
 
 /** A few words at a time, the one being said lit up. */
 function caption(t: number) {
-  const line = lines.find((v) => t >= v.at && t < v.to + 0.1);
+  // (Held a moment, but not into the next scene.)
+  const line = lines.find((v) => t >= v.at && t < v.to + (sceneAt(v.at) === sceneAt(t) ? 0.1 : 0));
   if (!line) return;
   const words = line.text.split(" ");
   const cost = words.map((w) => w.length + 2 + (/[.?!]$/.test(w) ? 5 : /,$/.test(w) ? 2 : 0));
@@ -191,7 +192,7 @@ function caption(t: number) {
   const g = groups.find((x) => x.includes(now)) as number[];
   const px = CUT.calm ? 41 : 45;
   font(px);
-  const calm = CUT.calm && sceneAt(t).over.kind !== "end";
+  const calm = CUT.calm && sceneAt(line.at).over.kind !== "end";
   const shown = g.map((i) => {
     const w = words[i].replace(/[.,]+$/, "");
     return calm ? w : w.toUpperCase();
