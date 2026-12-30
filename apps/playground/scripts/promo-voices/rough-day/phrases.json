@@ -2,138 +2,128 @@
   {
     "file": "a",
     "from": 0.0,
-    "to": 0.772,
-    "text": "Six shots."
+    "to": 2.167,
+    "text": "This was my worst hole ever."
   },
   {
     "file": "a",
-    "from": 0.772,
-    "to": 2.302,
-    "text": "On a par three."
+    "from": 2.167,
+    "to": 3.507,
+    "text": "It's a par three."
   },
   {
     "file": "a",
-    "from": 2.302,
-    "to": 3.332,
-    "text": "This is Putty."
+    "from": 3.507,
+    "to": 4.742,
+    "text": "It should take three shots."
   },
   {
     "file": "a",
-    "from": 3.332,
-    "to": 5.572,
-    "text": "It's golf, but with nine different sports."
+    "from": 4.742,
+    "to": 6.707,
+    "text": "Disc. Nice and easy..."
   },
   {
     "file": "a",
-    "from": 5.572,
-    "to": 7.777,
-    "text": "And this round... did not go well."
+    "from": 6.707,
+    "to": 7.307,
+    "text": "Rock."
   },
   {
     "file": "a",
-    "from": 7.777,
-    "to": 8.617,
-    "text": "Disc first."
-  },
-  {
-    "file": "a",
-    "from": 8.617,
-    "to": 9.76,
-    "text": "Straight into a rock."
+    "from": 7.307,
+    "to": 8.16,
+    "text": "Cool."
   },
   {
     "file": "b",
     "from": 0.0,
-    "to": 1.567,
+    "to": 1.142,
     "text": "Soccer ball."
   },
   {
     "file": "b",
-    "from": 1.567,
-    "to": 2.612,
-    "text": "Off the rocks..."
+    "from": 1.142,
+    "to": 2.587,
+    "text": "Off a rock."
   },
   {
     "file": "b",
-    "from": 2.612,
-    "to": 3.907,
-    "text": "off more rocks..."
+    "from": 2.587,
+    "to": 3.787,
+    "text": "Off another rock..."
   },
   {
     "file": "b",
-    "from": 3.907,
-    "to": 5.172,
-    "text": "and it's in the water!"
+    "from": 3.787,
+    "to": 5.287,
+    "text": "and water. Of course."
   },
   {
     "file": "b",
-    "from": 5.172,
-    "to": 6.232,
-    "text": "Okay, the bow."
+    "from": 5.287,
+    "to": 6.712,
+    "text": "Okay. Bow."
   },
   {
     "file": "b",
-    "from": 6.232,
-    "to": 7.577,
-    "text": "On the green! We're back!"
+    "from": 6.712,
+    "to": 8.96,
+    "text": "On the green. Finally."
   },
   {
-    "file": "b",
-    "from": 7.577,
-    "to": 8.727,
-    "text": "Just a little putt now."
+    "file": "d",
+    "from": 0.0,
+    "to": 2.762,
+    "text": "Tiny putt. Just tap it in."
   },
   {
-    "file": "b",
-    "from": 8.727,
-    "to": 10.392,
-    "text": "It's going... it's going..."
+    "file": "d",
+    "from": 2.762,
+    "to": 5.107,
+    "text": "Slow down... slow down..."
   },
   {
-    "file": "b",
-    "from": 10.392,
-    "to": 11.36,
-    "text": "it's still going..."
+    "file": "d",
+    "from": 5.107,
+    "to": 6.64,
+    "text": "please slow down."
   },
   {
-    "file": "shout",
-    "from": 1.702,
-    "to": 2.56,
-    "text": "OH NO!",
-    "shout": true,
-    "crowd": [
-      {
-        "file": "shout-crowd0",
-        "share": 0.665
-      },
-      {
-        "file": "shout-crowd1",
-        "share": 0.665
-      }
-    ]
+    "file": "h",
+    "from": 0.0,
+    "to": 1.28,
+    "text": "I'm going home."
+  },
+  {
+    "file": "e",
+    "from": 0.0,
+    "to": 1.197,
+    "text": "Six shots."
+  },
+  {
+    "file": "e",
+    "from": 1.197,
+    "to": 3.017,
+    "text": "Please, go beat me."
+  },
+  {
+    "file": "e",
+    "from": 3.017,
+    "to": 4.48,
+    "text": "It would make me feel better."
   },
   {
     "file": "c",
     "from": 0.0,
-    "to": 2.402,
-    "text": "Six shots, on a par three."
+    "to": 2.337,
+    "text": "You can play it free, right now, at"
   },
   {
     "file": "c",
-    "from": 2.402,
-    "to": 3.882,
-    "text": "You could beat that, right?"
-  },
-  {
-    "file": "c",
-    "from": 3.882,
-    "to": 4.952,
-    "text": "It's free to play at"
-  },
-  {
-    "file": "c",
-    "from": 4.952,
-    "to": 6.8,
-    "text": "games.study-atlas.com."
+    "from": 2.337,
+    "to": 4.08,
+    "text": "games.study-atlas.com.",
+    "gap": 0
   }
 ]

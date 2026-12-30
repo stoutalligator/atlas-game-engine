@@ -188,7 +188,7 @@
     {
       "shot": "c",
       "angle": "chase",
-      "el": ["on", "end+.4"],
+      "el": ["on", "land+1.1"],
       "says": 1,
       "over": {
         "kind": "options",
@@ -199,7 +199,7 @@
         "stamp": "HEADWIND!",
         "stampAt": "E:land"
       },
-      "min": 1.8
+      "min": 2.7
     },
     {
       "shot": "b",
