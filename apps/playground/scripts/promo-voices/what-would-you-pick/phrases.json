@@ -72,39 +72,39 @@
     "text": "and way out of bounds."
   },
   {
-    "file": "b",
-    "from": 3.427,
-    "to": 4.592,
+    "file": "p",
+    "from": 0.0,
+    "to": 1.227,
     "text": "Paper airplane."
   },
   {
-    "file": "b",
-    "from": 4.592,
-    "to": 5.407,
+    "file": "p",
+    "from": 1.227,
+    "to": 2.047,
     "text": "It's floating..."
   },
   {
-    "file": "b",
-    "from": 5.407,
-    "to": 6.742,
-    "text": "and it just gives up."
+    "file": "p",
+    "from": 2.047,
+    "to": 3.92,
+    "text": "and the headwind stops it short!"
   },
   {
-    "file": "b",
-    "from": 6.742,
-    "to": 7.897,
+    "file": "g",
+    "from": 0.0,
+    "to": 1.155,
     "text": "But the boomerang."
   },
   {
-    "file": "b",
-    "from": 7.897,
-    "to": 8.637,
+    "file": "g",
+    "from": 1.155,
+    "to": 1.895,
     "text": "It bends..."
   },
   {
-    "file": "b",
-    "from": 8.637,
-    "to": 9.6,
+    "file": "g",
+    "from": 1.895,
+    "to": 2.858,
     "text": "it keeps bending..."
   },
   {

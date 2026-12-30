@@ -50,72 +50,104 @@
   {
     "file": "b",
     "from": 0.0,
-    "to": 2.612,
-    "text": "Now we need this just to save par."
+    "to": 2.807,
+    "text": "We need this just to save par."
   },
   {
     "file": "b",
-    "from": 2.612,
-    "to": 3.987,
+    "from": 2.807,
+    "to": 4.062,
     "text": "A hundred meters out,"
   },
   {
     "file": "b",
-    "from": 3.987,
-    "to": 5.982,
-    "text": "and we're hitting... a softball."
+    "from": 4.062,
+    "to": 5.92,
+    "text": "and I picked... a softball."
   },
   {
-    "file": "b",
-    "from": 5.982,
-    "to": 7.932,
-    "text": "It's bouncing... it's still going..."
+    "file": "e",
+    "from": 0.0,
+    "to": 2.687,
+    "text": "Yeah, that's not even close."
   },
   {
-    "file": "b",
-    "from": 7.932,
-    "to": 9.04,
-    "text": "no... no..."
+    "file": "e",
+    "from": 2.687,
+    "to": 4.702,
+    "text": "Alright, thanks for watching."
   },
   {
-    "file": "shout",
-    "from": 1.36,
-    "to": 2.32,
-    "text": "YES! PAR!",
+    "file": "e",
+    "from": 4.702,
+    "to": 5.92,
+    "text": "Better luck tomor\u2014"
+  },
+  {
+    "file": "w",
+    "from": 0.0,
+    "to": 0.482,
+    "text": "Wait."
+  },
+  {
+    "file": "w",
+    "from": 0.482,
+    "to": 1.587,
+    "text": "Wait, wait, wait!"
+  },
+  {
+    "file": "w",
+    "from": 1.587,
+    "to": 2.48,
+    "text": "IT WENT IN?!",
     "shout": true,
     "crowd": [
       {
-        "file": "shout-crowd0",
-        "share": 0.516
+        "file": "w-crowd0",
+        "share": 0.64
       },
       {
-        "file": "shout-crowd1",
-        "share": 0.55
+        "file": "w-crowd1",
+        "share": 0.64
+      },
+      {
+        "file": "w-crowd2",
+        "share": 0.64
+      },
+      {
+        "file": "w-crowd3",
+        "share": 0.64
       }
     ]
   },
   {
     "file": "c",
     "from": 0.0,
-    "to": 2.927,
-    "text": "That might be the best par I've ever seen."
+    "to": 1.592,
+    "text": "I take it all back."
   },
   {
     "file": "c",
-    "from": 2.927,
-    "to": 4.902,
+    "from": 1.592,
+    "to": 2.817,
+    "text": "That's a par!"
+  },
+  {
+    "file": "c",
+    "from": 2.817,
+    "to": 4.592,
     "text": "Everybody gets the same holes."
   },
   {
     "file": "c",
-    "from": 4.902,
-    "to": 6.372,
+    "from": 4.592,
+    "to": 6.147,
     "text": "See if you can do better, at"
   },
   {
     "file": "c",
-    "from": 6.372,
-    "to": 8.48,
+    "from": 6.147,
+    "to": 8.16,
     "text": "games.study-atlas.com."
   }
 ]

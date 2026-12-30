@@ -84,31 +84,31 @@
     "text": "Okay. Soccer ball, sixty meters out."
   },
   {
-    "file": "b",
-    "from": 7.727,
-    "to": 9.137,
-    "text": "It's going... it's going..."
+    "file": "g",
+    "from": 0.0,
+    "to": 2.847,
+    "text": "It's rolling... it's still rolling..."
   },
   {
-    "file": "b",
-    "from": 9.137,
-    "to": 10.0,
-    "text": "there's no way..."
+    "file": "g",
+    "from": 2.847,
+    "to": 3.68,
+    "text": "oh my goodness..."
   },
   {
     "file": "shout",
-    "from": 3.0,
-    "to": 3.68,
-    "text": "HOW?!",
+    "from": 1.78,
+    "to": 3.52,
+    "text": "GOOOOOAL!",
     "shout": true,
     "crowd": [
       {
-        "file": "shout-crowd0",
-        "share": 0.789
+        "file": "shout",
+        "share": 0.506
       },
       {
-        "file": "shout-crowd1",
-        "share": 0.833
+        "file": "shout-crowd0",
+        "share": 0.717
       }
     ]
   },

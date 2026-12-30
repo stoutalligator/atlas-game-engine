@@ -66,10 +66,16 @@
     "text": "Last shot, up in the sky islands."
   },
   {
-    "file": "b",
-    "from": 6.147,
-    "to": 8.24,
-    "text": "Don't fall off... don't fall off..."
+    "file": "n",
+    "from": 0.0,
+    "to": 1.862,
+    "text": "Nobody look down..."
+  },
+  {
+    "file": "n",
+    "from": 1.862,
+    "to": 3.52,
+    "text": "Keep rolling... keep rolling..."
   },
   {
     "file": "shout",

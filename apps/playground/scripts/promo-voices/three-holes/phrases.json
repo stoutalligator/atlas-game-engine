@@ -18,33 +18,33 @@
     "text": "Hole one, par four."
   },
   {
-    "file": "a",
-    "from": 5.582,
-    "to": 6.06,
-    "text": "Baseball..."
+    "file": "h",
+    "from": 0.0,
+    "to": 1.322,
+    "text": "First up, a baseball..."
   },
   {
-    "file": "a",
-    "from": 6.06,
-    "to": 6.52,
-    "text": "disc..."
+    "file": "h",
+    "from": 1.322,
+    "to": 2.547,
+    "text": "then the disc..."
   },
   {
-    "file": "a",
-    "from": 6.52,
-    "to": 7.377,
-    "text": "bow..."
+    "file": "h",
+    "from": 2.547,
+    "to": 3.507,
+    "text": "then the bow..."
   },
   {
-    "file": "a",
-    "from": 7.377,
-    "to": 8.462,
+    "file": "h",
+    "from": 3.507,
+    "to": 4.787,
     "text": "and a little tap in."
   },
   {
-    "file": "a",
-    "from": 8.462,
-    "to": 10.24,
+    "file": "h",
+    "from": 4.787,
+    "to": 6.8,
     "text": "Four! Right on par."
   },
   {
