@@ -14,6 +14,7 @@ import { Prisma } from "../../src/db/generated/client.js";
  * geometric mean; cached in scripts/outlier/.cache) and the attributes its
  * bank recipe lists. Then run `pnpm --filter @stoutalligator/engine outlier:build` to (re)build the questions.
  */
+import { withExtraAliases } from "../../src/games/black-swan/content/outlier/extraAliases.js";
 import { BANKS, type BankRecipe, bankBySlug, stripParens } from "./banks.js";
 
 import {
@@ -147,6 +148,7 @@ async function main() {
         console.log(
           `  example attributes (${top[0]?.label}): ${JSON.stringify(top[0]?.attributes).slice(0, 300)}`,
         );
+        for (const e of entities) e.aliases = withExtraAliases(recipe.slug, e.label, e.aliases);
         if (flag("dry")) continue;
         const r = await saveBank(
           db,

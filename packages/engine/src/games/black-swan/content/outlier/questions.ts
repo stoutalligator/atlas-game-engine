@@ -1,5 +1,17 @@
 import { DOMESTICATED_ANIMALS, FLIGHTLESS_BIRDS, OTHER_VENOMOUS } from "./curatedAnimals.js";
 import {
+  ARABIC_OFFICIAL,
+  ENGLISH_OFFICIAL,
+  FRENCH_OFFICIAL,
+  MONARCHIES,
+  NAMED_AFTER_PERSON_OR_PLACE,
+  OLYMPIC_HOSTS,
+  SPANISH_OFFICIAL,
+  STATE_FACTS,
+  type StateFacts,
+  radioactive,
+} from "./facts.js";
+import {
   CARIBBEAN_COUNTRIES,
   LAND_NEIGHBORS,
   MEDITERRANEAN_COUNTRIES,
@@ -211,6 +223,153 @@ const CITY_STATES = [
   "Wisconsin",
 ];
 
+const inSet = (list: Set<string>) => (e: Entity) => list.has(e.label);
+const stateIs = (test: (facts: StateFacts) => boolean) => (e: Entity) => {
+  const facts = STATE_FACTS[e.label];
+  return !!facts && test(facts);
+};
+
+/** A question whose rule reads facts.ts. A set under MIN_ANSWERS is complete and well known. */
+const fact = (
+  bank: "countries" | "us-states" | "chemical-elements",
+  slug: string,
+  prompt: string,
+  where: QuestionRecipe["where"],
+  minAnswers?: number,
+): QuestionRecipe => ({
+  slug,
+  bank,
+  category: bank === "chemical-elements" ? "science" : "geography",
+  prompt,
+  where,
+  ...(minAnswers ? { minAnswers } : {}),
+});
+
+const factQuestions: QuestionRecipe[] = [
+  fact(
+    "countries",
+    "english-speaking-countries",
+    "Name a country where English is an official language",
+    inSet(ENGLISH_OFFICIAL),
+  ),
+  fact(
+    "countries",
+    "french-speaking-countries",
+    "Name a country where French is an official language",
+    inSet(FRENCH_OFFICIAL),
+  ),
+  fact(
+    "countries",
+    "spanish-speaking-countries",
+    "Name a country where Spanish is the national language",
+    inSet(SPANISH_OFFICIAL),
+    20,
+  ),
+  fact(
+    "countries",
+    "arabic-speaking-countries",
+    "Name a country where Arabic is an official language",
+    inSet(ARABIC_OFFICIAL),
+    20,
+  ),
+  fact(
+    "countries",
+    "monarchies",
+    "Name a country with a king, queen or other monarch",
+    inSet(MONARCHIES),
+  ),
+  fact(
+    "countries",
+    "olympic-host-countries",
+    "Name a country that has hosted the Olympics",
+    inSet(OLYMPIC_HOSTS),
+    20,
+  ),
+  fact(
+    "countries",
+    "schengen-countries",
+    "Name a country in Europe's Schengen Area",
+    (e) => member("Schengen Area")(e) || e.label === "Netherlands" || e.label === "Denmark",
+  ),
+  fact(
+    "countries",
+    "oecd-countries",
+    "Name a member of the OECD",
+    (e) =>
+      member("Organization for Economic Cooperation and Development")(e) ||
+      e.label === "Netherlands" ||
+      e.label === "Denmark",
+  ),
+  fact(
+    "us-states",
+    "states-east-of-mississippi",
+    "Name a U.S. state east of the Mississippi River",
+    stateIs((s) => s.side === "east" || s.side === "both"),
+  ),
+  fact(
+    "us-states",
+    "states-west-of-mississippi",
+    "Name a U.S. state west of the Mississippi River",
+    stateIs((s) => s.side === "west" || s.side === "both"),
+    20,
+  ),
+  fact(
+    "us-states",
+    "states-no-ocean",
+    "Name a U.S. state with no ocean coast",
+    stateIs((s) => !s.ocean),
+  ),
+  fact(
+    "us-states",
+    "states-4-neighbors",
+    "Name a U.S. state that borders at least 4 other states",
+    stateIs((s) => s.borders >= 4),
+  ),
+  fact(
+    "us-states",
+    "states-joined-before-1850",
+    "Name a state that joined the Union before 1850",
+    stateIs((s) => s.joined < 1850),
+  ),
+  fact(
+    "us-states",
+    "states-capital-not-largest",
+    "Name a U.S. state whose capital is not its biggest city",
+    stateIs((s) => !s.capitalLargest),
+  ),
+  fact(
+    "us-states",
+    "states-ending-in-a",
+    'Name a U.S. state whose name ends in "a"',
+    (e) => e.label.endsWith("a"),
+    20,
+  ),
+  fact(
+    "chemical-elements",
+    "elements-ending-in-ium",
+    'Name an element whose name ends in "-ium"',
+    (e) => /ium$/i.test(e.label),
+  ),
+  fact(
+    "chemical-elements",
+    "elements-named-after-person-or-place",
+    "Name an element named after a person or place",
+    (e) => NAMED_AFTER_PERSON_OR_PLACE.has(e.attributes.atomicNumber),
+  ),
+  fact(
+    "chemical-elements",
+    "radioactive-elements",
+    "Name an element with no stable form (they're all radioactive)",
+    (e) => radioactive(e.attributes.atomicNumber ?? 0),
+  ),
+  fact(
+    "chemical-elements",
+    "elements-discovered-since-1800",
+    "Name an element discovered in 1800 or later",
+    (e) => typeof e.attributes.discovered === "number" && e.attributes.discovered >= 1800,
+  ),
+];
+
 const cityMixes: QuestionRecipe[] = [
   ...trios(CITY_COUNTRIES, 3).map((set) => ({
     slug: mixSlug(
@@ -233,6 +392,7 @@ const cityMixes: QuestionRecipe[] = [
 ];
 
 export const QUESTIONS: QuestionRecipe[] = [
+  ...factQuestions,
   // ── cities and towns ──
   { slug: "cities", bank: "cities", category: "geography", prompt: "Name a city or town" },
   {
