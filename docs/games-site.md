@@ -12,7 +12,7 @@ site without a release. It shares its database and login with the ATLAS study si
 |---|---|
 | **Guest** (no account) | Every game in the latest live pack, today. Progress and streaks stay in the browser. Doodle and Outlier are scored on the server, so a guest gets a signed practice round of an earlier day, never saved. |
 | **Signed in** | The same games, plus progress saved to the account (every device), leaderboard entries, and today's Doodle and Outlier. |
-| **Games Premium** | Every live pack, and the last 14 days of any game (`?date=`). Replays use throwaway storage and never count toward leaderboards, streaks or the daily status. |
+| **Games Premium** | Every live pack, and the last 14 days of any game (`?date=`). Replays use throwaway storage and never count toward leaderboards, streaks or the daily status; finishing one only ticks that day on the play page's calendar. |
 | **Admin** (`ADMIN` role) | `/admin`: review drafts, the 14-day schedule, Word Web queue stock. |
 
 Premium = staff, an active Games Pass, or an active paid ATLAS exam or course pass. The engine decides
@@ -65,6 +65,9 @@ event has one holder, filled when it ends with the best award the player earned.
 - A finish is sent as `{ game, date, durationSec, proof }` to `submitDailyGame`. The engine's
   `recordGameFinish` replays the proof (`verifyGameResult`), checks the time is plausible and the date
   playable, and only then saves it. The browser's score is never trusted.
+- The play page has a pack and game switcher (`PackSwitcher`), the game, and a side column: this week and
+  a calendar (`DayPicker`), the leaderboard and how to play. A finished replay is noted by
+  `recordDailyReplay` in `DailyGameSave` under `atlas-games:v3:<game>:replays`.
 - Saves for signed-in players go through `syncedGameStorage` (server actions over `DailyGameSave`).
   Guests use the engine's default `localStorage`. Replays use `memoryGameStorage`.
 - `lib/dailyStatus.ts` powers the home page's "X of 5 complete" markers, the "Next up" chip and the main button. It combines the browser's own

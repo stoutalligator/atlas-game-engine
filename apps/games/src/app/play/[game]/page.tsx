@@ -1,23 +1,26 @@
-import { getGameInfo, isGameId } from "@stoutalligator/engine/catalog";
+import { getGameInfo, isGameId, listPacks } from "@stoutalligator/engine/catalog";
 import type { Metadata } from "next";
 import { getServerSession } from "next-auth";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
+import { DayPicker } from "@/components/DayPicker";
 import { GameBadge } from "@/components/GameBadge";
 import { GamePlayer } from "@/components/GamePlayer";
 import { GuestRoundPlayer } from "@/components/GuestRoundPlayer";
 import { Leaderboard } from "@/components/Leaderboard";
+import { PackSwitcher } from "@/components/PackSwitcher";
 import { DoodlePlayer, OutlierPlayer } from "@/components/ServerScoredPlayers";
 import { authOptions } from "@/lib/auth";
-import { shortDate } from "@/lib/dayLabel";
 import {
   REPLAY_DAYS,
+  gamesOf,
   isPremium,
   isReplayDate,
   mayPlayGame,
   packsFor,
   replayDates,
+  visiblePacks,
 } from "@/lib/games";
 import { guestRound } from "@/lib/guestRound";
 import { gameAccent } from "@/lib/siteArt";
@@ -61,11 +64,18 @@ export default async function PlayPage({
   const unavailable = serverScored && (replayDate || !signedIn) && !guestPractice;
   const packs = serverScored ? [] : await packsFor(game, replayDate ? REPLAY_DAYS + 2 : 1);
 
+  // Newest pack first. Without Premium, earlier packs are shown but lead to the Games Pass.
+  const open = new Set(visiblePacks(premium).map((p) => p.id));
+  const switcher = [...listPacks()].reverse().map((p) => ({
+    id: p.id,
+    title: p.title,
+    locked: !open.has(p.id),
+    games: gamesOf(p).map((g) => ({ id: g.id, title: g.title })),
+  }));
+
   return (
     <>
-      <p className="g-crumbs">
-        <Link href="/">Today</Link>
-      </p>
+      <PackSwitcher key={game} packs={switcher} game={game} />
       <header
         className="g-play-head"
         style={{ "--accent": gameAccent(game) } as React.CSSProperties}
@@ -75,75 +85,78 @@ export default async function PlayPage({
         </span>
         <div>
           <h1 className="g-page-title">{info.title}</h1>
-          <p className="g-page-lede">{info.description}</p>
+          <p className="g-page-lede">{info.tagline}</p>
         </div>
       </header>
 
-      {premium && (
-        <nav className="g-days" aria-label="Play another day">
-          <span className="g-days-label">Play another day</span>
-          <ul>
-            <li>
-              <Link
-                href={`/play/${game}`}
-                className="g-day"
-                aria-current={replayDate ? undefined : "page"}
-              >
-                Today
-              </Link>
-            </li>
-            {replayDates()
-              .slice(0, 7)
-              .map((d) => (
-                <li key={d}>
-                  <Link
-                    href={`/play/${game}?date=${d}`}
-                    className="g-day"
-                    aria-current={d === replayDate ? "page" : undefined}
-                  >
-                    {shortDate(d)}
-                  </Link>
-                </li>
-              ))}
-          </ul>
-        </nav>
-      )}
-      {replayDate && (
-        <div className="notice">
-          Replay of {replayDate}. It is just for fun: replays never count on leaderboards, streaks
-          or your daily status.
-        </div>
-      )}
-      {!replayDate && guestPractice && (
-        <div className="notice">
-          You are playing an earlier day&apos;s puzzle as a guest, and nothing is saved.{" "}
-          <Link href={`/login?next=/play/${game}`}>Sign in</Link> or{" "}
-          <Link href="/signup">sign up free</Link> to play today&apos;s and get on the leaderboard.
-        </div>
-      )}
-      <div className="g-stage">
-        {unavailable ? (
-          <div className="notice">
-            <strong>{info.title}</strong> has no puzzle ready for that{" "}
-            {replayDate ? "day" : "guest round"} yet.
-            {!replayDate && !signedIn && (
-              <>
-                {" "}
-                <Link href={`/login?next=/play/${game}`}>Sign in</Link> to play today&apos;s.
-              </>
+      <div className="g-play">
+        <div className="g-play-main">
+          {replayDate && (
+            <div className="notice">
+              Replay of {replayDate}. It gets a tick on your calendar, but replays never count on
+              leaderboards, streaks or your daily status.
+            </div>
+          )}
+          {!replayDate && guestPractice && (
+            <div className="notice">
+              You are playing an earlier day&apos;s puzzle as a guest, and nothing is saved.{" "}
+              <Link href={`/login?next=/play/${game}`}>Sign in</Link> or{" "}
+              <Link href="/signup">sign up free</Link> to play today&apos;s and get on the
+              leaderboard.
+            </div>
+          )}
+          <div className="g-stage">
+            {unavailable ? (
+              <div className="notice">
+                <strong>{info.title}</strong> has no puzzle ready for that{" "}
+                {replayDate ? "day" : "guest round"} yet.
+                {!replayDate && !signedIn && (
+                  <>
+                    {" "}
+                    <Link href={`/login?next=/play/${game}`}>Sign in</Link> to play today&apos;s.
+                  </>
+                )}
+              </div>
+            ) : guestPractice ? (
+              <GuestRoundPlayer
+                key={guestPractice.pass}
+                start={guestPractice.start}
+                pass={guestPractice.pass}
+                replay={!!replayDate}
+              />
+            ) : game === "doodle" ? (
+              <DoodlePlayer />
+            ) : game === "black-swan" ? (
+              <OutlierPlayer />
+            ) : (
+              <GamePlayer
+                key={replayDate ?? "today"}
+                game={game}
+                packs={packs}
+                signedIn={signedIn}
+                replayDate={replayDate}
+              />
             )}
           </div>
-        ) : guestPractice ? (
-          <GuestRoundPlayer start={guestPractice.start} pass={guestPractice.pass} />
-        ) : game === "doodle" ? (
-          <DoodlePlayer />
-        ) : game === "black-swan" ? (
-          <OutlierPlayer />
-        ) : (
-          <GamePlayer game={game} packs={packs} signedIn={signedIn} replayDate={replayDate} />
-        )}
+        </div>
+        <aside className="g-play-side">
+          <DayPicker
+            game={game}
+            premium={premium}
+            replayable={replayDates()}
+            replayDate={replayDate}
+          />
+          {!replayDate && <Leaderboard game={game} signedIn={signedIn} />}
+          <section className="g-panel" aria-labelledby="how-heading">
+            <h2 id="how-heading">How to play</h2>
+            <ol className="g-how">
+              {info.howToPlay.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ol>
+          </section>
+        </aside>
       </div>
-      {!replayDate && <Leaderboard game={game} signedIn={signedIn} />}
     </>
   );
 }
