@@ -1,44 +1,96 @@
 import { weekday } from "../../core/daily.js";
-import { type Rng, randInt, seededRng } from "../../core/rng.js";
+import { generateSquarePool } from "./legacy.js";
+import { RISK_POOL_BOARDS } from "./library.js";
 
 // Risk Pool: every cell is a policyholder showing their expected claims.
 // Group neighbours into pools whose claims add up to exactly the target
 // premium, until every policyholder is pooled. Any valid pooling wins.
+//
+// The board's shape changes from day to day, and each weekday adds its own
+// rule. The two are independent: any shape can turn up with any rule.
+
+/** The first day played on the board library. Earlier days are the square boards. */
+export const BOARDS_FROM = "2027-01-04";
+
+export type Twist =
+  | "open"
+  | "lakes"
+  | "walls"
+  | "correlated"
+  | "recoveries"
+  | "walls-correlated"
+  | "trend";
+
+/** Sunday first. */
+export const TWIST_BY_WEEKDAY: Twist[] = [
+  "trend",
+  "open",
+  "lakes",
+  "walls",
+  "correlated",
+  "recoveries",
+  "walls-correlated",
+];
 
 export interface RiskPoolPuzzle {
-  size: number;
+  twist: Twist;
+  cols: number;
+  rows: number;
+  /** [column, row] of each policyholder, in reading order. */
+  cells: Array<[number, number]>;
+  /** Cells each cell can pool with directly: its grid neighbours, minus walls. */
+  adj: number[][];
+  walls: Array<[number, number]>;
+  /** Correlated risks: two cells that can never share a pool. */
+  pairs: Array<[number, number]>;
+  /** Cells worth one more for every pool locked before theirs. */
+  trend: number[];
   target: number;
-  /** Row-major claim values, 1–9. */
   values: number[];
-  /** One valid pooling (the generator's), used for hints. */
+  /** One valid pooling, in locking order, used for hints. */
   solution: number[][];
 }
 
 export const POOL_COLORS = 6;
 
-export function neighbors(i: number, size: number): number[] {
-  const r = Math.floor(i / size);
-  const c = i % size;
-  const out: number[] = [];
-  if (r > 0) out.push(i - size);
-  if (r < size - 1) out.push(i + size);
-  if (c > 0) out.push(i - 1);
-  if (c < size - 1) out.push(i + 1);
-  return out;
+/** Grid neighbours of every cell. */
+export function gridNeighbours(cells: Array<[number, number]>): number[][] {
+  const at = new Map(cells.map(([x, y], i) => [`${x},${y}`, i]));
+  return cells.map(([x, y]) =>
+    [
+      [x, y - 1],
+      [x, y + 1],
+      [x - 1, y],
+      [x + 1, y],
+    ]
+      .map(([a, b]) => at.get(`${a},${b}`))
+      .filter((i): i is number => i !== undefined),
+  );
 }
 
-export function isAdjacent(a: number, b: number, size: number): boolean {
-  return neighbors(a, size).includes(b);
+export function cellsOf(mask: string[]): Array<[number, number]> {
+  const cells: Array<[number, number]> = [];
+  mask.forEach((row, y) => {
+    [...row].forEach((ch, x) => {
+      if (ch === "#") cells.push([x, y]);
+    });
+  });
+  return cells;
 }
 
-export function isConnected(cells: number[], size: number): boolean {
+export function withoutWalls(adj: number[][], walls: Array<[number, number]>): number[][] {
+  const blocked = new Set(walls.flatMap(([a, b]) => [`${a}-${b}`, `${b}-${a}`]));
+  return adj.map((list, i) => list.filter((j) => !blocked.has(`${i}-${j}`)));
+}
+
+export function isConnected(cells: number[], adj: number[][]): boolean {
   if (cells.length === 0) return false;
   const set = new Set(cells);
   const seen = new Set([cells[0]]);
   const stack = [cells[0]];
   while (stack.length) {
     const cur = stack.pop() as number;
-    for (const n of neighbors(cur, size))
+    for (const n of adj[cur])
       if (set.has(n) && !seen.has(n)) {
         seen.add(n);
         stack.push(n);
@@ -47,37 +99,67 @@ export function isConnected(cells: number[], size: number): boolean {
   return seen.size === set.size;
 }
 
-export function poolSum(cells: number[], values: number[]): number {
-  return cells.reduce((s, i) => s + values[i], 0);
+/** What a cell is worth in the pool locked after `locked` others. */
+export function cellValue(pz: RiskPoolPuzzle, i: number, locked: number): number {
+  return pz.values[i] + (pz.trend.includes(i) ? locked : 0);
 }
 
-export function isValidPool(cells: number[], pz: RiskPoolPuzzle): boolean {
-  return (
-    cells.length >= 2 &&
-    new Set(cells).size === cells.length &&
-    poolSum(cells, pz.values) === pz.target &&
-    isConnected(cells, pz.size)
+export function poolSum(cells: number[], pz: RiskPoolPuzzle, locked: number): number {
+  return cells.reduce((s, i) => s + cellValue(pz, i, locked), 0);
+}
+
+/** Whether `i` is correlated with a cell already in `cells`. */
+export function isCorrelated(pz: RiskPoolPuzzle, i: number, cells: number[]): boolean {
+  return pz.pairs.some(
+    ([a, b]) => (a === i && cells.includes(b)) || (b === i && cells.includes(a)),
   );
 }
 
+export function isValidPool(cells: number[], pz: RiskPoolPuzzle, locked = 0): boolean {
+  return (
+    cells.length >= 2 &&
+    new Set(cells).size === cells.length &&
+    poolSum(cells, pz, locked) === pz.target &&
+    isConnected(cells, pz.adj) &&
+    !cells.some((i) => isCorrelated(pz, i, cells))
+  );
+}
+
+/** `pools` is in locking order: it matters when the board has a claims trend. */
 export function isComplete(pz: RiskPoolPuzzle, pools: number[][]): boolean {
   const covered = new Set<number>();
-  for (const pool of pools) {
-    if (!isValidPool(pool, pz)) return false;
+  for (const [at, pool] of pools.entries()) {
+    if (!isValidPool(pool, pz, at)) return false;
     for (const i of pool) {
       if (covered.has(i)) return false;
       covered.add(i);
     }
   }
-  return covered.size === pz.size * pz.size;
+  return covered.size === pz.cells.length;
+}
+
+/**
+ * The pools that break when pool `index` is broken up. Later pools move down a
+ * place, so any of them holding a trend cell no longer adds up.
+ */
+export function releasedBy(pz: RiskPoolPuzzle, pools: number[][], index: number): number[] {
+  return pools
+    .map((_, k) => k)
+    .filter((k) => k === index || (k > index && pools[k].some((i) => pz.trend.includes(i))));
 }
 
 /** Picks a colour index that differs from every pool touching this one. */
-export function pickPoolColor(cells: number[], pools: number[][], colors: number[], size: number) {
+export function pickPoolColor(
+  cells: number[],
+  pools: number[][],
+  colors: number[],
+  pz: RiskPoolPuzzle,
+): number {
+  const near = gridNeighbours(pz.cells);
   const touching = new Set<number>();
   const mine = new Set(cells);
   pools.forEach((pool, idx) => {
-    if (pool.some((i) => neighbors(i, size).some((n) => mine.has(n)))) touching.add(colors[idx]);
+    if (pool.some((i) => near[i].some((n) => mine.has(n)))) touching.add(colors[idx]);
   });
   for (let k = 0; k < POOL_COLORS; k++) {
     const color = (pools.length + k) % POOL_COLORS;
@@ -86,158 +168,79 @@ export function pickPoolColor(cells: number[], pools: number[][], colors: number
   return pools.length % POOL_COLORS;
 }
 
-// ── Generator ──────────────────────────────────────────────────────────────
+// ── Today's board ──────────────────────────────────────────────────────────
 
-/** Monday–Tuesday 5×5, Wednesday–Friday 6×6, weekend 7×7. */
-export function sizeForWeekday(day: number): number {
-  if (day === 1 || day === 2) return 5;
-  if (day === 0 || day === 6) return 7;
-  return 6;
-}
+const pairsOf = (s: string): Array<[number, number]> =>
+  s ? s.split(",").map((p) => p.split("-").map(Number) as [number, number]) : [];
+const numbers = (s: string): number[] => (s ? s.split(",").map(Number) : []);
 
-function partition(size: number, rng: Rng): number[][] | null {
-  const n = size * size;
-  const owner = new Array<number>(n).fill(-1);
-  const groups: number[][] = [];
-  const freeNeighbors = (i: number) => neighbors(i, size).filter((x) => owner[x] === -1).length;
-
-  for (;;) {
-    const open = [];
-    for (let i = 0; i < n; i++) if (owner[i] === -1) open.push(i);
-    if (open.length === 0) break;
-
-    // Start from the most boxed-in cell so nothing gets stranded.
-    const least = Math.min(...open.map(freeNeighbors));
-    const starts = open.filter((i) => freeNeighbors(i) === least);
-    const seed = starts[Math.floor(rng() * starts.length)];
-    const want = [2, 3, 3, 4, 4, 5][Math.floor(rng() * 6)];
-    const group = [seed];
-    owner[seed] = groups.length;
-
-    while (group.length < want) {
-      const frontier = [
-        ...new Set(group.flatMap((g) => neighbors(g, size)).filter((x) => owner[x] === -1)),
-      ];
-      if (frontier.length === 0) break;
-      const next = frontier[Math.floor(rng() * frontier.length)];
-      owner[next] = groups.length;
-      group.push(next);
-    }
-
-    if (group.length === 1) {
-      // Stranded single: fold it into the smallest neighbouring pool.
-      const host = neighbors(seed, size)
-        .map((x) => owner[x])
-        .filter((g) => g >= 0 && g < groups.length && groups[g].length < 6)
-        .sort((a, b) => groups[a].length - groups[b].length)[0];
-      if (host === undefined) return null;
-      owner[seed] = host;
-      groups[host].push(seed);
-      continue;
-    }
-    groups.push(group);
-  }
-  return groups;
-}
-
-/** Splits `target` into `k` parts, each 1–9. */
-function splitTarget(target: number, k: number, rng: Rng): number[] {
-  const parts = new Array<number>(k).fill(1);
-  let left = target - k;
-  while (left > 0) {
-    const i = Math.floor(rng() * k);
-    if (parts[i] < 9) {
-      parts[i]++;
-      left--;
-    }
-  }
-  return parts;
-}
-
-function candidate(size: number, target: number, rng: Rng): RiskPoolPuzzle {
-  let groups: number[][] | null = null;
-  while (!groups) groups = partition(size, rng);
-
-  const values = new Array<number>(size * size).fill(0);
-  for (const g of groups) {
-    const parts = splitTarget(target, g.length, rng);
-    g.forEach((cell, i) => {
-      values[cell] = parts[i];
-    });
-  }
-  return { size, target, values, solution: groups.map((g) => [...g].sort((a, b) => a - b)) };
-}
-
-/**
- * Builds several candidates and keeps the one with the fewest valid poolings,
- * so there's little slack and greedy pools lead to dead ends.
- */
-export function generateRiskPool(
-  date: string,
-  size = sizeForWeekday(weekday(date)),
-): RiskPoolPuzzle {
-  const rng = seededRng(`risk-pool:${date}:${size}`);
-  const target = [10, 12, 12, 15][randInt(rng, 0, 3)];
-  let best: RiskPoolPuzzle | null = null;
-  let bestCount = Number.POSITIVE_INFINITY;
-  for (let i = 0; i < 6 && bestCount > 1; i++) {
-    const pz = candidate(size, target, rng);
-    const count = countSolutions(pz, 400);
-    if (count < bestCount) {
-      best = pz;
-      bestCount = count;
-    }
-  }
-  return best as RiskPoolPuzzle;
-}
-
-/** Every connected pool containing `start` (and no lower cell) that hits the target. */
-function poolsFrom(pz: RiskPoolPuzzle, start: number, used: Uint8Array): number[][] {
-  const out: number[][] = [];
-  const seen = new Set<string>();
-  const cells = [start];
-  const grow = (sum: number) => {
-    if (sum === pz.target) {
-      const k = [...cells].sort((a, b) => a - b).join(",");
-      if (!seen.has(k)) {
-        seen.add(k);
-        out.push([...cells]);
-      }
-      return;
-    }
-    for (const c of [...cells])
-      for (const n of neighbors(c, pz.size)) {
-        if (n < start || used[n] || cells.includes(n) || sum + pz.values[n] > pz.target) continue;
-        cells.push(n);
-        grow(sum + pz.values[n]);
-        cells.pop();
-      }
+/** Reads one library line: target|mask|values|walls|pairs|trend|solution. */
+export function decodeBoard(line: string, twist: Twist): RiskPoolPuzzle {
+  const [target, mask, values, walls, pairs, trend, solution] = line.split("|");
+  const rows = mask.split("/");
+  const cells = cellsOf(rows);
+  const wallList = pairsOf(walls);
+  return {
+    twist,
+    cols: rows[0].length,
+    rows: rows.length,
+    cells,
+    adj: withoutWalls(gridNeighbours(cells), wallList),
+    walls: wallList,
+    pairs: pairsOf(pairs),
+    trend: numbers(trend),
+    target: Number(target),
+    values: numbers(values),
+    solution: solution.split(";").map(numbers),
   };
-  grow(pz.values[start]);
-  return out;
 }
 
-/** Number of distinct complete poolings, counting up to `limit`. */
-export function countSolutions(pz: RiskPoolPuzzle, limit = 1000): number {
-  const n = pz.size * pz.size;
-  const used = new Uint8Array(n);
-  let found = 0;
-  const rec = () => {
-    if (found >= limit) return;
-    let first = 0;
-    while (first < n && used[first]) first++;
-    if (first === n) {
-      found++;
-      return;
-    }
-    for (const pool of poolsFrom(pz, first, used)) {
-      for (const c of pool) used[c] = 1;
-      rec();
-      for (const c of pool) used[c] = 0;
-    }
+export function encodeBoard(pz: RiskPoolPuzzle): string {
+  const mask = Array.from({ length: pz.rows }, () => new Array<string>(pz.cols).fill("."));
+  for (const [x, y] of pz.cells) mask[y][x] = "#";
+  const pairs = (list: Array<[number, number]>) => list.map((p) => p.join("-")).join(",");
+  return [
+    pz.target,
+    mask.map((r) => r.join("")).join("/"),
+    pz.values.join(","),
+    pairs(pz.walls),
+    pairs(pz.pairs),
+    pz.trend.join(","),
+    pz.solution.map((g) => g.join(",")).join(";"),
+  ].join("|");
+}
+
+function squareBoard(date: string): RiskPoolPuzzle {
+  const { size, target, values, solution } = generateSquarePool(date);
+  const cells = Array.from({ length: size * size }, (_, i): [number, number] => [
+    i % size,
+    Math.floor(i / size),
+  ]);
+  return {
+    twist: "open",
+    cols: size,
+    rows: size,
+    cells,
+    adj: gridNeighbours(cells),
+    walls: [],
+    pairs: [],
+    trend: [],
+    target,
+    values,
+    solution,
   };
-  rec();
-  return found;
+}
+
+export function generateRiskPool(date: string): RiskPoolPuzzle {
+  if (date < BOARDS_FROM) return squareBoard(date);
+  const day = Math.round(
+    (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${BOARDS_FROM}T00:00:00Z`)) / 86_400_000,
+  );
+  // The library holds whole weeks from a Monday, so weekdays stay lined up.
+  return decodeBoard(
+    RISK_POOL_BOARDS[day % RISK_POOL_BOARDS.length],
+    TWIST_BY_WEEKDAY[weekday(date)],
+  );
 }
 
 // ── Hints ──────────────────────────────────────────────────────────────────
@@ -245,16 +248,26 @@ export function countSolutions(pz: RiskPoolPuzzle, limit = 1000): number {
 export type Hint = { kind: "reveal"; cells: number[] } | { kind: "break"; pool: number };
 
 /**
- * Reveals a pool from the published solution whose policyholders are all
- * still unpooled; if every such pool is blocked, points at a player pool
- * that isn't in the published solution.
+ * Reveals a pool from the published solution that fits now; if none does,
+ * points at the player's pool that's in the way.
  */
 export function nextHint(pz: RiskPoolPuzzle, pools: number[][]): Hint | null {
   const pooled = new Set(pools.flat());
-  const free = pz.solution.find((g) => g.every((i) => !pooled.has(i)));
-  if (free) return { kind: "reveal", cells: free };
+  if (pooled.size === pz.cells.length) return null;
+  const free = pz.solution.filter((g) => g.every((i) => !pooled.has(i)));
+  const fits = free.find((g) => isValidPool(g, pz, pools.length));
+  if (fits) return { kind: "reveal", cells: fits };
   const key = (cells: number[]) => [...cells].sort((a, b) => a - b).join(",");
   const published = new Set(pz.solution.map(key));
   const stray = pools.findIndex((p) => !published.has(key(p)));
-  return stray >= 0 ? { kind: "break", pool: stray } : null;
+  if (stray >= 0) return { kind: "break", pool: stray };
+  // Every pool is published, but a trend pool's turn has passed: go back to it.
+  const turn = Math.min(
+    ...free.map((g) => {
+      const trending = g.filter((i) => pz.trend.includes(i)).length;
+      const base = g.reduce((s, i) => s + pz.values[i], 0);
+      return trending ? (pz.target - base) / trending : Number.POSITIVE_INFINITY;
+    }),
+  );
+  return { kind: "break", pool: Math.min(turn, pools.length - 1) };
 }

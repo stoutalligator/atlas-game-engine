@@ -1131,15 +1131,10 @@
   justify-content: center;
 }
 .ag-pool {
-  --cell: clamp(40px, calc((100cqw - 12px) / var(--n)), 64px);
+  --cell: clamp(34px, calc((100cqw - 12px) / var(--cols)), 60px);
   display: grid;
-  grid-template-columns: repeat(var(--n), var(--cell));
+  grid-template-columns: repeat(var(--cols), var(--cell));
   grid-auto-rows: var(--cell);
-  border: 3px solid #475569;
-  border-radius: var(--ag-radius);
-  background: #fff;
-  box-shadow: 0 4px 0 0 rgba(15, 23, 42, 0.22);
-  overflow: hidden;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -1162,6 +1157,66 @@
   inset: 0;
   border: 0 solid var(--edge);
   pointer-events: none;
+}
+/* The coastline: a heavier line wherever the board ends. */
+.ag-pool__cell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 0 solid #475569;
+  pointer-events: none;
+}
+.ag-pool__cell[data-ot="true"]::after {
+  border-top-width: 2px;
+}
+.ag-pool__cell[data-ob="true"]::after {
+  border-bottom-width: 2px;
+}
+.ag-pool__cell[data-ol="true"]::after {
+  border-left-width: 2px;
+}
+.ag-pool__cell[data-or="true"]::after {
+  border-right-width: 2px;
+}
+.ag-pool__lake {
+  margin: 4px;
+  border-radius: 34%;
+  background: #bae6fd;
+}
+.ag-pool__tag {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  color: var(--ag-ink);
+  font-size: calc(var(--cell) * 0.3);
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+}
+.ag-pool__wall {
+  position: absolute;
+  z-index: 1;
+  border-radius: 4px;
+  background: var(--ag-bad);
+  pointer-events: none;
+}
+.ag-pool__wall[data-side="right"] {
+  top: 3px;
+  bottom: 3px;
+  right: -3px;
+  width: 6px;
+}
+.ag-pool__wall[data-side="bottom"] {
+  left: 3px;
+  right: 3px;
+  bottom: -3px;
+  height: 6px;
+}
+.ag-pool__cell[data-negative="true"] .ag-pool__value {
+  color: var(--ag-bad);
+}
+.ag-pool-rule {
+  min-height: 2.6em;
 }
 .ag-pool__cell[data-et="true"]::before {
   border-top-width: 3px;
@@ -1226,7 +1281,8 @@
   --fill: var(--ag-ink);
   --edge: var(--ag-accent-line);
 }
-.ag-pool__cell[data-selected="true"] .ag-pool__value {
+.ag-pool__cell[data-selected="true"] .ag-pool__value,
+.ag-pool__cell[data-selected="true"] .ag-pool__tag {
   color: #fff;
 }
 .ag-pool__cell[data-flash="bust"] {
@@ -1239,7 +1295,8 @@
 }
 .ag-pool[data-done="true"] .ag-pool__cell {
   cursor: default;
-  animation: ag-pop 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* "backwards", so no transform stays behind to paint cells over the walls. */
+  animation: ag-pop 420ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 /* ── Motion ────────────────────────────────────────────────────────────── */

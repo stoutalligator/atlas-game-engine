@@ -6,14 +6,33 @@ import type { DailyGameProps, GameResult } from "../../core/types.js";
 import { Button, GameLoading, GameShell, ResultPanel } from "../../ui/Shell.js";
 import {
   type RiskPoolPuzzle,
+  type Twist,
+  cellValue,
   generateRiskPool,
-  isAdjacent,
   isComplete,
   isConnected,
+  isCorrelated,
   nextHint,
   pickPoolColor,
   poolSum,
+  releasedBy,
 } from "./logic.js";
+
+/** The rule in force, shown above the board. */
+const RULE_TEXT: Record<Twist, string> = {
+  open: "",
+  lakes: "Lakes can’t be insured. They pinch the map, so plan what goes through the narrow parts.",
+  walls: "Red walls: neighbours on either side of a wall can’t join directly.",
+  correlated: "Correlated risks: two squares with the same symbol can never share a pool.",
+  recoveries:
+    "Recoveries are negative claims, so you can go over and come back down. A pool locks when you let go on the target.",
+  "walls-correlated":
+    "Walls block the way, and two squares with the same symbol can never share a pool.",
+  trend:
+    "Claims trend: squares marked ↑ go up by 1 with every pool you lock. Breaking a pool also releases later pools holding an ↑.",
+};
+
+const PAIR_MARKS = ["▲", "●", "■", "◆", "★", "✚"];
 
 interface PoolState {
   pools: number[][];
@@ -35,7 +54,8 @@ export function RiskPool({ date: dateProp, storage, onComplete }: DailyGameProps
 
 function RiskPoolGame({ date, storage, onComplete }: DailyGameProps & { date: string }) {
   const pz = useMemo(() => generateRiskPool(date), [date]);
-  const total = pz.size * pz.size;
+  const total = pz.cells.length;
+  const board = useMemo(() => layout(pz), [pz]);
   const { state, setState, stats, recordHistory } = useDailyProgress<PoolState>(
     "risk-pool",
     date,
@@ -71,11 +91,13 @@ function RiskPoolGame({ date, storage, onComplete }: DailyGameProps & { date: st
       score: { hints: state.hints },
       proof: { pools: state.pools, hints: state.hints },
       shareText: shareText("risk-pool", date, [
-        `${state.hints === 0 ? "🛡️" : "💡"} ${pz.size}×${pz.size} · premium ${pz.target}`,
+        `${state.hints === 0 ? "🛡️" : "💡"} ${
+          total === pz.cols * pz.rows ? `${pz.cols}×${pz.rows}` : `${total} policyholders`
+        } · premium ${pz.target}`,
         `⏱ ${formatClock(state.elapsed)} · ${state.hints} hint${state.hints === 1 ? "" : "s"} · ${state.breaks} break-up${state.breaks === 1 ? "" : "s"}`,
       ]),
     };
-  }, [state, date, pz]);
+  }, [state, date, pz, total]);
   useCompletion(result, onComplete, recordHistory);
 
   const owner = useMemo(() => {
@@ -89,7 +111,7 @@ function RiskPoolGame({ date, storage, onComplete }: DailyGameProps & { date: st
   // ── Pool actions ───────────────────────────────────────────────────────
   const lock = (cells: number[], viaHint = false) => {
     setState((s) => {
-      const color = pickPoolColor(cells, s.pools, s.colors, pz.size);
+      const color = pickPoolColor(cells, s.pools, s.colors, pz);
       const pools = [...s.pools, cells];
       return {
         ...s,
@@ -104,28 +126,42 @@ function RiskPoolGame({ date, storage, onComplete }: DailyGameProps & { date: st
   };
 
   const breakPool = (idx: number) => {
+    if (!state) return;
+    const gone = new Set(releasedBy(pz, state.pools, idx));
+    const keep = <T,>(list: T[]) => list.filter((_, k) => !gone.has(k));
     setState((s) => ({
       ...s,
-      pools: s.pools.filter((_, k) => k !== idx),
-      colors: s.colors.filter((_, k) => k !== idx),
-      hinted: s.hinted.filter((_, k) => k !== idx),
-      breaks: s.breaks + 1,
+      pools: keep(s.pools),
+      colors: keep(s.colors),
+      hinted: keep(s.hinted),
+      breaks: s.breaks + gone.size,
     }));
-    setNote(null);
+    setSel([]);
+    setNote(gone.size > 1 ? `${gone.size} pools released: later ↑ squares lost value.` : null);
   };
 
-  const bust = (cells: number[]) => {
-    setFlash({ kind: "bust", cells });
-    window.setTimeout(() => setFlash(null), 450);
-    setSel([]);
+  const showFlash = (kind: "bust" | "stray", cells: number[], ms: number) => {
+    setFlash({ kind, cells });
+    window.setTimeout(() => setFlash(null), ms);
   };
 
   /** Locks the selection if it hits the target, busts it if it overshoots. */
   const settle = (cells: number[]) => {
-    const sum = poolSum(cells, pz.values);
-    if (cells.length >= 2 && sum === pz.target && isConnected(cells, pz.size)) lock(cells);
-    else if (sum > pz.target) bust(cells);
-    else setSel(cells);
+    const sum = poolSum(cells, pz, state?.pools.length ?? 0);
+    if (cells.length >= 2 && sum === pz.target && isConnected(cells, pz.adj)) lock(cells);
+    // With recoveries on the board, going over can still be brought back.
+    else if (sum > pz.target && pz.twist !== "recoveries") {
+      showFlash("bust", cells, 450);
+      setSel([]);
+    } else setSel(cells);
+  };
+
+  /** Whether `i` may join `cells`; says why if not. */
+  const canJoin = (i: number, cells: number[]) => {
+    if (!isCorrelated(pz, i, cells)) return true;
+    showFlash("bust", [i], 450);
+    setNote("Those two risks are correlated.");
+    return false;
   };
 
   const takeHint = () => {
@@ -138,9 +174,8 @@ function RiskPoolGame({ date, storage, onComplete }: DailyGameProps & { date: st
       setNote("A pool from the published solution was added.");
     } else {
       setState((s) => ({ ...s, hints: s.hints + 1 }));
-      setFlash({ kind: "stray", cells: state.pools[hint.pool] });
-      window.setTimeout(() => setFlash(null), 1600);
-      setNote("The flashing pool doesn't fit the published solution — tap it to break it up.");
+      showFlash("stray", state.pools[hint.pool], 1600);
+      setNote("The flashing pool is in the way of the published solution — tap it to break it up.");
     }
   };
 
@@ -171,8 +206,12 @@ function RiskPoolGame({ date, storage, onComplete }: DailyGameProps & { date: st
       gesture.current = { last: i, moved: false, toggle: i };
       return;
     }
-    const next = cur.length > 0 && cur.some((s) => isAdjacent(s, i, pz.size)) ? [...cur, i] : [i];
-    setSel(next);
+    const joins = cur.some((s) => pz.adj[s].includes(i));
+    if (joins && !canJoin(i, cur)) {
+      gesture.current = null;
+      return;
+    }
+    setSel(joins ? [...cur, i] : [i]);
     gesture.current = { last: i, moved: false, toggle: null };
   };
 
@@ -189,7 +228,8 @@ function RiskPoolGame({ date, storage, onComplete }: DailyGameProps & { date: st
       setSel(cur.slice(0, -1));
       return;
     }
-    if (owner[j] >= 0 || cur.includes(j) || !isAdjacent(j, g.last, pz.size)) return;
+    if (owner[j] >= 0 || cur.includes(j) || !pz.adj[g.last].includes(j)) return;
+    if (!canJoin(j, cur)) return;
     g.last = j;
     g.moved = true;
     setSel([...cur, j]);
@@ -203,16 +243,17 @@ function RiskPoolGame({ date, storage, onComplete }: DailyGameProps & { date: st
     if (!g.moved && g.toggle !== null) {
       // Tapping a selected cell drops it (or the whole selection if that splits it).
       cells = cells.filter((c) => c !== g.toggle);
-      if (cells.length && !isConnected(cells, pz.size)) cells = [];
+      if (cells.length && !isConnected(cells, pz.adj)) cells = [];
     }
     settle(cells);
   };
 
   if (!state) return <GameLoading />;
 
-  const selSum = poolSum(sel, pz.values);
+  const selSum = poolSum(sel, pz, state.pools.length);
   const pooledCount = state.pools.reduce((n, p) => n + p.length, 0);
-  const pct = Math.min(100, (selSum / pz.target) * 100);
+  const pct = Math.max(0, Math.min(100, (selSum / pz.target) * 100));
+  const rule = RULE_TEXT[pz.twist];
   const flashSet = new Set(flash?.cells ?? []);
   const selSet = new Set(sel);
 
@@ -265,40 +306,69 @@ function RiskPoolGame({ date, storage, onComplete }: DailyGameProps & { date: st
         </div>
       </div>
 
+      {rule && <p className="ag-footnote ag-pool-rule">{rule}</p>}
       {note && <div className="ag-note">{note}</div>}
 
       <div className="ag-pool-wrap">
         <div
           className="ag-pool"
           data-done={state.done}
-          style={{ ["--n" as string]: pz.size }}
+          style={{ ["--cols" as string]: pz.cols }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
-          {pz.values.map((v, i) => {
+          {board.lakes.map(([x, y]) => (
+            <div
+              key={`lake-${x}-${y}`}
+              className="ag-pool__lake"
+              style={{ gridColumn: x + 1, gridRow: y + 1 }}
+              aria-hidden="true"
+            />
+          ))}
+          {pz.cells.map(([x, y], i) => {
             const p = owner[i];
             const inSel = selSet.has(i);
-            const edge = (n: number) => (p >= 0 ? owner[n] !== p : inSel ? !selSet.has(n) : false);
-            const [up, down, left, right] = sides(i, pz);
+            const edge = (n: number | null) =>
+              p >= 0 ? n === null || owner[n] !== p : inSel && (n === null || !selSet.has(n));
+            const [up, down, left, right] = board.sides[i];
+            const value = cellValue(pz, i, p >= 0 ? p : state.pools.length);
+            const pair = pz.pairs.findIndex((pr) => pr.includes(i));
+            const trend = pz.trend.includes(i);
+            const tag = trend ? "↑" : pair >= 0 ? PAIR_MARKS[pair] : null;
             return (
               <div
-                // biome-ignore lint/suspicious/noArrayIndexKey: cells are a fixed grid
-                key={i}
+                key={`${x}-${y}`}
                 data-cell={i}
                 className="ag-pool__cell"
+                style={{ gridColumn: x + 1, gridRow: y + 1 }}
                 data-pool={p >= 0 ? state.colors[p] : undefined}
                 data-hinted={p >= 0 && state.hinted[p]}
                 data-selected={inSel}
+                data-negative={value < 0}
                 data-flash={flashSet.has(i) ? flash?.kind : undefined}
-                data-et={up === null || edge(up)}
-                data-eb={down === null || edge(down)}
-                data-el={left === null || edge(left)}
-                data-er={right === null || edge(right)}
-                aria-label={`Claims ${v}${p >= 0 ? ", pooled" : ""}`}
+                data-et={edge(up)}
+                data-eb={edge(down)}
+                data-el={edge(left)}
+                data-er={edge(right)}
+                data-ot={up === null}
+                data-ob={down === null}
+                data-ol={left === null}
+                data-or={right === null}
+                aria-label={`Claims ${value}${trend ? ", rising" : ""}${
+                  pair >= 0 ? `, correlated ${PAIR_MARKS[pair]}` : ""
+                }${p >= 0 ? ", pooled" : ""}`}
               >
-                <span className="ag-pool__value">{v}</span>
+                <span className="ag-pool__value">{value}</span>
+                {tag && (
+                  <span className="ag-pool__tag" aria-hidden="true">
+                    {tag}
+                  </span>
+                )}
+                {board.walls[i].map((side) => (
+                  <span key={side} className="ag-pool__wall" data-side={side} />
+                ))}
               </div>
             );
           })}
@@ -325,15 +395,37 @@ function RiskPoolGame({ date, storage, onComplete }: DailyGameProps & { date: st
   );
 }
 
-/** [up, down, left, right] neighbour indices, null at the board edge. */
-function sides(i: number, pz: RiskPoolPuzzle): Array<number | null> {
-  const n = pz.size;
-  const r = Math.floor(i / n);
-  const c = i % n;
-  return [
-    r > 0 ? i - n : null,
-    r < n - 1 ? i + n : null,
-    c > 0 ? i - 1 : null,
-    c < n - 1 ? i + 1 : null,
-  ];
+/** Where everything on the board sits. */
+function layout(pz: RiskPoolPuzzle) {
+  const at = new Map(pz.cells.map(([x, y], i) => [`${x},${y}`, i]));
+  /** [up, down, left, right] neighbour of each cell, null at the board's edge. */
+  const sides = pz.cells.map(([x, y]) =>
+    [
+      [x, y - 1],
+      [x, y + 1],
+      [x - 1, y],
+      [x + 1, y],
+    ].map(([a, b]) => at.get(`${a},${b}`) ?? null),
+  );
+  // Each wall is drawn by the earlier of its two cells, on its right or bottom.
+  const walls = pz.cells.map((_, i) =>
+    pz.walls
+      .filter(([a, b]) => Math.min(a, b) === i)
+      .map(([a, b]) => (pz.cells[a][1] === pz.cells[b][1] ? "right" : "bottom")),
+  );
+  // Gaps that can't be reached from outside the board are lakes.
+  const outside = new Set<string>();
+  const queue: Array<[number, number]> = [[-1, -1]];
+  while (queue.length) {
+    const [x, y] = queue.pop() as [number, number];
+    const key = `${x},${y}`;
+    if (x < -1 || y < -1 || x > pz.cols || y > pz.rows || outside.has(key) || at.has(key)) continue;
+    outside.add(key);
+    queue.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+  }
+  const lakes: Array<[number, number]> = [];
+  for (let y = 0; y < pz.rows; y++)
+    for (let x = 0; x < pz.cols; x++)
+      if (!at.has(`${x},${y}`) && !outside.has(`${x},${y}`)) lakes.push([x, y]);
+  return { sides, walls, lakes };
 }
