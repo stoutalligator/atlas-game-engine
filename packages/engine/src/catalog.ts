@@ -48,12 +48,12 @@ export const GAME_CATALOG: readonly GameInfo[] = [
     title: "Risk Pool",
     tagline: "Pool policyholders to hit the premium exactly.",
     description:
-      "Every policyholder shows their expected claims. Group neighbours into pools that each total exactly the target premium — and leave nobody uninsured.",
+      "Every policyholder shows their expected claims. Group neighbours into pools that each total exactly the target premium, and leave nobody uninsured. The territory changes shape daily and each weekday has its own rule.",
     howToPlay: [
       "Drag across neighbouring policyholders (or tap them one by one) to build a pool.",
       "A pool locks in when its claims add up to exactly the target premium.",
       "Every policyholder must end up in exactly one pool. Tap a locked pool to break it up.",
-      "Greedy pools can strand a neighbour — plan ahead. Boards grow from 5×5 on Monday to 7×7 on the weekend.",
+      "Greedy pools can strand a neighbour, so plan ahead. From Tuesday on, the week brings lakes, walls, correlated risks, recoveries and a claims trend.",
     ],
     accent: "emerald",
     minutes: "3–6 min",

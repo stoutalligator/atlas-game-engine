@@ -97,7 +97,7 @@ export function verifyGameResult({
       }
       case "risk-pool": {
         const pz = generateRiskPool(date);
-        const n = pz.size * pz.size;
+        const n = pz.cells.length;
         const pools = proof.pools;
         if (!Array.isArray(pools)) return null;
         if (!pools.every((p) => Array.isArray(p) && p.every((i) => isInt(i) && i >= 0 && i < n)))
