@@ -2,24 +2,28 @@
 // they left it on another. The engine keeps a day's progress and the player's history under its own
 // storage keys ("atlas-games:v3:<game>:<YYYY-MM-DD>" or "...:history"); a host's save actions pass them
 // through here. Used by every site that plays the games.
+//
+// "...:replays" is the days a player finished again after the fact. It only drives the checkmarks on a
+// calendar: replays never touch DailyGamePlay, so they never count toward leaderboards or streaks.
 
 import { isGameId } from "../catalog.js";
 import type { GamesDb } from "./client.js";
 import type { Prisma } from "./generated/client.js";
 import { LEADERBOARD_SCOPE } from "./play.js";
 
-const KEY = /^atlas-games:v3:([a-z][a-z-]{0,39}):(\d{4}-\d{2}-\d{2}|history)$/;
+const KEY = /^atlas-games:v3:([a-z][a-z-]{0,39}):(\d{4}-\d{2}-\d{2}|history|replays)$/;
 /** A day's board is a few KB; history grows by one small entry a day. */
 const MAX_BYTES = 200_000;
 
 export function parseGameSaveKey(
   key: unknown,
-): { game: string; history: boolean; date: string | null } | null {
+): { game: string; history: boolean; replays: boolean; date: string | null } | null {
   if (typeof key !== "string") return null;
   const m = KEY.exec(key);
   if (!m || !isGameId(m[1])) return null;
   const history = m[2] === "history";
-  return { game: m[1], history, date: history ? null : m[2] };
+  const replays = m[2] === "replays";
+  return { game: m[1], history, replays, date: history || replays ? null : m[2] };
 }
 
 /**
@@ -81,8 +85,9 @@ export async function saveGameSave(
   // A day past keeping (an old board a device still holds): accepted, but not stored again.
   if (parsed.date && parsed.date < daySaveCutoffFor(parsed.game)) return true;
   let next = value;
-  // History is one entry per day; two devices may each know days the other doesn't, so keep both.
-  if (parsed.history) {
+  // History and replays are one entry per day; two devices may each know days the other doesn't, so
+  // keep both.
+  if (parsed.history || parsed.replays) {
     if (!isRecord(value)) return false;
     const existing = await loadGameSave(db, userId, key);
     next = { ...(isRecord(existing) ? existing : {}), ...value };
@@ -122,6 +127,31 @@ export async function playMarks(
     const days = out[r.gameId] ?? {};
     days[r.puzzleDate] = !r.completedAt ? "p" : r.solved ? "s" : "f";
     out[r.gameId] = days;
+  }
+  return out;
+}
+
+/** Notes that the player finished an earlier day's puzzle again. */
+export async function recordReplay(
+  db: GamesDb,
+  userId: string,
+  game: string,
+  date: string,
+): Promise<boolean> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+  return saveGameSave(db, userId, `atlas-games:v3:${game}:replays`, { [date]: 1 });
+}
+
+/** The days the player has replayed, as game -> dates. */
+export async function replayMarks(db: GamesDb, userId: string): Promise<Record<string, string[]>> {
+  const rows = await db.dailyGameSave.findMany({
+    where: { userId, key: { endsWith: ":replays" } },
+    select: { key: true, value: true },
+  });
+  const out: Record<string, string[]> = {};
+  for (const r of rows) {
+    const parsed = parseGameSaveKey(r.key);
+    if (parsed?.replays && isRecord(r.value)) out[parsed.game] = Object.keys(r.value);
   }
   return out;
 }
