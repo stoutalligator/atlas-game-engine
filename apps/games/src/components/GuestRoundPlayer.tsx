@@ -2,9 +2,10 @@
 
 import { BlackSwan, type BlackSwanApi, Doodle, type DoodleApi } from "@stoutalligator/engine";
 import type { GuestStart } from "@stoutalligator/engine/db";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import "@stoutalligator/engine/styles.css";
 
+import { recordDailyReplay } from "@/app/play/actions";
 import {
   guestCheckOutlier,
   guestLoadDoodle,
@@ -13,10 +14,24 @@ import {
   guestOpenOutlier,
   guestSubmitDoodle,
 } from "@/app/play/guestActions";
+import { GAME_SUBMITTED_EVENT } from "@/lib/dailyStatus";
 import { memoryGameStorage } from "@/lib/memoryGameStorage";
 
-/** A visitor's one practice round of Doodle or Outlier (an earlier day's puzzle), scored but never saved. */
-export function GuestRoundPlayer({ start, pass }: { start: GuestStart; pass: string }) {
+/**
+ * One practice round of Doodle or Outlier (an earlier day's puzzle), scored but never saved. With
+ * `replay`, finishing it ticks that day on the player's calendar.
+ */
+export function GuestRoundPlayer({
+  start,
+  pass,
+  replay = false,
+}: { start: GuestStart; pass: string; replay?: boolean }) {
+  const onComplete = useCallback(() => {
+    if (!replay) return;
+    recordDailyReplay(start.game, start.date)
+      .then(() => window.dispatchEvent(new Event(GAME_SUBMITTED_EVENT)))
+      .catch(() => {});
+  }, [replay, start]);
   const storage = useMemo(() => memoryGameStorage(), []);
   const ids = start.game === "black-swan" ? start.questionIds : null;
   const outlierApi = useMemo<BlackSwanApi | null>(
@@ -39,8 +54,8 @@ export function GuestRoundPlayer({ start, pass }: { start: GuestStart; pass: str
     [pass],
   );
   return start.game === "doodle" ? (
-    <Doodle api={doodleApi} date={start.date} storage={storage} />
+    <Doodle api={doodleApi} date={start.date} storage={storage} onComplete={onComplete} />
   ) : outlierApi ? (
-    <BlackSwan api={outlierApi} date={start.date} storage={storage} />
+    <BlackSwan api={outlierApi} date={start.date} storage={storage} onComplete={onComplete} />
   ) : null;
 }

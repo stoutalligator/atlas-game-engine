@@ -19,7 +19,9 @@ import {
   puttyLeaderboard,
   recordGameFinish,
   recordGameStart,
+  recordReplay,
   removeGameSave,
+  replayMarks,
   saveGameSave,
   submitDoodleDay,
 } from "@stoutalligator/engine/db";
@@ -31,7 +33,7 @@ import type {
 } from "@stoutalligator/engine/server";
 
 import { gamesDb } from "@/lib/db";
-import { engineContent, mayPlayGame } from "@/lib/games";
+import { engineContent, isPremium, isReplayDate, mayPlayGame } from "@/lib/games";
 import { signedInUserId } from "@/lib/session";
 
 // Every action runs for the signed-in player; a guest gets null/false and the game keeps its own
@@ -71,6 +73,19 @@ export async function saveDailyGameSave(key: string, value: unknown): Promise<bo
 export async function removeDailyGameSave(key: string): Promise<void> {
   const userId = await signedInUserId();
   if (userId) await removeGameSave(gamesDb, userId, String(key));
+}
+
+/** A finished replay of an earlier day: a checkmark only, never a leaderboard entry. */
+export async function recordDailyReplay(game: string, date: string): Promise<void> {
+  const userId = await signedInUserId();
+  if (userId && isReplayDate(date) && (await isPremium()))
+    await recordReplay(gamesDb, userId, String(game), date);
+}
+
+/** The days the player has replayed (game -> dates); null for a guest. */
+export async function getDailyReplays(): Promise<Record<string, string[]> | null> {
+  const userId = await signedInUserId();
+  return userId ? replayMarks(gamesDb, userId) : null;
 }
 
 /** Putty's best round of the day, to watch as a ghost; null for a guest or before the player's own is in. */

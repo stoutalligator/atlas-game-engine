@@ -13,19 +13,18 @@ import "@stoutalligator/engine/styles.css";
 import {
   getPuttyBestRound,
   loadDailyGameSave,
+  recordDailyReplay,
   removeDailyGameSave,
   saveDailyGameSave,
   startDailyGame,
   submitDailyGame,
 } from "@/app/play/actions";
+import { GAME_SUBMITTED_EVENT } from "@/lib/dailyStatus";
 import { memoryGameStorage } from "@/lib/memoryGameStorage";
 import { syncedGameStorage } from "@/lib/syncedGameStorage";
 
 /** How long the best round waits for the player's own finish to be saved, ms. */
 const SAVE_WAIT = 6000;
-
-/** Fired after a finish is saved, so the leaderboard can refresh. */
-export const GAME_SUBMITTED_EVENT = "games:submitted";
 
 const accountStorage = (): GameStorage =>
   syncedGameStorage({
@@ -82,7 +81,13 @@ export function GamePlayer({
 
   const onComplete = useCallback(
     (result: GameResult) => {
-      if (!signedIn || replayDate) return;
+      if (!signedIn) return;
+      if (replayDate) {
+        recordDailyReplay(game, replayDate)
+          .then(() => window.dispatchEvent(new Event(GAME_SUBMITTED_EVENT)))
+          .catch(() => {});
+        return;
+      }
       submitDailyGame({
         game,
         date: result.date,

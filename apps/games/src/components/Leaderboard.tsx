@@ -6,8 +6,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { getGameLeaderboard } from "@/app/play/actions";
+import { GAME_SUBMITTED_EVENT } from "@/lib/dailyStatus";
 import { Avatar } from "./Avatar";
-import { GAME_SUBMITTED_EVENT } from "./GamePlayer";
 import { TrophyIcon } from "./Icons";
 
 const MEDAL = ["gold", "silver", "bronze"] as const;

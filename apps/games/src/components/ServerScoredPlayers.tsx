@@ -13,7 +13,7 @@ import {
   openBlackSwanSlot,
   submitDoodle,
 } from "@/app/play/actions";
-import { GAME_SUBMITTED_EVENT } from "./GamePlayer";
+import { GAME_SUBMITTED_EVENT } from "@/lib/dailyStatus";
 
 const refreshBoard = () => window.dispatchEvent(new Event(GAME_SUBMITTED_EVENT));
 

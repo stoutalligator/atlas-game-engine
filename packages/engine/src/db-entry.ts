@@ -183,6 +183,8 @@ export {
   loadGameSave,
   parseGameSaveKey,
   playMarks,
+  recordReplay,
+  replayMarks,
   pruneOldGameSaves,
   removeGameSave,
   saveGameSave,

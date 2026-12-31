@@ -13,11 +13,13 @@ describe("saved game keys", () => {
     expect(parseGameSaveKey("atlas-games:v3:putty:2026-12-16")).toEqual({
       game: "putty",
       history: false,
+      replays: false,
       date: "2026-12-16",
     });
     expect(parseGameSaveKey("atlas-games:v3:putty:history")).toEqual({
       game: "putty",
       history: true,
+      replays: false,
       date: null,
     });
     expect(parseGameSaveKey("atlas-games:v3:putty:history:rounds")).toBeNull();

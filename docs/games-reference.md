@@ -6,7 +6,7 @@ repo overview see the [README](../README.md); to add a game see [adding-a-game.m
 | Game | id | Content comes from |
 |---|---|---|
 | Assumption Drift | `assumption-drift` | JSON packs shipped in the package (`packages/engine/content/assumption-drift`) |
-| Risk Pool | `risk-pool` | Generated from the date: no content |
+| Risk Pool | `risk-pool` | Built-in board library (`pnpm risk-pool:build` regenerates it); date-seeded squares before 2027-01-04 |
 | Box Plot | `box-plot` | Built-in picture library, or scheduled boards in the `games` schema |
 | Cube Rush | `cube-rush` | Built-in verified library (`pnpm build:cube-rush` regenerates it) |
 | Word Web | `wordweb` | Queue in the `games` schema (`WordWebDay`, `WordWebEvergreen`); built-in fixture as a last fallback |
