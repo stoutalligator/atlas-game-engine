@@ -78,6 +78,14 @@ const PATHS: Record<GameId, React.ReactNode> = {
       <path d="M3 22h2M9 22h2M15 22h2" />
     </>
   ),
+  // Sleight: a top hat and a spark.
+  sleight: (
+    <>
+      <path d="M7 10v10h10V10" />
+      <path d="M3 10h18M7 16h10" />
+      <path d="M12 2v4M8 4l1.5 2M16 4l-1.5 2" />
+    </>
+  ),
 };
 
 /**

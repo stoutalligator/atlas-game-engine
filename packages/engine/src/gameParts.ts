@@ -33,6 +33,9 @@ export const RiskPool = lazyGame<DailyGameProps>(() =>
 export const Seafarer = lazyGame<SeafarerProps>(() =>
   import("./games/seafarer/Seafarer.js").then((m) => m.Seafarer),
 );
+export const Sleight = lazyGame<DailyGameProps>(() =>
+  import("./games/sleight/Sleight.js").then((m) => m.Sleight),
+);
 export const WordWeb = lazyGame<WordWebProps>(() =>
   import("./games/wordweb/WordWeb.js").then((m) => m.WordWeb),
 );

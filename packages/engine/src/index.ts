@@ -2,6 +2,7 @@
 // Hosts also import the stylesheet once: import "@stoutalligator/engine/styles.css";
 import "./styles/atlas-games.css";
 import "./styles/seafarer.css";
+import "./styles/sleight.css";
 
 export { AtlasGame, type AtlasGameProps } from "./AtlasGame.js";
 export { GAME_CATALOG, GAME_IDS, getGameInfo, isGameId } from "./catalog.js";

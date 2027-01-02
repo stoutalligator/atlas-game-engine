@@ -5,16 +5,16 @@ import Link from "next/link";
 
 import { ArrowIcon, LockIcon } from "@/components/Icons";
 import { PackCover } from "@/components/PackCover";
-import { isPremium } from "@/lib/games";
+import { isAdmin, isPremium } from "@/lib/games";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Packs | ATLAS Games" };
 
-/** Every live pack, newest first. The current one is free; earlier ones open with the Games Pass. */
+/** Every live pack, newest first. The current one is free; earlier ones open with the Games Pass. Admins also see unreleased ones. */
 export default async function PacksPage() {
-  const premium = await isPremium();
+  const [premium, admin] = await Promise.all([isPremium(), isAdmin()]);
   const latest = getLatestPack();
-  const packs = [...listPacks()].reverse();
+  const packs = [...listPacks({ includeDraft: admin })].reverse();
   return (
     <>
       <header className="g-page-head">
@@ -29,18 +29,21 @@ export default async function PacksPage() {
       <ul className="g-pack-list">
         {packs.map((p) => {
           const current = p.id === latest.id;
-          const open = current || premium;
+          const draft = p.status === "draft";
+          const open = current || premium || draft;
           return (
             <li key={p.id}>
               <Link href={`/packs/${p.id}`} className="g-pack-row">
                 <PackCover pack={p} size="sm" />
                 <div className="g-pack-row-body">
                   <div className="g-eyebrow">
-                    {current
-                      ? "Current release"
-                      : open
-                        ? "Earlier pack"
-                        : "Earlier pack · Games Pass"}
+                    {draft
+                      ? "Unreleased · admins only"
+                      : current
+                        ? "Current release"
+                        : open
+                          ? "Earlier pack"
+                          : "Earlier pack · Games Pass"}
                   </div>
                   <h2 className="g-feature-title">{p.title}</h2>
                   <p>{p.tagline}</p>

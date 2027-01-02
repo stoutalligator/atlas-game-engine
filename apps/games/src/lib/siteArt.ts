@@ -41,6 +41,7 @@ const GAME_ACCENT: Record<GameId, string> = {
   "cube-rush": "#f0b860",
   "assumption-drift": "#b8a3e3",
   seafarer: "#8fd0d8",
+  sleight: "#e3a0b6",
 };
 
 export const gameArt = (id: GameId): GameArt | null => GAME_ART[id] ?? null;

@@ -37,6 +37,10 @@
   },
   "overrides": [
     {
+      "include": ["packages/engine/src/games/sleight/**"],
+      "linter": { "rules": { "style": { "noNonNullAssertion": "off" } } }
+    },
+    {
       "include": [
         "packages/engine/scripts/outlier/**",
         "packages/engine/src/games/black-swan/content/outlier/**"

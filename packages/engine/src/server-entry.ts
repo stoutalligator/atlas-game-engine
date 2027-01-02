@@ -24,6 +24,7 @@ import { verifyPuttyCourse, verifyPuttyRound } from "./games/putty/verify.js";
 import { generateRiskPool, isComplete } from "./games/risk-pool/logic.js";
 import { seafarerPuzzle } from "./games/seafarer/packs/index.js";
 import { scoreRoute } from "./games/seafarer/rules.js";
+import { MAX_ROSES, scoreSleight } from "./games/sleight/logic.js";
 import { replayLog, wordWebForDate } from "./games/wordweb/logic.js";
 
 export interface VerifiedScore {
@@ -94,6 +95,12 @@ export function verifyGameResult({
         const { puzzle, par } = cubeRushForDate(date);
         const moves = replayCubeRush(puzzle, steps as CubeStep[]);
         return moves === null ? null : { solved: true, moves, par };
+      }
+      case "sleight": {
+        const score = scoreSleight(date, proof);
+        return (
+          score && { solved: true, correct: score.roses, total: MAX_ROSES, hints: score.peeks }
+        );
       }
       case "risk-pool": {
         const pz = generateRiskPool(date);
@@ -216,6 +223,9 @@ export function minPlausibleSeconds(game: GameId, score: VerifiedScore): number 
     case "putty":
       // The flyover, then a couple of seconds a shot at the very least.
       return 4 + 2 * (score.moves ?? 1);
+    case "sleight":
+      // Six words to type.
+      return 15;
     case "assumption-drift":
     case "black-swan":
     case "doodle":
