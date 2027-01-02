@@ -25,8 +25,8 @@ export interface GamePack {
 /**
  * Every pack, oldest first.
  *
- * Seafarer is in no pack yet: it waits for Pack 2, so hosts that follow the latest pack do not
- * show it.
+ * A draft pack is unreleased: hosts show it to admins only, and it may still be short of games.
+ * Seafarer is in no pack yet, so no host that serves packs shows it.
  */
 export const GAME_PACKS: readonly GamePack[] = [
   {
@@ -45,9 +45,17 @@ export const GAME_PACKS: readonly GamePack[] = [
     status: "live",
     games: ["putty", "doodle", "black-swan", "risk-pool", "wordweb"],
   },
+  {
+    id: "pack-2",
+    title: "Pack 2",
+    tagline: "Still backstage.",
+    order: 2,
+    status: "draft",
+    games: ["sleight"],
+  },
 ];
 
-/** Smallest and largest number of games in a pack. */
+/** Smallest and largest number of games in a released pack. */
 export const PACK_SIZE = { min: 3, max: 5 } as const;
 
 /** Packs oldest first, drafts left out unless asked for. Pure, so tests can pass their own packs. */

@@ -35,9 +35,9 @@ describe("the packs we ship", () => {
     for (const p of GAME_PACKS) expect(p.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
   });
 
-  it("each holds 3 to 5 games, with no repeats, all in the catalog", () => {
+  it("each holds 3 to 5 games once live, with no repeats, all in the catalog", () => {
     for (const p of GAME_PACKS) {
-      expect(p.games.length, p.id).toBeGreaterThanOrEqual(PACK_SIZE.min);
+      expect(p.games.length, p.id).toBeGreaterThanOrEqual(p.status === "live" ? PACK_SIZE.min : 1);
       expect(p.games.length, p.id).toBeLessThanOrEqual(PACK_SIZE.max);
       expect(new Set(p.games).size, p.id).toBe(p.games.length);
       for (const g of p.games) expect(GAME_IDS, `${p.id}: ${g}`).toContain(g);
@@ -59,7 +59,7 @@ describe("the packs we ship", () => {
     for (const id of GAME_IDS) expect(packsForGame(id).length, id).toBeLessThanOrEqual(1);
   });
 
-  it("Seafarer waits for Pack 2: it is the only game in no pack", () => {
+  it("Seafarer is the only game in no pack", () => {
     expect(unpackagedGames()).toEqual(["seafarer"]);
     expect(packsForGame("seafarer")).toEqual([]);
   });
@@ -69,6 +69,17 @@ describe("the packs we ship", () => {
     expect(gamesInPack("pack-1").map((g) => g.id)).toEqual(getLatestPack().games);
     expect(gamesInPack("pack-1")[0]).toEqual(getGameInfo("putty"));
     expect(gamesInPack("nope")).toEqual([]);
+  });
+
+  it("Pack 2 is unreleased: only those who ask for drafts see it", () => {
+    expect(listPacks({ includeDraft: true }).map((p) => p.id)).toEqual([
+      "archive",
+      "pack-1",
+      "pack-2",
+    ]);
+    expect(getPack("pack-2")).toBeUndefined();
+    expect(getPack("pack-2", { includeDraft: true })?.games).toEqual(["sleight"]);
+    expect(packsForGame("sleight")).toEqual([]);
   });
 
   it("listPacks is oldest first", () => {
