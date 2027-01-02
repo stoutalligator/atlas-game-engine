@@ -1,0 +1,281 @@
+/* Sleight: a little theatre inside the usual game shell. Classes are prefixed `ag-sl`. */
+.ag-sl {
+  width: 100%;
+  border-radius: var(--ag-radius);
+  background: radial-gradient(120% 90% at 50% 0%, #4a1530 0%, #1d0a1c 55%, #0e0612 100%);
+  --gold: #f2c14e;
+  --cream: #fbf1dc;
+  --dim: #c9a9b8;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: 1rem 0.75rem 1.25rem;
+  color: var(--cream);
+  text-align: center;
+}
+.ag-sl * {
+  box-sizing: border-box;
+}
+.ag-sl-kicker {
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin: 0 0 0.5rem;
+}
+
+.ag-sl-stage {
+  border-radius: 1rem;
+  padding: 1rem 0 0.75rem;
+  background: radial-gradient(60% 100% at 50% 0%, rgba(255, 224, 150, 0.22), transparent 80%);
+  border-bottom: 3px solid #6d2442;
+}
+.ag-sl-word {
+  --size: min(3.2rem, calc((min(100cqw, 34rem) - 3rem) / var(--n) - 0.3rem));
+  --step: calc(var(--size) + 0.3rem);
+  position: relative;
+  height: calc(var(--size) * 1.25);
+}
+.ag-sl-tile {
+  position: absolute;
+  left: calc(50% - var(--size) / 2);
+  top: 0;
+  width: var(--size);
+  height: calc(var(--size) * 1.2);
+  display: grid;
+  place-items: center;
+  font: 700 calc(var(--size) * 0.62) Georgia, serif;
+  text-transform: uppercase;
+  background: linear-gradient(#fffaf0, #f0dfbd);
+  color: #2a0f1f;
+  border-radius: 0.45rem;
+  box-shadow: 0 4px 0 #a9854a, 0 8px 18px rgba(0, 0, 0, 0.4);
+  transition: translate 0.6s cubic-bezier(0.3, 0.8, 0.2, 1);
+  animation: ag-sl-appear 0.6s ease-out;
+}
+@keyframes ag-sl-appear {
+  from {
+    opacity: 0;
+    scale: 0.2;
+    filter: brightness(2) drop-shadow(0 0 12px var(--gold));
+  }
+}
+.ag-sl-gone {
+  animation: ag-sl-poof 0.65s ease-out forwards;
+}
+@keyframes ag-sl-poof {
+  to {
+    opacity: 0;
+    transform: translateY(-2.5rem) rotate(20deg);
+    filter: blur(6px);
+  }
+}
+.ag-sl-say {
+  min-height: 1.4em;
+  margin: 0.6rem 0 0;
+  color: var(--gold);
+  font-size: 0.95rem;
+}
+
+.ag-sl-ask {
+  padding: 1.1rem 0 0.5rem;
+}
+.ag-sl-clue {
+  font: 1.35rem / 1.35 Georgia, serif;
+  margin: 0 0 0.8rem;
+  text-wrap: balance;
+}
+.ag-sl-note {
+  margin: -0.3rem 0 0.8rem;
+  font-size: 0.9rem;
+  color: var(--dim);
+}
+.ag-sl form {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+}
+.ag-sl input {
+  flex: 1;
+  min-width: 0;
+  max-width: 16rem;
+  font: 700 1.25rem Georgia, serif;
+  letter-spacing: 0.12em;
+  text-align: center;
+  text-transform: uppercase;
+  padding: 0.55rem;
+  border-radius: 0.55rem;
+  border: 2px solid #7a3d5c;
+  background: #140816;
+  color: var(--cream);
+}
+.ag-sl input::placeholder {
+  font: 0.85rem system-ui;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #8b6a7c;
+}
+.ag-sl input:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+.ag-sl-go {
+  border: 0;
+  border-radius: 0.55rem;
+  padding: 0.7rem 1rem;
+  cursor: pointer;
+  background: var(--gold);
+  color: #2a0f1f;
+  font-weight: 700;
+  box-shadow: 0 3px 0 #9b7223;
+}
+.ag-sl-quiet {
+  background: none;
+  border: 0;
+  color: var(--dim);
+  margin-top: 0.7rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ag-sl-shake {
+  animation: ag-sl-shake 0.35s;
+}
+@keyframes ag-sl-shake {
+  25% {
+    translate: -8px 0;
+  }
+  75% {
+    translate: 8px 0;
+  }
+}
+
+.ag-sl-deck {
+  margin-top: 1.25rem;
+}
+.ag-sl-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.ag-sl-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  width: calc((100% - 1rem) / 3);
+  min-height: 6.4rem;
+  padding: 0.55rem 0.35rem;
+  border-radius: 0.7rem;
+  background: #2a0f27;
+  border: 1px solid #7a3d5c;
+  color: var(--cream);
+}
+.ag-sl-card small {
+  font-size: 0.68rem;
+  line-height: 1.25;
+  color: var(--dim);
+}
+.ag-sl-svg {
+  width: 1.4em;
+  height: 1.4em;
+  vertical-align: -0.35em;
+  flex: none;
+}
+.ag-sl-icon {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+.ag-sl-used .ag-sl-svg {
+  --ink-gold: #c58a12;
+}
+.ag-sl-used {
+  background: var(--cream);
+  border-color: var(--gold);
+  color: #2a0f1f;
+  animation: ag-sl-flip 0.6s;
+}
+.ag-sl-used small {
+  color: #6d2442;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+@keyframes ag-sl-flip {
+  from {
+    transform: rotateY(180deg);
+  }
+}
+
+.ag-sl-final h2 {
+  font: 1.7rem Georgia, serif;
+  color: var(--gold);
+  margin: 0;
+}
+.ag-sl-score {
+  font-size: 1.6rem;
+  margin: 0.4rem 0;
+}
+.ag-sl-score .ag-sl-svg {
+  width: 2.2rem;
+  height: 2.2rem;
+  vertical-align: -0.5rem;
+}
+.ag-sl-score small {
+  font-size: 0.9rem;
+  color: var(--dim);
+}
+.ag-sl-route {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem 0.7rem;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+}
+.ag-sl-route li {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 0.3rem;
+}
+.ag-sl-route .ag-sl-svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.ag-sl-row {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  align-items: baseline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-sl * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.ag-sl-worth {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.35rem;
+  margin: -0.35rem 0 0.8rem;
+  font-size: 0.8rem;
+  color: var(--dim);
+}
+.ag-sl-roses {
+  display: inline-flex;
+  color: var(--cream);
+}
+.ag-sl-spent {
+  opacity: 0.22;
+  filter: grayscale(1);
+}
+.ag-sl-title {
+  font: italic 1.15rem Georgia, serif;
+  color: var(--dim);
+  margin: 0 0 0.5rem;
+}

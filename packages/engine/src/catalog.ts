@@ -184,6 +184,22 @@ export const GAME_CATALOG: readonly GameInfo[] = [
     minutes: "10–15 min",
     needsContent: false,
   },
+  {
+    id: "sleight",
+    title: "Sleight",
+    tagline: "One word, five tricks and a rabbit.",
+    description:
+      "A word magic act, a new one each day. Turn the word you hold into the one each clue asks for, using each of the day's five tricks once, then pull an animal out of the hat.",
+    howToPlay: [
+      "Each clue asks for a new word, made from the one you hold with a single trick.",
+      "The cards show today's five tricks, dealt from a trunk of nine. Each works once, in an order you work out.",
+      "The finale is always the Rabbit: an animal burrows into the middle of your word (SOT → SPIGOT).",
+      "Every word is worth three roses. A peek or a wrong guess costs one.",
+    ],
+    accent: "rose",
+    minutes: "4–8 min",
+    needsContent: false,
+  },
 ];
 
 /**

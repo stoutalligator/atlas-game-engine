@@ -226,7 +226,10 @@ async function dailyBoard(
 }
 
 /** Games whose board ranks by solve time alone. */
-export type TimedGame = Exclude<GameId, "assumption-drift" | "black-swan" | "doodle" | "putty">;
+export type TimedGame = Exclude<
+  GameId,
+  "assumption-drift" | "black-swan" | "doodle" | "putty" | "sleight"
+>;
 
 /** A timed game's board: fastest first; equal times share a place (1, 2, 2, 4). */
 export const dailyLeaderboard = (

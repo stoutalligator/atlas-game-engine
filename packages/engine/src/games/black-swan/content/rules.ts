@@ -167,10 +167,14 @@ export function toEngineQuestion(row: QuestionRow) {
 async function approvedStubs(db: GamesDb): Promise<BlackSwanQuestion[]> {
   const rows = await db.blackSwanQuestion.findMany({
     where: { status: "approved" },
-    select: { id: true, slug: true, category: true, prompt: true },
+    select: { id: true, slug: true, category: true, prompt: true, summary: true },
     orderBy: { id: "asc" },
   });
-  return rows.map((r) => ({ ...r, answers: [] }));
+  // A rule-based question approved for a newer engine build can't be played by
+  // this one, so it isn't planned here.
+  return rows
+    .filter((r) => !r.summary || questionBySlug(r.slug))
+    .map(({ summary: _, ...r }) => ({ ...r, answers: [] }));
 }
 
 /** What has run, or is planned, around a date: the schedule, plus what players were actually shown. */

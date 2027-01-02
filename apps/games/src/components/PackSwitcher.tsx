@@ -14,6 +14,8 @@ export interface SwitcherPack {
   title: string;
   /** Needs Games Premium: its games lead to the Games Pass instead. */
   locked: boolean;
+  /** A draft pack, which only admins are shown. */
+  unreleased?: boolean;
   games: { id: GameId; title: string }[];
 }
 
@@ -45,6 +47,7 @@ export function PackSwitcher({ packs, game }: { packs: SwitcherPack[]; game: Gam
           >
             {p.title}
             {p.locked && <small>Premium</small>}
+            {p.unreleased && <small>Unreleased</small>}
           </button>
         ))}
       </div>
