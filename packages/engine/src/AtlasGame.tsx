@@ -8,6 +8,7 @@ import {
   Putty,
   RiskPool,
   Seafarer,
+  Sleight,
   WordWeb,
 } from "./gameParts.js";
 import type { BlackSwanApi } from "./games/black-swan/BlackSwan.js";
@@ -97,6 +98,8 @@ function Game({
       );
     case "risk-pool":
       return <RiskPool {...props} />;
+    case "sleight":
+      return <Sleight {...props} />;
     case "wordweb":
       return <WordWeb puzzles={packs} {...props} />;
     case "black-swan":

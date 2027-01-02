@@ -15,8 +15,10 @@ import { authOptions } from "@/lib/auth";
 import {
   REPLAY_DAYS,
   gamesOf,
+  isAdmin,
   isPremium,
   isReplayDate,
+  isUnreleased,
   mayPlayGame,
   packsFor,
   replayDates,
@@ -49,8 +51,13 @@ export default async function PlayPage({
 }) {
   const [{ game }, { date }] = await Promise.all([params, searchParams]);
   if (!isGameId(game)) notFound();
-  const [session, premium] = await Promise.all([getServerSession(authOptions), isPremium()]);
-  if (!mayPlayGame(game, premium)) notFound();
+  const [session, premium, admin] = await Promise.all([
+    getServerSession(authOptions),
+    isPremium(),
+    isAdmin(),
+  ]);
+  if (!mayPlayGame(game, premium, admin)) notFound();
+  const unreleased = isUnreleased(game);
   const info = getGameInfo(game);
   const signedIn = !!session;
   const serverScored = SERVER_SCORED.has(game);
@@ -65,10 +72,11 @@ export default async function PlayPage({
   const packs = serverScored ? [] : await packsFor(game, replayDate ? REPLAY_DAYS + 2 : 1);
 
   // Newest pack first. Without Premium, earlier packs are shown but lead to the Games Pass.
-  const open = new Set(visiblePacks(premium).map((p) => p.id));
-  const switcher = [...listPacks()].reverse().map((p) => ({
+  const open = new Set(visiblePacks(premium, admin).map((p) => p.id));
+  const switcher = [...listPacks({ includeDraft: admin })].reverse().map((p) => ({
     id: p.id,
     title: p.title,
+    unreleased: p.status === "draft",
     locked: !open.has(p.id),
     games: gamesOf(p).map((g) => ({ id: g.id, title: g.title })),
   }));
@@ -91,6 +99,11 @@ export default async function PlayPage({
 
       <div className="g-play">
         <div className="g-play-main">
+          {unreleased && (
+            <div className="notice">
+              <strong>Unreleased.</strong> Only admins can see this game. It has no leaderboard yet.
+            </div>
+          )}
           {replayDate && (
             <div className="notice">
               Replay of {replayDate}. It gets a tick on your calendar, but replays never count on
@@ -146,7 +159,7 @@ export default async function PlayPage({
             replayable={replayDates()}
             replayDate={replayDate}
           />
-          {!replayDate && <Leaderboard game={game} signedIn={signedIn} />}
+          {!replayDate && !unreleased && <Leaderboard game={game} signedIn={signedIn} />}
           <section className="g-panel" aria-labelledby="how-heading">
             <h2 id="how-heading">How to play</h2>
             <ol className="g-how">

@@ -7,7 +7,8 @@ export type GameId =
   | "wordweb"
   | "doodle"
   | "seafarer"
-  | "putty";
+  | "putty"
+  | "sleight";
 
 export interface GameStat {
   label: string;

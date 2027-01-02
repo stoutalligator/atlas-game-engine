@@ -33,15 +33,26 @@ import type {
 } from "@stoutalligator/engine/server";
 
 import { gamesDb } from "@/lib/db";
-import { engineContent, isPremium, isReplayDate, mayPlayGame } from "@/lib/games";
+import {
+  engineContent,
+  isAdmin,
+  isPremium,
+  isReplayDate,
+  isUnreleased,
+  mayPlayGame,
+} from "@/lib/games";
 import { signedInUserId } from "@/lib/session";
 
 // Every action runs for the signed-in player; a guest gets null/false and the game keeps its own
 // browser storage. Rules (one play per user, game and day; first finish counts) live in the engine.
 
+/** Plays of an unreleased game are recorded for admins only. */
+const mayRecord = async (game: string): Promise<boolean> =>
+  !isGameId(game) || !isUnreleased(game) || (await isAdmin());
+
 export async function startDailyGame(game: string, date: string): Promise<void> {
   const userId = await signedInUserId();
-  if (userId) await recordGameStart(gamesDb, userId, game, date);
+  if (userId && (await mayRecord(game))) await recordGameStart(gamesDb, userId, game, date);
 }
 
 export async function submitDailyGame(input: {
@@ -52,7 +63,10 @@ export async function submitDailyGame(input: {
 }): Promise<{ ok: boolean; tags: string[] }> {
   const userId = await signedInUserId();
   if (!userId) return { ok: false, tags: [] };
-  const res = await recordGameFinish(gamesDb, userId, input, { content: engineContent });
+  const res = await recordGameFinish(gamesDb, userId, input, {
+    content: engineContent,
+    canPlay: mayRecord,
+  });
   return { ok: res.ok, tags: res.tags };
 }
 
@@ -78,7 +92,7 @@ export async function removeDailyGameSave(key: string): Promise<void> {
 /** A finished replay of an earlier day: a checkmark only, never a leaderboard entry. */
 export async function recordDailyReplay(game: string, date: string): Promise<void> {
   const userId = await signedInUserId();
-  if (userId && isReplayDate(date) && (await isPremium()))
+  if (userId && isReplayDate(date) && (await isPremium()) && (await mayRecord(String(game))))
     await recordReplay(gamesDb, userId, String(game), date);
 }
 
@@ -152,6 +166,8 @@ export async function getGameLeaderboard(
   const viewer = (await signedInUserId()) ?? "";
   const audience = { view: "global" as const, circle: viewer ? [viewer] : [] };
   switch (game) {
+    case "sleight":
+      return null;
     case "assumption-drift":
       return driftAllTimeLeaderboard(gamesDb, viewer, audience);
     case "black-swan":
