@@ -18,6 +18,19 @@ describe("every act", () => {
   });
 });
 
+describe("the bank", () => {
+  it("holds at least three months, each with its own name", () => {
+    expect(ACTS.length).toBeGreaterThanOrEqual(90);
+    expect(new Set(ACTS.map((a) => a.title)).size).toBe(ACTS.length);
+  });
+
+  it("no clue gives its own answer away", () => {
+    for (const act of ACTS)
+      for (const [word, clue] of act.steps)
+        expect(clue.toLowerCase().split(/[^a-z]+/), `${act.title}: ${word}`).not.toContain(word);
+  });
+});
+
 describe("scoring", () => {
   const date = "2027-01-01";
   const words = actForDate(date).steps.map(([w]) => w);
