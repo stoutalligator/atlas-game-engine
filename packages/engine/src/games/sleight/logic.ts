@@ -1,4 +1,4 @@
-import { puzzleNumber } from "../../core/daily.js";
+import { dayIndex } from "../../core/daily.js";
 import { ACTS, type Act } from "./acts.js";
 
 // Sleight: every word becomes the next by one "trick". Each night uses five from the trunk. Pure rules, no React.
@@ -45,28 +45,10 @@ export const TRICK_INFO: Record<Trick, { name: string; rule: string; example: st
   },
 };
 
-export const ANIMALS = [
-  "ant",
-  "ape",
-  "ass",
-  "bat",
-  "bee",
-  "cat",
-  "cow",
-  "dog",
-  "eel",
-  "elk",
-  "emu",
-  "ewe",
-  "fox",
-  "hen",
-  "hog",
-  "owl",
-  "pig",
-  "ram",
-  "rat",
-  "yak",
-];
+export const ANIMALS = (
+  "ant ape asp ass bat bear bee boa boar bull carp cat clam cod colt cow crab crow cub deer doe dog dove eel elk emu ewe fawn flea foal fox frog gnat gnu goat hare " +
+  "hawk hen hog ibex jay kid kite lamb lark lion lynx mink mole moth mule newt orca oryx owl pig pup puma ram rat seal slug sow stag swan toad wasp wolf worm wren yak"
+).split(" ");
 
 const sorted = (w: string) => [...w].sort().join("");
 const reversed = (w: string) => [...w].reverse().join("");
@@ -75,9 +57,25 @@ const oneShorter = (a: string, b: string) =>
 
 // Words that sound alike. Only needs the pairs a player is likely to try.
 const ECHOES = (
-  "see/sea son/sun for/four one/won ate/eight too/two/to new/knew no/know not/knot night/knight right/write " +
-  "pear/pair/pare bear/bare deer/dear tea/tee bee/be ewe/you hare/hair sail/sale tail/tale maid/made mane/main " +
-  "meat/meet week/weak road/rode sew/so read/red in/inn by/buy/bye die/dye toe/tow hear/here where/wear"
+  "see/sea son/sun for/four/fore one/won ate/eight too/two/to new/knew no/know not/knot " +
+  "night/knight right/write/rite pear/pair/pare bear/bare deer/dear tea/tee bee/be ewe/you " +
+  "hare/hair sail/sale tail/tale maid/made mane/main meat/meet week/weak road/rode/rowed " +
+  "sew/so/sow read/red/reed in/inn by/buy/bye die/dye toe/tow hear/here where/wear " +
+  "flee/flea flour/flower steel/steal pail/pale pain/pane plain/plane rain/rein/reign " +
+  "peace/piece heal/heel beet/beat leak/leek air/heir ant/aunt hole/whole wait/weight " +
+  "way/weigh need/knead nit/knit rap/wrap tide/tied maze/maize rays/raise lone/loan " +
+  "seen/scene cent/scent/sent ail/ale horse/hoarse ring/wring mail/male sole/soul tire/tyre " +
+  "prey/pray rose/rows stair/stare fair/fare break/brake great/grate mown/moan groan/grown " +
+  "bored/board oar/or/ore sum/some blue/blew threw/through hi/high sight/site/cite " +
+  "feat/feet dew/due bow/bough beech/beach real/reel seam/seem peek/peak him/hymn lead/led " +
+  "hour/our knot/not earn/urn root/route suite/sweet brews/bruise clause/claws paws/pause " +
+  "tacks/tax guest/guessed mist/missed passed/past banned/band whine/wine wail/whale " +
+  "which/witch weather/whether role/roll pole/poll sore/soar vein/vain veil/vale ware/wear " +
+  "hay/hey key/quay gait/gate bait/bate boar/bore cell/sell cereal/serial dual/duel " +
+  "gild/guild hall/haul idle/idol knows/nose lane/lain loot/lute moose/mousse nay/neigh " +
+  "none/nun pact/packed pier/peer place/plaice pore/pour profit/prophet quartz/quarts " +
+  "sew/sow slay/sleigh stake/steak their/there tier/tear time/thyme toad/towed troop/troupe " +
+  "wade/weighed waste/waist wood/would yoke/yolk"
 )
   .split(" ")
   .map((g) => g.split("/"));
@@ -169,9 +167,13 @@ export const rosesFor = (peeks: number, misses = 0) =>
 /** A word's worth of roses times the six words of an act. */
 export const MAX_ROSES = 6 * ROSES;
 
-/** The act that plays on `date`: they take turns. */
+/** The day the first act plays. */
+export const SLEIGHT_EPOCH = "2027-01-01";
+
+/** The act that plays on `date`: one a day in order, starting again after the last. */
 export function actForDate(date: string): Act {
-  return ACTS[(((puzzleNumber(date) - 1) % ACTS.length) + ACTS.length) % ACTS.length]!;
+  const day = dayIndex(date) - dayIndex(SLEIGHT_EPOCH);
+  return ACTS[((day % ACTS.length) + ACTS.length) % ACTS.length]!;
 }
 
 /** What a finished game sends for the server to check. */
